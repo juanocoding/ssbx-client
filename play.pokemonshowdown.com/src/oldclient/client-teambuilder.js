@@ -33,6 +33,9 @@
 				if (this.curTeam.format.includes('champions')) {
 					this.curTeam.dex = Dex.mod('champions');
 				}
+				if (this.curTeam.format.includes('ssbx')) {
+					this.curTeam.dex = Dex.mod('gen9ssbx');
+				}
 				Storage.activeSetList = this.curSetList;
 			}
 		},
@@ -760,6 +763,9 @@
 			}
 			if (this.curTeam.format.includes('champions')) {
 				this.curTeam.dex = Dex.mod('champions');
+			}
+			if (this.curTeam.format.includes('ssbx')) {
+				this.curTeam.dex = Dex.mod('gen9ssbx');
 			}
 			Storage.activeSetList = this.curSetList = Storage.unpackTeam(this.curTeam.team);
 			this.curTeamIndex = i;
@@ -1627,6 +1633,9 @@
 			}
 			if (this.curTeam.format.includes('champions')) {
 				this.curTeam.dex = Dex.mod('champions');
+			}
+			if (this.curTeam.format.includes('ssbx')) {
+				this.curTeam.dex = Dex.mod('gen9ssbx');
 			}
 			this.save();
 			if (this.curTeam.gen === 5 && !Dex.loadedSpriteData['bw']) Dex.loadSpriteData('bw');
@@ -3275,6 +3284,8 @@
 					val = BattleItems[id].name;
 				} else if (id in BattleMovedex && format && (format.endsWith("trademarked") || format.endsWith("biomechmons"))) {
 					val = BattleMovedex[id].name;
+				} else if (format && format.includes('ssbx') && this.curTeam.dex.abilities.get(id).exists) {
+					val = this.curTeam.dex.abilities.get(id).name;
 				} else {
 					val = (id in BattleAbilities ? BattleAbilities[id].name : '');
 				}
@@ -3295,6 +3306,8 @@
 					val = BattleAbilities[id].name;
 				} else if (id in BattleItems && format && format.endsWith("biomechmons")) {
 					val = BattleItems[id].name;
+				} else if (format && format.includes('ssbx') && this.curTeam.dex.moves.get(id).exists) {
+					val = this.curTeam.dex.moves.get(id).name;
 				} else {
 					val = (id in BattleMovedex ? BattleMovedex[id].name : '');
 				}
@@ -3641,8 +3654,28 @@
 			set.evs = {};
 			set.ivs = {};
 			set.nature = '';
+			if (this.curTeam.format.includes('ssbx')) this.fillSSBXSet(set, species);
 			this.updateSetTop();
 			if (selectNext) this.$(set.item || !this.$('input[name=item]').length ? (this.$('input[name=ability]').length ? 'input[name=ability]' : 'input[name=move1]') : 'input[name=item]').select();
+		},
+
+		/** SSB X: rellena el set aprobado de La cocina para esa especie (en los slashes, la primera opción). */
+		fillSSBXSet: function (set, species) {
+			var table = window.BattleTeambuilderTable && BattleTeambuilderTable['gen9ssbx'];
+			if (!table || !table.sets) return;
+			var ssbxSet = null;
+			for (var i = 0; i < table.sets.length; i++) {
+				if (toID(table.sets[i].species) === species.id) { ssbxSet = table.sets[i]; break; }
+			}
+			if (!ssbxSet) return;
+			set.name = ssbxSet.name;
+			set.item = ssbxSet.item || '';
+			set.ability = ssbxSet.ability;
+			set.moves = ssbxSet.moves.map(function (options) { return options[0]; });
+			set.nature = ssbxSet.nature || '';
+			set.evs = $.extend({}, ssbxSet.evs);
+			set.ivs = $.extend({}, ssbxSet.ivs);
+			if (ssbxSet.gender) set.gender = ssbxSet.gender;
 		},
 
 		/*********************************************************

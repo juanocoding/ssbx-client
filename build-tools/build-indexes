@@ -1217,7 +1217,7 @@ process.stdout.write("Building `data/teambuilder-tables.js`... ");
 	];
 	// Descs omitted (they're all compiled into data/text/*)
 	const overrideMoveKeys = [
-		'accuracy', 'basePower', 'category', 'flags', 'isNonstandard', 'name', 'pp', 'priority', 'target', 'type',
+		'accuracy', 'basePower', 'category', 'flags', 'isNonstandard', 'name', 'noPPBoosts', 'pp', 'priority', 'target', 'type',
 	];
 	const overrideAbilityKeys = ['flags', 'isNonstandard', 'name', 'rating'];
 	const overrideItemKeys = ['fling', 'isNonstandard', 'naturalGift'];
@@ -1314,6 +1314,7 @@ process.stdout.write("Building `data/teambuilder-tables.js`... ");
 		sets: require('../caches/pokemon-showdown/dist/data/mods/gen9ssbx/sets.js').ssbxSets.map(s => ({
 			name: s.name, species: s.species, item: s.item, ability: s.ability, moves: s.moves,
 			nature: s.nature, evs: s.evs, ivs: s.ivs, gender: s.gender, tier: s.tier, types: s.types || null,
+			baseStats: s.baseStats || null,
 		})),
 		tiers: [],
 		formatSlices: {},
@@ -1380,6 +1381,17 @@ process.stdout.write("Building `data/teambuilder-tables.js`... ");
 				}
 			}
 		}
+	}
+
+	// SSB X: los cambios de tipo y de stats de cada set se ven en el teambuilder y en los combates.
+	// (Van por especie: si dos sets de la misma especie cambian distinto, manda el último.)
+	for (const s of BattleTeambuilderTable['gen9ssbx'].sets) {
+		if (!s.types && !s.baseStats) continue;
+		const id = Dex.toID(s.species);
+		const data = BattleTeambuilderTable['gen9ssbx'].overrideSpeciesData;
+		data[id] = { ...data[id] };
+		if (s.types) data[id].types = s.types;
+		if (s.baseStats) data[id].baseStats = s.baseStats;
 	}
 
 	buf += `exports.BattleTeambuilderTable = JSON.parse('${JSON.stringify(BattleTeambuilderTable).replace(/['\\]/g, "\\$&")}');\n\n`;
