@@ -1312,9 +1312,9 @@ process.stdout.write("Building `data/teambuilder-tables.js`... ");
 	// SSB X: sets aprobados de La cocina del SSB, para el teambuilder
 	BattleTeambuilderTable['gen9ssbx'] = {
 		sets: require('../caches/pokemon-showdown/dist/data/mods/gen9ssbx/sets.js').ssbxSets.map(s => ({
-			name: s.name, species: s.species, item: s.item, ability: s.ability, moves: s.moves,
-			nature: s.nature, evs: s.evs, ivs: s.ivs, gender: s.gender, tier: s.tier, types: s.types || null,
-			baseStats: s.baseStats || null,
+			name: s.name, species: s.species, item: s.item, ability: s.ability, abilities: s.abilities || null,
+			moves: s.moves, nature: s.nature, evs: s.evs, ivs: s.ivs, gender: s.gender, tier: s.tier,
+			approved: s.approved !== false, types: s.types || null, baseStats: s.baseStats || null,
 		})),
 		tiers: [],
 		formatSlices: {},
@@ -1354,6 +1354,12 @@ process.stdout.write("Building `data/teambuilder-tables.js`... ");
 					overrideMoveData[id][key] = modEntry[key];
 				}
 			}
+			// Customs (SSB X): su descripción también, para verla en el teambuilder y en el combate.
+			if (modEntry.isNonstandard === 'Custom') {
+				if (!overrideMoveData[id]) overrideMoveData[id] = {};
+				overrideMoveData[id].shortDesc = modEntry.shortDesc || modEntry.desc || '';
+				overrideMoveData[id].desc = modEntry.desc || modEntry.shortDesc || '';
+			}
 		}
 
 		const overrideAbilityData = {};
@@ -1366,6 +1372,12 @@ process.stdout.write("Building `data/teambuilder-tables.js`... ");
 					if (!overrideAbilityData[id]) overrideAbilityData[id] = {};
 					overrideAbilityData[id][key] = modEntry[key];
 				}
+			}
+			// Customs (SSB X): su descripción también, para verla en el teambuilder y en el combate.
+			if (modEntry.isNonstandard === 'Custom') {
+				if (!overrideAbilityData[id]) overrideAbilityData[id] = {};
+				overrideAbilityData[id].shortDesc = modEntry.shortDesc || modEntry.desc || '';
+				overrideAbilityData[id].desc = modEntry.desc || modEntry.shortDesc || '';
 			}
 		}
 
@@ -1385,7 +1397,10 @@ process.stdout.write("Building `data/teambuilder-tables.js`... ");
 
 	// SSB X: los cambios de tipo y de stats de cada set se ven en el teambuilder y en los combates.
 	// (Van por especie: si dos sets de la misma especie cambian distinto, manda el último.)
+	const { scalemonsStats } = require('../caches/pokemon-showdown/dist/data/mods/gen9ssbx/rulesets.js');
 	for (const s of BattleTeambuilderTable['gen9ssbx'].sets) {
+		// Training Arc (Izuri): stats de Scalemons.
+		if (Dex.toID(s.ability) === 'trainingarc') s.baseStats = scalemonsStats(s.baseStats || Dex.species.get(s.species).baseStats);
 		if (!s.types && !s.baseStats) continue;
 		const id = Dex.toID(s.species);
 		const data = BattleTeambuilderTable['gen9ssbx'].overrideSpeciesData;

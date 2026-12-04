@@ -69,7 +69,10 @@
 		this.exactMatch = this.engine.exactMatch;
 		this.q = this.engine.query;
 		this.resultSet = this.engine.results;
-		if (firstElem) {
+		// SSB X: la lista ya trae solo lo del set, así que no repetimos arriba lo elegido.
+		var ssbxListed = firstElem && this.engine.dex && this.engine.dex.modid === 'gen9ssbx' &&
+			this.resultSet.some(function (row) { return row[1] === firstElem; });
+		if (firstElem && !ssbxListed) {
 			this.resultSet = [[this.engine.typedSearch.searchType, firstElem]].concat(this.resultSet);
 			if (this.resultSet.length > 1 && ['sortpokemon', 'sortmove'].includes(this.resultSet[1][0])) {
 				var sortRow = this.resultSet[1];
@@ -317,7 +320,7 @@
 
 		// number
 		var tier = this.engine ? this.engine.getTier(pokemon) : pokemon.num;
-		if (ssbxSet) tier = ssbxSet.tier || '';
+		if (ssbxSet) tier = ssbxSet.tier || (ssbxSet.approved === false ? 'Pend.' : '');
 		// buf += '<span class="col numcol">' + (pokemon.num >= 0 ? pokemon.num : 'CAP') + '</span> ';
 		buf += '<span class="col numcol">' + tier + '</span> ';
 
@@ -368,8 +371,9 @@
 
 		// abilities
 		if (ssbxSet) {
-			buf += '<span class="col abilitycol">' + BattleLog.escapeHTML(ssbxSet.ability) + '</span>';
-			buf += '<span class="col abilitycol"></span>';
+			var ssbxAbilities = ssbxSet.abilities || [ssbxSet.ability];
+			buf += '<span class="col abilitycol">' + BattleLog.escapeHTML(ssbxAbilities[0]) + '</span>';
+			buf += '<span class="col abilitycol">' + BattleLog.escapeHTML(ssbxAbilities[1] || '') + '</span>';
 		} else if (gen >= 3 && !(this.engine && this.engine.dex.modid === 'gen7letsgo')) {
 			var abilities = pokemon.abilities;
 			if (gen >= 5) {

@@ -1064,7 +1064,7 @@ abstract class BattleTypedSearch<T extends SearchType> {
 	}
 	/** SSB X: sets aprobados (todos, o solo los de la especie elegida). */
 	ssbxSets(all = false): {
-		name: string, species: string, item: string, ability: string, moves: string[][],
+		name: string, species: string, item: string, ability: string, abilities: string[] | null, moves: string[][],
 	}[] {
 		const sets = BattleTeambuilderTable['gen9ssbx']?.sets || [];
 		if (all || !this.species) return sets;
@@ -1390,7 +1390,9 @@ class BattleAbilitySearch extends BattleTypedSearch<'ability'> {
 	getBaseResults(): SearchRow[] {
 		if (!this.species) return this.getDefaultResults();
 		if (this.formatType === 'ssbx') {
-			return ssbxUnique(this.ssbxSets().map(s => toID(s.ability))).map(id => ['ability', id] as SearchRow);
+			const ids: ID[] = [];
+			for (const s of this.ssbxSets()) for (const a of s.abilities || [s.ability]) ids.push(toID(a));
+			return ssbxUnique(ids).map(id => ['ability', id] as SearchRow);
 		}
 		const format = this.format;
 		const isHackmons = (format.includes('hackmons') || format.endsWith('bh'));
