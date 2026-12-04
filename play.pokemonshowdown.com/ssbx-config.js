@@ -28,6 +28,6 @@ Config.testclient = true;
 	};
 	Config.defaultserver = Config.server;
 	// Hasta que haya login con Discord: elegir nombre sin el servidor de login de Showdown
-	// (el servidor solo lo acepta si se arranca con --no-security, como en start-local.ps1).
+	// (el servidor solo lo acepta con Config.noguestsecurity: start-local.ps1 y start-testers.ps1).
 	Config.ssbxNoLogin = true;
 })();
