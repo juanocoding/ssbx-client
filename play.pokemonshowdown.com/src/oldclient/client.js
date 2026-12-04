@@ -286,7 +286,10 @@ function toId() {
 				return;
 			}
 
-			if (this.get('userid') !== userid) {
+			if (Config.ssbxNoLogin) {
+				// SSB X (provisional, hasta el login con Discord): sin servidor de login
+				app.send('/trn ' + name + ',0,');
+			} else if (this.get('userid') !== userid) {
 				var self = this;
 				$.post(this.getActionPHP(), {
 					act: 'getassertion',
@@ -328,6 +331,13 @@ function toId() {
 		},
 		challstr: '',
 		receiveChallstr: function (challstr) {
+			if (challstr && Config.ssbxNoLogin) {
+				// SSB X (provisional, hasta el login con Discord): no hay servidor de login
+				this.challstr = challstr;
+				this.loaded = true;
+				app.topbar.updateUserbar();
+				return;
+			}
 			if (challstr) {
 				/**
 				 * Rename the user based on the `sid` and `showdown_username` cookies.

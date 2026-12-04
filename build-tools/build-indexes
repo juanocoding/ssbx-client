@@ -1217,9 +1217,9 @@ process.stdout.write("Building `data/teambuilder-tables.js`... ");
 	];
 	// Descs omitted (they're all compiled into data/text/*)
 	const overrideMoveKeys = [
-		'accuracy', 'basePower', 'category', 'flags', 'isNonstandard', 'pp', 'priority', 'target', 'type',
+		'accuracy', 'basePower', 'category', 'flags', 'isNonstandard', 'name', 'pp', 'priority', 'target', 'type',
 	];
-	const overrideAbilityKeys = ['flags', 'isNonstandard', 'rating'];
+	const overrideAbilityKeys = ['flags', 'isNonstandard', 'name', 'rating'];
 	const overrideItemKeys = ['fling', 'isNonstandard', 'naturalGift'];
 
 	//
@@ -1308,6 +1308,20 @@ process.stdout.write("Building `data/teambuilder-tables.js`... ");
 	//
 	// Mods
 	//
+
+	// SSB X: sets aprobados de La cocina del SSB, para el teambuilder
+	BattleTeambuilderTable['gen9ssbx'] = {
+		sets: require('../caches/pokemon-showdown/dist/data/mods/gen9ssbx/sets.js').ssbxSets.map(s => ({
+			name: s.name, species: s.species, item: s.item, ability: s.ability, moves: s.moves,
+			nature: s.nature, evs: s.evs, ivs: s.ivs, gender: s.gender, tier: s.tier, types: s.types || null,
+		})),
+		tiers: [],
+		formatSlices: {},
+		overrideTier: {},
+	};
+	for (const s of BattleTeambuilderTable['gen9ssbx'].sets) {
+		BattleTeambuilderTable['gen9ssbx'].overrideTier[Dex.toID(s.species)] = s.tier ? `SSB X ${s.tier}` : 'SSB X';
+	}
 
 	for (const mod of CLIENT_MODS) {
 		const modDex = Dex.mod(mod);

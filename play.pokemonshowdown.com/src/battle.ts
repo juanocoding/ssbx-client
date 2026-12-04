@@ -3544,6 +3544,9 @@ export class Battle {
 			if (this.tier.includes('Super Staff Bros')) {
 				this.dex = Dex.mod('gen9ssb' as ID);
 			}
+			if (this.tier.includes('SSB X')) {
+				this.dex = Dex.mod('gen9ssbx' as ID);
+			}
 			if (this.format.isChampions) {
 				this.dex = Dex.mod('champions' as ID);
 			}

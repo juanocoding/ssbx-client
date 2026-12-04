@@ -1346,7 +1346,7 @@ export class ModdedDex {
 				data.category = Dex.getGen3Category(data.type);
 			}
 
-			const move = new Move(id, name, data);
+			const move = new Move(id, data.name || name, data);
 			this.cache.Moves[id] = move;
 			return move;
 		},
@@ -1406,7 +1406,7 @@ export class ModdedDex {
 				}
 			}
 
-			const ability = new Ability(id, name, data);
+			const ability = new Ability(id, data.name || name, data);
 			this.cache.Abilities[id] = ability;
 			return ability;
 		},

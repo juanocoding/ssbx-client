@@ -647,6 +647,11 @@ export class DexSearch {
 	}
 }
 
+/** SSB X: lista sin repetidos (sin Set, que el compilador del cliente no expande bien). */
+function ssbxUnique<T>(list: T[]): T[] {
+	return list.filter((x, i) => list.indexOf(x) === i);
+}
+
 abstract class BattleTypedSearch<T extends SearchType> {
 	searchType: T;
 	/**
@@ -674,7 +679,7 @@ abstract class BattleTypedSearch<T extends SearchType> {
 
 	protected formatType: 'doubles' | 'bdsp' | 'bdspdoubles' | 'rs' | 'frlg' | 'bw1' | 'letsgo' | 'metronome' | 'natdex' |
 		'nfe' | 'ssdlc1' | 'ssdlc1doubles' | 'predlc' | 'predlcdoubles' | 'svdlc1' | 'svdlc1doubles' | 'stadium' | 'lc' |
-		'champions' | 'championsdoubles' | 'natdexchampions' | null = null;
+		'champions' | 'championsdoubles' | 'natdexchampions' | 'ssbx' | null = null;
 	isDoubles = false;
 
 	/**
@@ -702,6 +707,11 @@ abstract class BattleTypedSearch<T extends SearchType> {
 			const gen = (Number(format.charAt(3)) || 6);
 			format = (format.slice(4) || 'customgame') as ID;
 			this.dex = Dex.forGen(gen);
+			if (gen === 9 && format.startsWith('ssbx')) {
+				// SSB X: solo los sets aprobados de La cocina del SSB
+				this.formatType = 'ssbx';
+				this.dex = Dex.mod('gen9ssbx' as ID);
+			}
 		} else if (!format) {
 			this.dex = Dex;
 		}
@@ -1052,6 +1062,15 @@ abstract class BattleTypedSearch<T extends SearchType> {
 		}
 		return true;
 	}
+	/** SSB X: sets aprobados (todos, o solo los de la especie elegida). */
+	ssbxSets(all = false): {
+		name: string, species: string, item: string, ability: string, moves: string[][],
+	}[] {
+		const sets = BattleTeambuilderTable['gen9ssbx']?.sets || [];
+		if (all || !this.species) return sets;
+		const species = this.dex.species.get(this.species);
+		return sets.filter((s: any) => toID(s.species) === species.id || toID(s.species) === toID(species.baseSpecies));
+	}
 	abstract getTable(): { [id: string]: any };
 	abstract getDefaultResults(): SearchRow[];
 	abstract getBaseResults(): SearchRow[];
@@ -1113,6 +1132,10 @@ class BattlePokemonSearch extends BattleTypedSearch<'pokemon'> {
 	getBaseResults(): SearchRow[] {
 		const format = this.format;
 		if (!format) return this.getDefaultResults();
+		if (this.formatType === 'ssbx') {
+			const ids = ssbxUnique(this.ssbxSets(true).map(s => toID(s.species)));
+			return [['header', "Sets de La cocina del SSB"], ...ids.map(id => ['pokemon', id] as SearchRow)];
+		}
 		const isVGCOrBS = format.startsWith('battlespot') || format.startsWith('bss') ||
 			format.startsWith('battlestadium') || format.startsWith('vgc');
 		const isHackmons = format.includes('hackmons') || format.endsWith('bh');
@@ -1366,6 +1389,9 @@ class BattleAbilitySearch extends BattleTypedSearch<'ability'> {
 	}
 	getBaseResults(): SearchRow[] {
 		if (!this.species) return this.getDefaultResults();
+		if (this.formatType === 'ssbx') {
+			return ssbxUnique(this.ssbxSets().map(s => toID(s.ability))).map(id => ['ability', id] as SearchRow);
+		}
 		const format = this.format;
 		const isHackmons = (format.includes('hackmons') || format.endsWith('bh'));
 		const isAAA = (format === 'almostanyability' || format.includes('aaa'));
@@ -1465,6 +1491,9 @@ class BattleItemSearch extends BattleTypedSearch<'item'> {
 	}
 	getBaseResults(): SearchRow[] {
 		if (!this.species) return this.getDefaultResults();
+		if (this.formatType === 'ssbx') {
+			return ssbxUnique(this.ssbxSets().map(s => toID(s.item))).filter(Boolean).map(id => ['item', id] as SearchRow);
+		}
 		const speciesName = this.dex.species.get(this.species).name;
 		const results = this.getDefaultResults();
 		const speciesSpecific: SearchRow[] = [];
@@ -1500,7 +1529,8 @@ class BattleItemSearch extends BattleTypedSearch<'item'> {
 	}
 	override defaultFilter(results: SearchRow[]) {
 		if (this.species && !this.dex.species.get(this.species).nfe) {
-			results.splice(results.findIndex(row => row[1] === 'eviolite'), 1);
+			const eviolite = results.findIndex(row => row[1] === 'eviolite');
+			if (eviolite >= 0) results.splice(eviolite, 1);
 			return results;
 		}
 		return results;
@@ -1815,6 +1845,11 @@ class BattleMoveSearch extends BattleTypedSearch<'move'> {
 	] as ID[] as readonly ID[];
 	getBaseResults() {
 		if (!this.species) return this.getDefaultResults();
+		if (this.formatType === 'ssbx') {
+			const ids: ID[] = [];
+			for (const s of this.ssbxSets()) for (const options of s.moves) for (const m of options) ids.push(toID(m));
+			return ssbxUnique(ids).map(id => ['move', id] as SearchRow);
+		}
 		const dex = this.dex;
 		let species = dex.species.get(this.species);
 		const format = this.format;
