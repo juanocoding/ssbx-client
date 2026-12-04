@@ -38740,3 +38740,113 @@ BattleMoveAnims['tripledive'] = { anim: BattleMoveAnims['dive'].anim };
 BattleMoveAnims['hydrosteam'] = { anim: BattleMoveAnims['steameruption'].anim };
 BattleMoveAnims['psyblade'] = { anim: BattleMoveAnims['psychocut'].anim };
 BattleMoveAnims['polarflare'] = { anim: BattleMoveAnims['torchsong'].anim };
+
+// SSB X: animaciones de los movimientos custom de La cocina del SSB.
+
+// Un electrón de New World: gira en su órbita cada vez más rápido y sale disparado al explotar.
+function ssbxOrbitElectron(
+	scene: Parameters<AnimTable[string]['anim']>[0], cx: number, cy: number, cz: number,
+	k: number, tilt: number, STEPS: number, tick: number
+) {
+	const pointAt = (i: number) => {
+		const t = i / STEPS;
+		const radius = 28 + 62 * t; // la órbita crece con el átomo
+		// ángulo acelerado: ~4 vueltas, cada vez más rápido
+		const angle = 2 * Math.PI * (4 * t * t) + k * 2.1;
+		const px = radius * Math.cos(angle);
+		const py = radius * 0.35 * Math.sin(angle);
+		return {
+			x: cx + px * Math.cos(tilt) - py * Math.sin(tilt),
+			y: cy + px * Math.sin(tilt) + py * Math.cos(tilt),
+			z: cz,
+			scale: 0.16 + 0.12 * t,
+			opacity: 1,
+		};
+	};
+	let electron = scene.showEffect('electroball', { ...pointAt(0), time: 0 }, { ...pointAt(1), time: tick }, 'linear');
+	for (let i = 1; i < STEPS; i++) {
+		electron = scene.animateEffect(electron, 'electroball', { ...pointAt(i), time: 0 }, { ...pointAt(i + 1), time: tick }, 'linear');
+	}
+	const last = pointAt(STEPS);
+	scene.animateEffect(electron, 'electroball', { ...last, time: 0 }, {
+		x: cx + (last.x - cx) * 3, y: cy + (last.y - cy) * 3, z: cz, scale: 0.3, opacity: 0, time: 200,
+	}, 'decel');
+}
+
+// Totogito45 - New World: un átomo encima del usuario; los electrones giran cada vez más rápido
+// mientras el átomo crece, y al final se expande y explota. Rápido (~1,2 s).
+BattleMoveAnims['newworld'] = {
+	anim(scene, [attacker]) {
+		const cx = attacker.x;
+		const cy = attacker.y + 95;
+		const cz = attacker.z;
+		const GROW = 850; // ms hasta la explosión
+		const STEPS = 24;
+		const tick = GROW / STEPS;
+
+		// Núcleo: crece y explota
+		scene.showEffect('mistball', {
+			x: cx, y: cy, z: cz, scale: 0.22, opacity: 0.9, time: 0,
+		}, {
+			x: cx, y: cy, z: cz, scale: 0.75, opacity: 1, time: GROW,
+		}, 'accel', 'explode');
+
+		// Tres electrones en órbitas elípticas inclinadas (0º, 60º, 120º)
+		const tilts = [0, Math.PI / 3, 2 * Math.PI / 3];
+		for (let k = 0; k < tilts.length; k++) {
+			ssbxOrbitElectron(scene, cx, cy, cz, k, tilts[k], STEPS, tick);
+		}
+
+		// Onda de la explosión y destello en todo el campo
+		scene.showEffect('mistball', {
+			x: cx, y: cy, z: cz, scale: 0.4, opacity: 0.8, time: GROW,
+		}, {
+			x: cx, y: cy, z: cz, scale: 4, opacity: 0, time: GROW + 300,
+		}, 'decel');
+		scene.showEffect('shine', {
+			x: cx, y: cy, z: cz, scale: 0.5, opacity: 1, time: GROW,
+		}, {
+			x: cx, y: cy, z: cz, scale: 3, opacity: 0, time: GROW + 250,
+		}, 'decel');
+		scene.backgroundEffect('#FFB3FF', 350, 0.35, GROW);
+	},
+};
+
+// Jozar - Patita Mañosa: levanta una pata de gato verde; luego se ve el movimiento que use.
+const SSBX_PAW_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">' +
+	'<g fill="#5fd35f" stroke="#1f7a1f" stroke-width="3">' +
+	'<ellipse cx="50" cy="66" rx="24" ry="20"/>' +
+	'<ellipse cx="24" cy="40" rx="9" ry="12" transform="rotate(-20 24 40)"/>' +
+	'<ellipse cx="40" cy="26" rx="9" ry="12" transform="rotate(-6 40 26)"/>' +
+	'<ellipse cx="60" cy="26" rx="9" ry="12" transform="rotate(6 60 26)"/>' +
+	'<ellipse cx="76" cy="40" rx="9" ry="12" transform="rotate(20 76 40)"/>' +
+	'</g></svg>';
+const SSBX_PAW = { url: 'data:image/svg+xml,' + encodeURIComponent(SSBX_PAW_SVG), w: 100, h: 100 };
+BattleMoveAnims['patitamaosa'] = {
+	anim(scene, [attacker]) {
+		// la pata sale de abajo, sube por encima del usuario, se queda un momento y desaparece
+		const paw = scene.showEffect(SSBX_PAW, {
+			x: attacker.x, y: attacker.y - 20, z: attacker.z, scale: 0.25, opacity: 0, time: 0,
+		}, {
+			x: attacker.x, y: attacker.y + 70, z: attacker.z, scale: 0.6, opacity: 1, time: 300,
+		}, 'decel');
+		// pequeño "toque" hacia arriba
+		scene.animateEffect(paw, SSBX_PAW, {
+			x: attacker.x, y: attacker.y + 70, z: attacker.z, scale: 0.6, opacity: 1, time: 0,
+		}, {
+			x: attacker.x, y: attacker.y + 82, z: attacker.z, xscale: 0.55, yscale: 0.66, opacity: 1, time: 120,
+		}, 'swing');
+		scene.animateEffect(paw, SSBX_PAW, {
+			x: attacker.x, y: attacker.y + 82, z: attacker.z, xscale: 0.55, yscale: 0.66, opacity: 1, time: 0,
+		}, {
+			x: attacker.x, y: attacker.y + 76, z: attacker.z, scale: 0.6, opacity: 1, time: 150,
+		}, 'swing', 'fade');
+		scene.showEffect('shine', {
+			x: attacker.x, y: attacker.y + 76, z: attacker.z, scale: 0.2, opacity: 0.8, time: 380,
+		}, {
+			x: attacker.x, y: attacker.y + 76, z: attacker.z, scale: 0.9, opacity: 0, time: 620,
+		}, 'decel');
+		attacker.anim({ y: attacker.y + 12, time: 200 }, 'decel');
+		attacker.anim({ time: 200 }, 'accel');
+	},
+};

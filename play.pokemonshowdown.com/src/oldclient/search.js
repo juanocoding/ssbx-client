@@ -305,8 +305,19 @@
 		if (Search.urlRoot) attrs += ' href="' + Search.urlRoot + 'pokemon/' + id + '" data-target="push"';
 		var buf = '<li class="result"><a' + attrs + ' data-entry="pokemon|' + BattleLog.escapeHTML(pokemon.name) + '">';
 
+		// SSB X: cada especie se muestra como su set aprobado (mote, habilidad y tier del VR)
+		var ssbxSet = null;
+		if (this.engine && this.engine.dex && this.engine.dex.modid === 'gen9ssbx' &&
+			window.BattleTeambuilderTable && BattleTeambuilderTable.gen9ssbx) {
+			var ssbxSets = BattleTeambuilderTable.gen9ssbx.sets;
+			for (var si = 0; si < ssbxSets.length; si++) {
+				if (toID(ssbxSets[si].species) === id) { ssbxSet = ssbxSets[si]; break; }
+			}
+		}
+
 		// number
 		var tier = this.engine ? this.engine.getTier(pokemon) : pokemon.num;
+		if (ssbxSet) tier = ssbxSet.tier || '';
 		// buf += '<span class="col numcol">' + (pokemon.num >= 0 ? pokemon.num : 'CAP') + '</span> ';
 		buf += '<span class="col numcol">' + tier + '</span> ';
 
@@ -316,7 +327,11 @@
 		buf += '</span> ';
 
 		// name
-		var name = pokemon.name;
+		if (ssbxSet) {
+			buf += '<span class="col pokemonnamecol" style="padding-top:1px;height:28px;line-height:13px;white-space:nowrap">' + BattleLog.escapeHTML(ssbxSet.name) +
+				'<br /><small style="font-size:8pt">(' + BattleLog.escapeHTML(pokemon.name) + ')</small></span> ';
+		}
+		var name = ssbxSet ? '' : pokemon.name;
 		var tagStart = (pokemon.forme ? name.length - pokemon.forme.length - 1 : 0);
 		if (tagStart) name = name.substr(0, tagStart);
 		if (matchLength) {
@@ -333,7 +348,7 @@
 				name += '<small>' + pokemon.name.substr(tagStart) + '</small>';
 			}
 		}
-		buf += '<span class="col pokemonnamecol">' + name + '</span> ';
+		if (!ssbxSet) buf += '<span class="col pokemonnamecol">' + name + '</span> ';
 
 		// error
 		if (errorMessage) {
@@ -352,7 +367,10 @@
 		buf += '</span> ';
 
 		// abilities
-		if (gen >= 3 && !(this.engine && this.engine.dex.modid === 'gen7letsgo')) {
+		if (ssbxSet) {
+			buf += '<span class="col abilitycol">' + BattleLog.escapeHTML(ssbxSet.ability) + '</span>';
+			buf += '<span class="col abilitycol"></span>';
+		} else if (gen >= 3 && !(this.engine && this.engine.dex.modid === 'gen7letsgo')) {
 			var abilities = pokemon.abilities;
 			if (gen >= 5) {
 				if (abilities['1']) {
