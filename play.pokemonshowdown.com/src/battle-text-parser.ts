@@ -291,7 +291,10 @@ export class BattleTextParser {
 	static weatherName(weather: string, language = Dex.text.getLanguage()) {
 		const parser = (BattleTextParser.uiParser ||= new BattleTextParser());
 		parser.language = language;
-		return parser.textField('Default', BattleTextParser.effectId(weather), 'weatherName') || weather;
+		const id = BattleTextParser.effectId(weather);
+		// Climas de SSB X que no están en los textos de Showdown.
+		const custom: { [id: string]: string } = { iceage: 'Ice Age' };
+		return parser.textField('Default', id, 'weatherName') || custom[id] || weather;
 	}
 
 	/**

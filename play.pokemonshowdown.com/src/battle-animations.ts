@@ -1835,6 +1835,7 @@ export class PokemonSprite extends Sprite {
 		dynamax: ['Dynamaxed', 'good'],
 		trapped: null, // linked volatiles are not implemented yet
 		throatchop: ['Throat Chop', 'bad'],
+		switchingjail: ['Switching Jail', 'bad'], // SSB X
 		confusion: ['Confused', 'bad'],
 		healblock: ['Heal Block', 'bad'],
 		yawn: ['Drowsy', 'bad'],
@@ -1966,6 +1967,8 @@ export class PokemonSprite extends Sprite {
 	top = 0;
 
 	effects: { [id: string]: Sprite[] } = {};
+	/** SSB X: aura fija (CSS) que se vuelve a poner cuando se recrea la imagen del sprite. */
+	ssbxAura: { [k: string]: string } | null = null;
 
 	constructor(spriteData: SpriteData | null, pos: InitScenePos, scene: BattleScene, isFrontSprite: boolean) {
 		super(spriteData, pos, scene);
@@ -2174,6 +2177,7 @@ export class PokemonSprite extends Sprite {
 			this.$el.remove();
 			const $newEl = $(`<img src="${this.sp.url!}" style="display:none;position:absolute"${this.sp.pixelated ? ' class="pixelated"' : ''} />`);
 			this.$el = $newEl;
+			if (this.ssbxAura) this.$el.css(this.ssbxAura); // SSB X: auras fijas
 		}
 
 		if (!pokemon.isActive()) {
@@ -2621,6 +2625,7 @@ export class PokemonSprite extends Sprite {
 		if (skipAnim) {
 			this.$el.replaceWith($newEl);
 			this.$el = $newEl;
+			if (this.ssbxAura) this.$el.css(this.ssbxAura); // SSB X: auras fijas
 			this.animReset();
 		} else {
 			this.$el.animate(this.scene.pos({
@@ -2636,6 +2641,7 @@ export class PokemonSprite extends Sprite {
 				}
 				this.$el.replaceWith($newEl);
 				this.$el = $newEl;
+				if (this.ssbxAura) this.$el.css(this.ssbxAura); // SSB X: auras fijas
 				this.$el.animate(scene.pos({
 					x: this.x,
 					y: this.y,

@@ -1476,6 +1476,9 @@ export class Battle {
 		}
 		if (weather) {
 			let isExtremeWeather = (weather === 'deltastream' || weather === 'desolateland' || weather === 'primordialsea');
+			// SSB X: Ice Age dura mientras su Pokémon siga en el campo; la lluvia pesada de November Rain, 5 turnos (8 con Damp Rock).
+			if (this.ssbx && weather === 'iceage') isExtremeWeather = true;
+			if (this.ssbx && weather === 'primordialsea') isExtremeWeather = false;
 			if (poke) {
 				if (ability) {
 					this.activateAbility(poke, ability.name);
@@ -3008,7 +3011,12 @@ export class Battle {
 			let poke = this.getPokemon(args[1])!;
 			let effect = Dex.getEffect(args[2]);
 			let target = this.getPokemon(args[3]);
-			this.activateAbility(poke, effect);
+			if (kwArgs.silent && this.ssbx) {
+				// SSB X: aviso silencioso (p. ej. el aura de Plantera al entrar): solo el efecto visual, sin cartel.
+				SSBXFx.ability(this, poke, effect.name);
+			} else {
+				this.activateAbility(poke, effect);
+			}
 			switch (effect.id) {
 			case 'poltergeist':
 				poke.item = kwArgs.item;

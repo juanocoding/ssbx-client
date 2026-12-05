@@ -39150,11 +39150,12 @@ function ssbxPokemonOf(scene: SSBXScene, sprite: SSBXSprite) {
 // Hojas de los CSS de las capas de clima/campo y animaciones con giro (se crean una vez).
 function ssbxEnsureStyle() {
 	if (typeof document === 'undefined' || document.getElementById('ssbx-fx-style')) return;
-	const fx = Dex.fxPrefix;
+	// Imágenes propias de SSB X: se sirven desde este mismo servidor (no desde el de Showdown).
+	const fx = '/fx/';
 	const style = document.createElement('style');
 	style.id = 'ssbx-fx-style';
 	style.textContent = `
-.iceageweather{background:#dcecf7 url(${fx}bg-gen4-snow.png) no-repeat center bottom;background-size:cover;color:#114455}
+.iceageweather{background:#dfe9f4 url(${fx}bg-ssbx-snowfield.png) no-repeat -50px -90px;background-size:700px 500px;color:#114455}
 .ssbx-field{position:absolute;left:0;top:0;width:100%;height:100%;overflow:hidden;pointer-events:none}
 .ssbx-layer{position:absolute;left:0;top:0;width:100%;height:100%;overflow:hidden}
 .ssbx-p{position:absolute;top:-40px;will-change:transform}
@@ -39194,7 +39195,7 @@ function ssbxBuildLayer(id: string) {
 		}
 		break;
 	case 'snow': // Ice Age: nieve mucho más pesada
-		html += '<div style="position:absolute;inset:0;background:linear-gradient(rgba(255,255,255,.05),rgba(235,245,255,.35))"></div>';
+		html += '<div style="position:absolute;inset:0;background:linear-gradient(rgba(255,255,255,.04),rgba(235,245,255,.18))"></div>';
 		for (let i = 0; i < 90; i++) {
 			const size = ssbxRand(3, 9);
 			html += `<div class="ssbx-p" style="left:${ssbxRand(0, 115).toFixed(1)}%;width:${size.toFixed(1)}px;` +
@@ -39263,6 +39264,9 @@ export const SSBXFx = {
 		if (args[0] === '-fieldstart' && toID(args[1]).endsWith('wonderroom')) state.icyWonder = !!state.lastWintertide;
 		if (args[0] === '-fieldend' && toID(args[1]).endsWith('wonderroom')) state.icyWonder = false;
 		state.lastWintertide = args[0] === '-activate' && toID(args[2]) === 'abilitywonderwintertide';
+		for (const side of battle.sides) {
+			for (const p of side.active) ssbxApplyAura(p);
+		}
 		SSBXFx.updateField(battle);
 	},
 	updateField(battle: any) {
@@ -39334,9 +39338,21 @@ function ssbxAngelAt(poke: SSBXSprite, k: number, i: number, steps: number) {
 	};
 }
 
-/** Aura persistente pegada al sprite (filtro CSS): se queda mientras siga en el campo. */
-function ssbxSetAura(sprite: SSBXSprite, filter: string) {
-	if (sprite.$el) sprite.$el.css('filter', filter);
+/**
+ * Aura persistente pegada al sprite (CSS): se guarda en el Pokémon y se vuelve a poner si el cliente
+ * crea el sprite de nuevo (al reconectar, saltar turnos, etc.). Ver SSBXFx.afterLine.
+ */
+function ssbxSetAura(pokemon: any, css: { [k: string]: string }) {
+	if (!pokemon) return;
+	pokemon.ssbxAura = css;
+	ssbxApplyAura(pokemon);
+}
+function ssbxApplyAura(pokemon: any) {
+	if (pokemon?.sprite && pokemon.ssbxAura) pokemon.sprite.ssbxAura = pokemon.ssbxAura;
+	const $el: JQuery | null = pokemon?.sprite?.$el;
+	if (!pokemon?.ssbxAura || !$el || !$el[0] || ($el[0] as any).ssbxAura === pokemon.ssbxAura) return;
+	$el.css(pokemon.ssbxAura);
+	($el[0] as any).ssbxAura = pokemon.ssbxAura;
 }
 
 const SSBX_ABILITY_FX: { [id: string]: SSBXAbilityFx } = {
@@ -39459,11 +39475,12 @@ const SSBX_ABILITY_FX: { [id: string]: SSBXAbilityFx } = {
 		poke.anim({ x: poke.x, time: 60 }, 'linear');
 	},
 	// La Bella y la Bestia: aura rosa en La Bestia (más fuerte y fija si debilitaron a La Bella), negra en La Bella.
-	labellaylabestia(scene, poke, foe, { args, kwArgs }) {
+	labellaylabestia(scene, poke, foe, info) {
+		const { kwArgs } = info;
 		const isBella = !!kwArgs.of;
 		const strong = !isBella && kwArgs.ssbx === 'strong';
 		if (strong) {
-			ssbxSetAura(poke, 'drop-shadow(0 0 5px #ff5fc4) drop-shadow(0 0 12px #ff5fc4)');
+			ssbxSetAura(info.pokemon, { filter: 'drop-shadow(0 0 5px #ff5fc4) drop-shadow(0 0 12px #ff5fc4)' });
 		}
 		if (!scene.animating) return;
 		const aura = isBella ? SSBX_AURA_BLACK : SSBX_AURA_PINK;
@@ -39484,9 +39501,22 @@ const SSBX_ABILITY_FX: { [id: string]: SSBXAbilityFx } = {
 		}
 		if (strong) scene.backgroundEffect('#ff5fc4', 600, 0.25);
 	},
+	// Plantera: Tsareena lleva todo el rato a Plantera detrás, transparente como un aura (fondo del propio sprite,
+	// así se mueve con él). Llega con un aviso silencioso al entrar.
+	plantera(scene, poke, foe, { pokemon }) {
+		// El relleno (con margen negativo) agranda la caja de la imagen sin mover el sprite, para que Plantera asome
+		// alrededor de Tsareena en vez de quedar recortada a su tamaño.
+		ssbxSetAura(pokemon, {
+			'background': `url(/fx/ssbx-plantera-aura.png) no-repeat center 40%`,
+			'background-size': 'auto 100%',
+			'padding': '34px',
+			'margin': '-34px',
+			'filter': 'drop-shadow(0 0 5px rgba(120,220,90,.6))',
+		});
+	},
 	// Training Arc: Trapinch siempre sale con una tenue aura roja.
-	trainingarc(scene, poke) {
-		ssbxSetAura(poke, 'drop-shadow(0 0 4px rgba(255,60,40,.8))');
+	trainingarc(scene, poke, foe, { pokemon }) {
+		ssbxSetAura(pokemon, { filter: 'drop-shadow(0 0 4px rgba(255,60,40,.8))' });
 		if (!scene.animating) return;
 		scene.showEffect(SSBX_AURA_RED, {
 			x: poke.x, y: poke.y, z: poke.behind(-5), scale: 0.6, opacity: 0, time: 0,
@@ -40052,5 +40082,43 @@ BattleMoveAnims['cucharas'] = {
 			defender.anim({ x: defender.x - 6, time: 40 }, 'swing');
 			defender.anim({ x: defender.x, time: 40 }, 'swing');
 		}
+	},
+};
+
+// &Crocs - Rage Bait: como Parting Shot, salen bocadillos de texto con 🧏‍♂️ y el rival se pone 💢.
+const SSBX_EMOJI_FONT = 'font-family="Segoe UI Emoji, Apple Color Emoji, Noto Color Emoji, sans-serif"';
+const SSBX_BAIT_BUBBLE = ssbxImg(SVG_HEAD + 'viewBox="0 0 120 100"><path d="M20 6 H100 Q114 6 114 20 V60 Q114 74 100 74 ' +
+	'H46 L24 94 L30 74 H20 Q6 74 6 60 V20 Q6 6 20 6 Z" fill="#fff" stroke="#2b2b33" stroke-width="4" stroke-linejoin="round"/>' +
+	`<text x="60" y="58" font-size="46" text-anchor="middle" ${SSBX_EMOJI_FONT}>\u{1F9CF}‍♂️</text></svg>`, 120, 100);
+const SSBX_ANGER = ssbxImg(SVG_HEAD + 'viewBox="0 0 100 100">' +
+	`<text x="50" y="76" font-size="72" text-anchor="middle" ${SSBX_EMOJI_FONT}>\u{1F4A2}</text></svg>`, 100, 100);
+BattleMoveAnims['ragebait'] = {
+	anim(scene, [attacker, defender]) {
+		// Tres bocadillos que salen del usuario hacia el rival
+		const spots = [[-35, 70, 0], [30, 95, 230], [5, 60, 460]];
+		for (const [dx, dy, t] of spots) {
+			const at = {
+				x: attacker.x + dx + (defender.x - attacker.x) * 0.15, y: attacker.y + dy,
+				z: attacker.z + (defender.z - attacker.z) * 0.15,
+			};
+			const bubble = scene.showEffect(SSBX_BAIT_BUBBLE, { ...at, scale: 0.15, opacity: 0, time: t },
+				{ scale: 0.6, opacity: 1, time: t + 160 }, 'decel');
+			ssbxThen(scene, bubble, SSBX_BAIT_BUBBLE, { ...at, scale: 0.6, opacity: 1 },
+				{ y: at.y + 18, time: 520 }, 'linear', 'fade');
+		}
+		attacker.anim({ y: attacker.y + 8, time: 120 }, 'decel');
+		attacker.anim({ time: 120 }, 'accel');
+		attacker.anim({ y: attacker.y + 8, time: 120 }, 'decel');
+		attacker.anim({ time: 120 }, 'accel');
+		// El rival se enfada
+		const ANGRY = 820;
+		for (const [dx, dy, t] of [[22, 38, 0], [-20, 50, 160]]) {
+			const at = { x: defender.x + dx, y: defender.y + dy, z: defender.behind(-10) };
+			const mark = scene.showEffect(SSBX_ANGER, { ...at, scale: 0.2, opacity: 0, time: ANGRY + t },
+				{ scale: 0.55, opacity: 1, time: ANGRY + t + 120 }, 'decel');
+			ssbxThen(scene, mark, SSBX_ANGER, { ...at, scale: 0.55, opacity: 1 }, { scale: 0.45, time: 120 }, 'swing');
+			ssbxThen(scene, mark, SSBX_ANGER, { ...at, scale: 0.45, opacity: 1 }, { scale: 0.6, opacity: 0, time: 380 }, 'decel');
+		}
+		ssbxShake(defender, ANGRY, 6);
 	},
 };
