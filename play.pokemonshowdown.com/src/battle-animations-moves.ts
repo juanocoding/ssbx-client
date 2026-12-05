@@ -39167,6 +39167,7 @@ function ssbxEnsureStyle() {
 @keyframes ssbx-drift{0%,100%{transform:translateX(-50px)}50%{transform:translateX(50px)}}
 @keyframes ssbx-twinkle{0%,100%{opacity:0;transform:scale(.4) rotate(45deg)}50%{opacity:1;transform:scale(1) rotate(45deg)}}
 @keyframes ssbx-spin{to{transform:rotate(360deg)}}
+@keyframes ssbx-plantera-grow{from{background-size:auto 0%}35%{background-size:auto 30%}70%{background-size:auto 72%}to{background-size:auto 100%}}
 @keyframes ssbx-flicker{0%,100%{filter:drop-shadow(0 0 3px #ff5a00)}50%{filter:drop-shadow(0 0 8px #ff2a00) brightness(1.15)}}
 .ssbx-eclipse-rays{position:absolute;inset:0;background:url(${fx}weather-sunnyday.jpg) no-repeat left top;
 filter:invert(1) hue-rotate(45deg) saturate(1.6) contrast(2.4) brightness(.75);opacity:.62}
@@ -39503,16 +39504,23 @@ const SSBX_ABILITY_FX: { [id: string]: SSBXAbilityFx } = {
 	},
 	// Plantera: Tsareena lleva todo el rato a Plantera detrás, transparente como un aura (fondo del propio sprite,
 	// así se mueve con él). Llega con un aviso silencioso al entrar.
-	plantera(scene, poke, foe, { pokemon }) {
+	plantera(scene, poke, foe, { pokemon, args, kwArgs }) {
 		// El relleno (con margen negativo) agranda la caja de la imagen sin mover el sprite, para que Plantera asome
-		// alrededor de Tsareena en vez de quedar recortada a su tamaño.
+		// alrededor de Tsareena en vez de quedar recortada a su tamaño. Va pegada abajo para poder crecer desde el suelo.
 		ssbxSetAura(pokemon, {
-			'background': `url(/fx/ssbx-plantera-aura.png) no-repeat center 40%`,
+			'background': `url(/fx/ssbx-plantera-aura.png) no-repeat center bottom`,
 			'background-size': 'auto 100%',
 			'padding': '34px',
 			'margin': '-34px',
 			'filter': 'drop-shadow(0 0 5px rgba(120,220,90,.6))',
 		});
+		// Al entrar (aviso silencioso) Plantera sale del suelo y crece poco a poco detrás de Tsareena,
+		// cuando el sprite ya ha terminado de aparecer.
+		const $el: JQuery | null = poke.$el;
+		if (!scene.animating || !$el || args[0] !== '-activate' || !kwArgs.silent) return;
+		$el.css('animation', 'none');
+		void ($el[0] as HTMLElement).offsetWidth;
+		$el.css('animation', `ssbx-plantera-grow 2200ms ease-out ${Math.max(0, scene.timeOffset) + 250}ms both`);
 	},
 	// Training Arc: Trapinch siempre sale con una tenue aura roja.
 	trainingarc(scene, poke, foe, { pokemon }) {

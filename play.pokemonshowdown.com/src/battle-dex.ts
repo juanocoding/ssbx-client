@@ -734,8 +734,16 @@ export const Dex = new class implements ModdedDex {
 			}
 			if (!window.BattleAbilities) window.BattleAbilities = {};
 			let data = window.BattleAbilities[id];
-			if (data && typeof data.exists === 'boolean') return data;
+			// SSB X: las habilidades custom no están en BattleAbilities y la petición del jugador solo trae su id
+			// ("cucharero"); se usa el nombre de la tabla de SSB X para que no salgan en minúscula.
+			const ssbxName: string | undefined =
+				window.BattleTeambuilderTable?.gen9ssbx?.overrideAbilityData?.[id]?.name;
+			if (data && typeof data.exists === 'boolean') {
+				if (data.exists || data.name !== id || !(ssbxName || (name && name !== id))) return data;
+				data = null;
+			}
 			if (!data) data = { exists: false };
+			if (!data.exists && ssbxName) name = ssbxName;
 			let ability = new Ability(id, name, data);
 			window.BattleAbilities[id] = ability;
 			return ability;

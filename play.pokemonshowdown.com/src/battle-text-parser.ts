@@ -22,6 +22,11 @@ type RenderValue = string | {
 	category?: string,
 };
 
+/** SSB X: frase que sale en el registro justo debajo del aviso de algunas habilidades custom. */
+const SSBX_ABILITY_LINES: { [id: string]: string } = {
+	plantera: 'The jungle grows restless...',
+};
+
 export class BattleTextParser {
 	p1 = "Player 1";
 	p2 = "Player 2";
@@ -720,10 +725,12 @@ export class BattleTextParser {
 
 	ability(name: string | undefined, holder: string) {
 		if (!name) return '';
+		// SSB X: frase propia que algunos customs muestran debajo del aviso de la habilidad.
+		const extra = SSBX_ABILITY_LINES[toID(name)];
 		return this.render(this.defaultText('abilityActivation'), {
 			POKEMON: this.pokemon(holder),
 			ABILITY: this.abilityName(name),
-		}) + '\n';
+		}) + '\n' + (extra ? extra + '\n' : '');
 	}
 
 	static stat(stat: string, language = Dex.text.getLanguage()) {
