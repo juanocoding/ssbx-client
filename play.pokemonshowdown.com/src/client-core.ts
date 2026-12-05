@@ -160,19 +160,13 @@ export const PSBackground = new class extends PSStreamModel<string | null> {
 
 		// curid
 		if (!bgid || bgid === 'waterfall') {
-			if (location.host === 'smogtours.psim.us') {
-				bgid = 'shaymin';
-			} else {
-				const bgs = ['horizon', 'ocean', 'shaymin', 'charizards'];
-				bgid = bgs[Math.floor(Math.random() * bgs.length)];
-				// if someone clicked the random button, try to roll a different bg than before
-				if (bgid === this.curId) bgid = bgs[Math.floor(Math.random() * bgs.length)];
-			}
+			// SSB X: el fondo por defecto es el del logo de la Supersala Bros.
+			bgid = 'ssbx';
 		}
 		this.curId = bgid;
 
 		if (!bgUrl) {
-			bgUrl = (bgid === 'solidblue' ? '#344b6c' : PSURL + 'fx/client-bg-' + bgid + '.jpg');
+			bgUrl = (bgid === 'solidblue' ? '#344b6c' : bgid === 'ssbx' ? 'fx/client-bg-ssbx.jpg' : PSURL + 'fx/client-bg-' + bgid + '.jpg');
 		}
 
 		// April Fool's 2016 - Digimon theme
@@ -184,6 +178,14 @@ export const PSBackground = new class extends PSStreamModel<string | null> {
 		// menuColors, attrib
 		let attrib = null;
 		switch (bgid) {
+		case 'ssbx':
+			menuColors = ["45,75%", "222,45%", "300,30%", "222,40%", "45,60%", "222,35%"];
+			attrib = {
+				url: 'https://la-cocina-del-ssb.vercel.app/',
+				title: 'SSB X',
+				artist: 'Supersala Bros',
+			};
+			break;
 		case 'horizon':
 			menuColors = [
 				"318.87640449438203,35.177865612648226%",
@@ -345,7 +347,8 @@ PSBackground.subscribe(bgUrl => {
 		if (bgUrl.startsWith('#')) {
 			background = bgUrl;
 		} else if (PSBackground.curId !== 'custom') {
-			background = `#546bac url(${bgUrl}) no-repeat left center fixed`;
+			background = bgid === 'ssbx' ? `#0f1a33 url(${bgUrl}) no-repeat left center fixed` :
+				`#546bac url(${bgUrl}) no-repeat left center fixed`;
 		} else {
 			background = `#546bac url(${bgUrl}) no-repeat center center fixed`;
 		}

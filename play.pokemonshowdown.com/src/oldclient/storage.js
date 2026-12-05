@@ -53,20 +53,9 @@ Storage.bg = {
 	load: function (bgUrl, bgid, hues) {
 		this.id = bgid;
 		if (!bgid) {
-			if (location.host === 'smogtours.psim.us') {
-				bgid = 'shaymin';
-			} else if (location.host === Config.routes.client || bgid === 'waterfall') {
-				var bgs = ['horizon', 'ocean', 'shaymin', 'charizards', 'psday'];
-				bgid = bgs[Math.floor(Math.random() * bgs.length)];
-			} else {
-				$(document.body).css({
-					background: '',
-					'background-size': ''
-				});
-				$('#mainmenubuttoncolors').remove();
-				return true;
-			}
-			bgUrl = Dex.resourcePrefix + 'fx/client-bg-' + bgid + '.jpg';
+			// SSB X: el fondo por defecto es el del logo de la Supersala Bros.
+			bgid = 'ssbx';
+			bgUrl = 'fx/client-bg-ssbx.jpg';
 		}
 
 		// April Fool's 2016 - Digimon theme
@@ -76,6 +65,8 @@ Storage.bg = {
 		var background;
 		if (bgUrl.charAt(0) === '#') {
 			background = bgUrl;
+		} else if (bgid === 'ssbx') {
+			background = '#0f1a33 url(' + bgUrl + ') no-repeat left center fixed';
 		} else if (bgid !== 'custom') {
 			background = '#546bac url(' + bgUrl + ') no-repeat left center fixed';
 		} else {
@@ -90,6 +81,10 @@ Storage.bg = {
 
 		if (!hues) {
 			switch (bgid) {
+			case 'ssbx':
+				hues = ["45,75%", "222,45%", "300,30%", "222,40%", "45,60%", "222,35%"];
+				attrib = 'Fondo de SSB X <small>con el logo de la Supersala Bros</small>';
+				break;
 			case 'horizon':
 				hues = ["318.87640449438203,35.177865612648226%", "216,46.2962962962963%", "221.25,32.25806451612904%", "197.8021978021978,52.60115606936417%", "232.00000000000003,19.480519480519483%", "228.38709677419354,60.7843137254902%"];
 				attrib = '<a href="https://vtas.deviantart.com/art/Pokemon-Horizon-312267168" target="_blank" class="subtle">"Horizon" <small>background by Vivian Zou</small></a>';
