@@ -62,8 +62,16 @@ function serveStatic(req, res) {
 	const file = path.resolve(ROOT, '.' + urlPath);
 	if (!file.startsWith(ROOT + path.sep)) { res.writeHead(403, SECURITY_HEADERS).end(); return; }
 	fs.stat(file, (err, stat) => {
-		if (err || !stat.isFile()) { res.writeHead(404, SECURITY_HEADERS).end('No encontrado'); return; }
-		const type = TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream';
+		if (err || !stat.isFile()) {
+			// Enlaces a salas (/battle-gen9ssbx-77, /lobby...) abiertos en otra pestaña o compartidos: el cliente
+			// navega con #sala, así que se le manda ahí en vez de dar "No encontrado".
+			if (ROOM_PATH.test(urlPath)) {
+				res.writeHead(302, { ...SECURITY_HEADERS, Location: `/#${urlPath.slice(1)}` }).end();
+				return;
+			}
+			res.writeHead(404, SECURITY_HEADERS).end('No encontrado'); return;
+		}
+		const type =TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream';
 		// Caché del navegador: con ETag solo se vuelve a bajar si el fichero ha cambiado (respuesta 304 si no).
 		const etag = `"${stat.size.toString(36)}-${Math.floor(stat.mtimeMs).toString(36)}"`;
 		const headers = {
@@ -90,6 +98,8 @@ function serveStatic(req, res) {
 	});
 }
 
+/** Ruta de una sala de Showdown (id en minúsculas, números y guiones; sin extensión). */
+const ROOM_PATH = /^\/[a-z0-9][a-z0-9-]{0,99}$/;
 const COMPRESSIBLE = /^(text\/|application\/json|image\/svg)/;
 const GZIP_MAX = 40 * 1024 * 1024;
 /** Ficheros ya comprimidos en memoria (se rehacen si el fichero cambia). */

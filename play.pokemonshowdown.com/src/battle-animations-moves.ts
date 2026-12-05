@@ -39356,7 +39356,88 @@ function ssbxApplyAura(pokemon: any) {
 	($el[0] as any).ssbxAura = pokemon.ssbxAura;
 }
 
+// Gambler's Fallacy: tragaperras (mueble, palanca y símbolos de los rodillos).
+const SSBX_SLOT_BODY = ssbxImg(SVG_HEAD + 'viewBox="0 0 160 120">' +
+	'<rect x="8" y="16" width="144" height="100" rx="14" fill="#b3122b" stroke="#ffd24a" stroke-width="5"/>' +
+	'<rect x="30" y="3" width="100" height="24" rx="9" fill="#ffd24a" stroke="#8a5a00" stroke-width="2"/>' +
+	'<text x="80" y="21" font-family="Arial Black,Arial,sans-serif" font-size="15" font-weight="900" ' +
+	'text-anchor="middle" fill="#b3122b">JACKPOT</text>' +
+	'<rect x="20" y="38" width="120" height="48" rx="7" fill="#1b1b1e"/>' +
+	'<rect x="26" y="43" width="32" height="38" rx="4" fill="#fff"/><rect x="64" y="43" width="32" height="38" rx="4" fill="#fff"/>' +
+	'<rect x="102" y="43" width="32" height="38" rx="4" fill="#fff"/>' +
+	'<circle cx="34" cy="101" r="5" fill="#ffe680"/><circle cx="57" cy="101" r="5" fill="#fff"/>' +
+	'<circle cx="80" cy="101" r="5" fill="#ffe680"/><circle cx="103" cy="101" r="5" fill="#fff"/>' +
+	'<circle cx="126" cy="101" r="5" fill="#ffe680"/></svg>', 160, 120);
+const SSBX_SLOT_LEVER = ssbxImg(SVG_HEAD + 'viewBox="0 0 24 70"><rect x="9" y="14" width="6" height="52" rx="3" fill="#9a9aa3"/>' +
+	'<circle cx="12" cy="12" r="10" fill="#e5484d" stroke="#7a0e1a" stroke-width="2"/></svg>', 24, 70);
+const SSBX_SLOT_SYMBOLS = ['7', '🍒', '🔔', '💎', 'BAR'].map(sym => ssbxImg(SVG_HEAD + 'viewBox="0 0 32 38">' +
+	'<rect width="32" height="38" rx="4" fill="#fff"/>' + (sym === '7' ?
+		'<text x="16" y="31" font-family="Arial Black,Arial,sans-serif" font-size="30" font-weight="900" text-anchor="middle" ' +
+		'fill="#e5122b" stroke="#7a0e1a" stroke-width="1">7</text>' : sym === 'BAR' ?
+		'<rect x="2" y="12" width="28" height="14" rx="3" fill="#1b1b1e"/><text x="16" y="23" font-family="Arial Black,Arial" ' +
+		'font-size="10" font-weight="900" text-anchor="middle" fill="#ffd24a">BAR</text>' :
+		'<text x="16" y="28" font-size="22" text-anchor="middle">' + sym + '</text>') + '</svg>', 32, 38));
+/** Movimientos "buenos" de Gambler's Fallacy: salen tres sietes. */
+const SSBX_SLOT_GOOD = ['quiverdance', 'shellsmash', 'nastyplot', 'lightthatburnsthesky', 'courtchange', 'healingwish', 'lunardance'];
+
 const SSBX_ABILITY_FX: { [id: string]: SSBXAbilityFx } = {
+	// Gambler's Fallacy: sale una tragaperras encima del usuario, baja la palanca, giran los rodillos y se paran
+	// uno a uno. El resultado depende del movimiento que toca: 7-7-7 y destello dorado si es de los buenos.
+	gamblersfallacy(scene, poke, foe, { args }) {
+		if (!scene.animating) return;
+		const moveId = toID(args[0] === 'move' ? args[2] : '');
+		const S = 0.7;
+		const at = { x: poke.x, y: poke.y + 95, z: poke.behind(-25) };
+		const body = scene.showEffect(SSBX_SLOT_BODY, { ...at, scale: 0.2, opacity: 0, time: 0 },
+			{ scale: S, opacity: 1, time: 220 }, 'decel');
+		ssbxThen(scene, body, SSBX_SLOT_BODY, { ...at, scale: S, opacity: 1 }, { time: 1880 }, 'linear');
+		ssbxThen(scene, body, SSBX_SLOT_BODY, { ...at, scale: S, opacity: 1 }, { y: at.y + 10, opacity: 0, time: 250 }, 'linear');
+		// Palanca a la derecha: baja y sube.
+		const lever = { x: at.x + 86 * S, y: at.y + 8 * S, z: at.z };
+		const $lever = scene.showEffect(SSBX_SLOT_LEVER, { ...lever, scale: S, opacity: 0, time: 120 },
+			{ scale: S, opacity: 1, time: 220 }, 'linear');
+		ssbxThen(scene, $lever, SSBX_SLOT_LEVER, { ...lever, scale: S, opacity: 1 },
+			{ y: lever.y - 26 * S, yscale: S * 0.55, time: 160 }, 'accel');
+		ssbxThen(scene, $lever, SSBX_SLOT_LEVER, { ...lever, y: lever.y - 26 * S, scale: S, yscale: S * 0.55, opacity: 1 },
+			{ y: lever.y, yscale: S, time: 220 }, 'decel');
+		ssbxThen(scene, $lever, SSBX_SLOT_LEVER, { ...lever, scale: S, opacity: 1 }, { time: 1450 }, 'linear');
+		ssbxThen(scene, $lever, SSBX_SLOT_LEVER, { ...lever, scale: S, opacity: 1 }, { opacity: 0, time: 250 }, 'linear');
+		// Resultado.
+		const good = SSBX_SLOT_GOOD.includes(moveId);
+		let h = 0;
+		for (let i = 0; i < moveId.length; i++) h = (h * 31 + moveId.charCodeAt(i)) >>> 0;
+		const result = good ? [0, 0, 0] : [1 + (h % 4), (h >> 3) % 5, 1 + ((h >> 6) % 4)];
+		if (!good && result[0] === result[1] && result[1] === result[2]) result[2] = 1 + (result[2] % 4);
+		// Rodillos: los símbolos van cambiando, cada vez más despacio, hasta parar en el resultado.
+		for (let r = 0; r < 3; r++) {
+			const spot = { x: at.x + (r - 1) * 38 * S, y: at.y + 2 * S, z: poke.behind(-27) };
+			const stop = 900 + r * 300;
+			let t = 380;
+			let k = r * 2 + (h % 5);
+			while (t < stop) {
+				const d = Math.min(130, 45 + (t - 380) / 9);
+				scene.showEffect(SSBX_SLOT_SYMBOLS[k % 5], { ...spot, scale: S, opacity: 1, time: t },
+					{ ...spot, scale: S, opacity: 1, time: t + d }, 'linear', 'fade');
+				t += d;
+				k++;
+			}
+			const final = scene.showEffect(SSBX_SLOT_SYMBOLS[result[r]], { ...spot, y: spot.y + 4, scale: S, opacity: 1, time: t },
+				{ ...spot, scale: S, opacity: 1, time: t + 90 }, 'decel');
+			ssbxThen(scene, final, SSBX_SLOT_SYMBOLS[result[r]], { ...spot, scale: S, opacity: 1 },
+				{ time: 2100 - t - 90 }, 'linear');
+			ssbxThen(scene, final, SSBX_SLOT_SYMBOLS[result[r]], { ...spot, scale: S, opacity: 1 },
+				{ y: spot.y + 10, opacity: 0, time: 250 }, 'linear');
+		}
+		if (good) {
+			scene.backgroundEffect('radial-gradient(circle at 50% 40%, #fff3b0, #ffb800)', 600, 0.35, 1550);
+			for (let i = 0; i < 5; i++) {
+				scene.showEffect('shine', {
+					x: at.x + ssbxRand(-55, 55), y: at.y + ssbxRand(-30, 40), z: at.z, scale: 0.2, opacity: 0, time: 1550 + i * 80,
+				}, { scale: 0.7, opacity: 1, time: 1750 + i * 80 }, 'decel', 'fade');
+			}
+		}
+		scene.wait(2100);
+	},
 	// Planning: aparece un escudo delante.
 	planning(scene, poke) {
 		if (!scene.animating) return;

@@ -1891,6 +1891,16 @@ export class BattleTooltips {
 			if (stats.atk > stats.spa) category = 'Physical';
 		}
 
+		// SSB X: Dragon break es del tipo principal del usuario, Arctic Resilience es un Refrigerate
+		// y con Ice Age los ataques de Agua pasan a Hielo (como en el servidor).
+		if ((this.battle as any).ssbx) {
+			if (move.id === 'dragonbreak' && pokemonTypes[0] && pokemonTypes[0] !== '???') moveType = pokemonTypes[0];
+			if (allowTypeOverride && category !== 'Status' && !move.isZ && !move.id.startsWith('hiddenpower')) {
+				if (moveType === 'Normal' && value.abilityModify(0, 'Arctic Resilience')) moveType = 'Ice';
+				if (moveType === 'Water' && this.battle.weather === 'iceage') moveType = 'Ice';
+			}
+		}
+
 		// SSB
 		if (this.battle.tier.includes('Super Staff Bros')) {
 			if (allowTypeOverride && category !== "Status" && !move.isZ && !move.id.startsWith('hiddenpower')) {
@@ -2616,9 +2626,14 @@ export class BattleTooltips {
 				value.abilityModify(1.2, "Galvanize");
 				value.abilityModify(this.battle.gen > 6 ? 1.2 : 1.3, "Pixilate");
 				value.abilityModify(this.battle.gen > 6 ? 1.2 : 1.3, "Refrigerate");
+				if ((this.battle as any).ssbx) value.abilityModify(1.2, "Arctic Resilience");
 			}
 			if (this.battle.gen > 6) {
 				value.abilityModify(1.2, "Normalize");
+			}
+			// SSB X: Ice Age, Agua -> Hielo con +20 %.
+			if ((this.battle as any).ssbx && move.type === 'Water' && this.battle.weather === 'iceage') {
+				value.modify(1.2, 'Ice Age');
 			}
 		}
 		if (move.recoil || move.hasCrashDamage) {
