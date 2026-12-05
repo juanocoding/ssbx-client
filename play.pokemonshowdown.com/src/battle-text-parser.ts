@@ -26,6 +26,37 @@ type RenderValue = string | {
 const SSBX_ABILITY_LINES: { [id: string]: string } = {
 	plantera: 'The jungle grows restless...',
 };
+/**
+ * SSB X: lo que hace cada habilidad custom, debajo de su aviso. El servidor elige la frase con "[ssbxmsg] id"
+ * (varias separadas por comas) y pasa el ataque o el efecto con "[ssbxmove]" y "[ssbxeffect]".
+ */
+const SSBX_ACTIVATE_TEXT: { [id: string]: string } = {
+	boost: "{POKEMON}'s {MOVE} was powered up!",
+	spa: "{POKEMON} used its Sp. Atk for {MOVE}!",
+	confused: "{POKEMON}'s confusion powered up {MOVE}!",
+	refrigerate: "{MOVE} became Ice-type and was powered up!",
+	block: "{POKEMON} is unaffected by {EFFECT}!",
+	endure: "{POKEMON} endured the hit!",
+	stickyweb: "{POKEMON} isn't caught by the sticky web!",
+	toxicspikes: "{POKEMON} isn't poisoned by the toxic spikes!",
+	charge: "{POKEMON} became fully charged instantly!",
+	training: "{POKEMON}'s stats were reshaped by its training arc!",
+	forest: "A misty forest surrounds {POKEMON}! It's protected from stat drops and critical hits!",
+	beauty: "{POKEMON} is inspired by its beauty!",
+	beast: "{POKEMON} is enraged by the loss of its beauty!",
+};
+/** SSB X: al empezar, en cada turno y al acabar los climas y campos custom. */
+const SSBX_FIELD_TEXT: { [id: string]: { [field: string]: string } } = {
+	iceage: {
+		start: "  The battlefield froze over in an ice age!",
+		upkeep: "  The ice age keeps the battlefield frozen.",
+		end: "  The ice age thawed!",
+	},
+	eclipseterrain: {
+		start: "  An eclipse darkened the battlefield!",
+		end: "  The eclipse passed, and light returned to the battlefield!",
+	},
+};
 
 export class BattleTextParser {
 	p1 = "Player 1";
@@ -268,6 +299,8 @@ export class BattleTextParser {
 			if (localizedGen && typeof localizedGen === 'object' && localizedGen[field]) value = localizedGen[field];
 			else if (englishGen && typeof englishGen === 'object' && englishGen[field]) value = englishGen[field];
 		}
+		// SSB X: textos de los climas y campos custom (no están en los datos de texto del cliente).
+		if (!value && table === 'Moves') value = SSBX_FIELD_TEXT[id]?.[field];
 		return typeof value === 'string' ? value : '';
 	}
 
@@ -1331,6 +1364,20 @@ export class BattleTextParser {
 			if (!target) target = kwArgs.of || pokemon;
 
 			let line1 = this.maybeAbility(effect, pokemon);
+
+			// SSB X: el servidor dice qué ha hecho la habilidad custom ("[ssbxmsg] boost,spa") y aquí se escribe.
+			if (kwArgs.ssbxmsg && effect.startsWith('ability:')) {
+				for (const msg of kwArgs.ssbxmsg.split(',')) {
+					const template = SSBX_ACTIVATE_TEXT[toID(msg)];
+					if (!template) continue;
+					line1 += this.render(template, {
+						POKEMON: this.pokemon(pokemon),
+						MOVE: kwArgs.ssbxmove || '',
+						EFFECT: kwArgs.ssbxeffect || '',
+					}) + '\n';
+				}
+				return line1;
+			}
 
 			if (id === 'lockon' || id === 'mindreader') {
 				const template = this.template('start', effect);
