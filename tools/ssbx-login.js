@@ -22,6 +22,7 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const replays = require('./ssbx-replays');
 
 const DIR = path.resolve(process.env.SSBX_LOGIN_DIR || path.join(__dirname, '../../private/ssbx-login'));
 const DISCORD_API = process.env.SSBX_DISCORD_API || 'https://discord.com/api/v10';
@@ -60,6 +61,10 @@ function init() {
 	}
 	if (!fs.existsSync(file('config.json'))) {
 		writeJSON('config.json', { clientId: '', origins: ['http://127.0.0.1:8080'], guildId: '' });
+	}
+	// Secreto que comparte con el servidor de combates (Config.servertoken) para que solo él suba replays.
+	if (!fs.existsSync(file('server-token.txt'))) {
+		fs.writeFileSync(file('server-token.txt'), crypto.randomBytes(32).toString('hex'), { mode: 0o600 });
 	}
 	return fs.readFileSync(file('public.pem'), 'utf8');
 }
@@ -211,16 +216,30 @@ async function action(req, res, cfg, origin) {
 	let params;
 	if (req.method === 'POST') {
 		let body;
-		try { body = await readBody(req); } catch { send(res, 413, ''); return; }
+		// Las replays que manda el servidor de combates pueden ser grandes; del navegador solo cosas pequeñas.
+		const remote = (req.socket.remoteAddress || '').replace(/^::ffff:/, '');
+		const fromLocalServer = (remote === '127.0.0.1' || remote === '::1') && !req.headers['x-forwarded-for'] &&
+			!req.headers.origin;
+		try { body = await readBody(req, fromLocalServer ? 16 * 1024 * 1024 : 8192); } catch { send(res, 413, ''); return; }
 		params = new URLSearchParams(body);
 	} else {
 		params = new URL(req.url, 'http://x').searchParams;
 	}
-	// Peticiones del propio servidor de combates (estadísticas, etc.): no se guarda nada, se contesta vacío.
+	// Peticiones del propio servidor de combates. Con su token (Config.servertoken) se guardan las replays
+	// ("addreplay"); lo demás (estadísticas...) se ignora.
 	if (params.has('serverid') && params.has('json')) {
 		let list = [];
 		try { list = JSON.parse(params.get('json')); } catch {}
-		send(res, 200, ']' + JSON.stringify(Array.isArray(list) ? list.map(() => null) : []));
+		if (!Array.isArray(list)) list = [];
+		let token = '';
+		try { token = fs.readFileSync(file('server-token.txt'), 'utf8').trim(); } catch {}
+		const trusted = !!token && safeEqual(params.get('servertoken') || '', token);
+		const out = list.map(r => {
+			if (!trusted || !r || r.act !== 'addreplay') return null;
+			const replayid = replays.save(r);
+			return replayid ? { replayid } : null;
+		});
+		send(res, 200, ']' + JSON.stringify(out));
 		return;
 	}
 	// Del navegador solo se aceptan peticiones de nuestro propio origen (contra CSRF; la cookie ya es SameSite=Lax).
@@ -399,7 +418,7 @@ if (require.main === module) {
 		// En la VM: proceso aparte solo en 127.0.0.1 (Caddy le pasa /ssbx-login/*). Uso: node ssbx-login.js [puerto]
 		const port = Number(process.argv[2]) || 8090;
 		const server = require('http').createServer((req, res) => {
-			if (!handle(req, res)) send(res, 404, 'No encontrado');
+			if (!handle(req, res) && !replays.handle(req, res)) send(res, 404, 'No encontrado');
 		});
 		server.headersTimeout = 20000;
 		server.requestTimeout = 30000;

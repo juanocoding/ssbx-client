@@ -11,6 +11,7 @@ const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
 const ssbxLogin = require('./ssbx-login');
+const ssbxReplays = require('./ssbx-replays');
 
 const ROOT = path.resolve(__dirname, '../play.pokemonshowdown.com');
 const PORT = Number(process.env.PORT) || 8080;
@@ -129,6 +130,7 @@ function gzipped(file, stat, callback) {
 const server = http.createServer((req, res) => {
 	if (isShowdownPath(req.url)) proxyHttp(req, res);
 	else if (ssbxLogin.handle(req, res)) return; // login con Discord (/ssbx-login/...)
+	else if (ssbxReplays.handle(req, res)) return; // replays (/replay/...)
 	else serveStatic(req, res);
 });
 

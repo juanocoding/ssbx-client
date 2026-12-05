@@ -1846,6 +1846,13 @@ export class BattleLog {
 		buf += '</div>\n';
 		buf += '<div class="battle-log battle-log-inline"><div class="inner">' + battle.scene.log.elem.innerHTML + '</div></div>\n';
 		buf += '</div>\n';
+		if (window.Config?.server?.id === 'ssbx') {
+			// SSB X: el reproductor y los datos (customs, animaciones) se cargan de nuestro propio servidor.
+			const origin = JSON.stringify(location.origin + '/').replace(/</g, '\\u003c');
+			buf += `<script>window.SSBX_REPLAY_ROOT = ${origin};</script>\n`;
+			buf += `<script src="${BattleLog.escapeHTML(location.origin)}/js/replay-embed.js"></script>\n`;
+			return buf;
+		}
 		buf += '<script>\n';
 		buf += `let daily = Math.floor(Date.now()/1000/60/60/24);document.write('<script src="https://${Config.routes.client}/js/replay-embed.js?version'+daily+'"></'+'script>');\n`;
 		buf += '</script>\n';

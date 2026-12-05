@@ -1552,7 +1552,10 @@ export class BattleTooltips {
 				return `<p><small>${speedName}</small> ${speedRange} <small>${beforeStatStages}</small></p>`;
 			}
 			const beforeExternalModifiers = TL`(before external modifiers)`;
-			if (this.battle.tier.includes('Random')) {
+			if (min === max) {
+				// SSB X Random Battle: Velocidad exacta del set.
+				return `<p><small>${speedName}</small> ${min} <small>${beforeExternalModifiers}</small></p>`;
+			} else if (this.battle.tier.includes('Random')) {
 				return `<p><small>${speedName}</small> ${min}${TL` or `}${ev84} <small>${beforeExternalModifiers}</small></p>`;
 			} else if (this.battle.tier.includes("Let's Go")) {
 				return `<p><small>${speedName}</small> ${min}<small class="gray">&ndash;${ev0}&ndash;</small>${max} <small>${beforeExternalModifiers}</small></p>`;
@@ -1648,8 +1651,38 @@ export class BattleTooltips {
 	/**
 	 * Calculates possible Speed stat range of an opponent
 	 */
+	/**
+	 * SSB X Random Battle: los equipos son los sets de La cocina tal cual (naturaleza, EVs e IVs), así que la
+	 * Velocidad del rival se sabe exacta a partir de su mote (el nombre del set). Si no, null.
+	 */
+	ssbxExactSpeed(pokemon: Pokemon): number | null {
+		if (!this.battle.ssbx || !this.battle.tier.includes('Random')) return null;
+		const sets: any[] | undefined = window.BattleTeambuilderTable?.gen9ssbx?.sets;
+		if (!Array.isArray(sets)) return null;
+		const species = pokemon.getSpecies();
+		const set = sets.find(s => toID(s.name) === toID(pokemon.name) &&
+			toID(Dex.species.get(s.species).baseSpecies) === toID(species.baseSpecies));
+		if (!set) return null;
+		const tr = Math.trunc || Math.floor;
+		// Stats base: las del set si las reordena, si no las de la forma actual (megas incluidas).
+		const base = { ...(set.baseStats || species.baseStats) };
+		if (toID(set.ability) === 'trainingarc') {
+			// Training Arc: Scalemons (las 5 stats sin PS escaladas para sumar 600 con los PS).
+			const withoutHp = base.atk + base.def + base.spa + base.spd + base.spe;
+			base.spe = Math.min(255, Math.max(1, Math.floor(base.spe * (600 - base.hp) / withoutHp)));
+		}
+		const ev = set.evs?.spe ?? 0;
+		const iv = set.ivs?.spe ?? 31;
+		const nature = BattleNatures[set.nature as Dex.NatureName];
+		const mult = nature?.plus === 'spe' ? 1.1 : nature?.minus === 'spe' ? 0.9 : 1;
+		const level = pokemon.level || 100;
+		return tr(tr((2 * base.spe + iv + tr(ev / 4)) * level / 100 + 5) * mult);
+	}
+
 	getSpeedRange(pokemon: Pokemon): { min: number, ev0: number, ev84: number, ev252: number, max: number } {
 		const tr = Math.trunc || Math.floor;
+		const exact = pokemon.volatiles.transform ? null : this.ssbxExactSpeed(pokemon);
+		if (exact) return { min: exact, ev0: exact, ev84: exact, ev252: exact, max: exact };
 		const species = pokemon.getSpecies();
 		let rules = this.battle.rules;
 		let baseSpe = species.baseStats.spe;
