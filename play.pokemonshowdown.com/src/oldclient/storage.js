@@ -66,7 +66,7 @@ Storage.bg = {
 		if (bgUrl.charAt(0) === '#') {
 			background = bgUrl;
 		} else if (bgid === 'ssbx') {
-			background = '#0f1a33 url(' + bgUrl + ') no-repeat left center fixed';
+			background = '#0a0a0b url(' + bgUrl + ') no-repeat left center fixed';
 		} else if (bgid !== 'custom') {
 			background = '#546bac url(' + bgUrl + ') no-repeat left center fixed';
 		} else {

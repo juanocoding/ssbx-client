@@ -347,7 +347,7 @@ PSBackground.subscribe(bgUrl => {
 		if (bgUrl.startsWith('#')) {
 			background = bgUrl;
 		} else if (PSBackground.curId !== 'custom') {
-			background = bgid === 'ssbx' ? `#0f1a33 url(${bgUrl}) no-repeat left center fixed` :
+			background = bgid === 'ssbx' ? `#0a0a0b url(${bgUrl}) no-repeat left center fixed` :
 				`#546bac url(${bgUrl}) no-repeat left center fixed`;
 		} else {
 			background = `#546bac url(${bgUrl}) no-repeat center center fixed`;

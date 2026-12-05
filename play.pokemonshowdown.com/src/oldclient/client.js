@@ -486,7 +486,8 @@ function toId() {
 				var muted = Dex.prefs('mute');
 				BattleSound.setMute(muted);
 
-				var theme = Dex.prefs('theme');
+				// SSB X: modo oscuro por defecto (como La cocina del SSB)
+				var theme = Dex.prefs('theme') || 'dark';
 				var colorSchemeQuery = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
 				var dark = theme === 'dark' || (theme === 'system' && colorSchemeQuery && colorSchemeQuery.matches);
 				$('html').toggleClass('dark', dark);

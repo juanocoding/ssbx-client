@@ -1,0 +1,392 @@
+/*
+ * SSB X: estética de La cocina del SSB (la-cocina-del-ssb.vercel.app) sobre el cliente de Showdown.
+ * Se carga después del resto de hojas. Casi todo va con html.dark (el modo oscuro es el de por defecto);
+ * en modo claro solo cambian la cabecera y los acentos.
+ */
+:root {
+	--sx-bg: #0a0a0b;
+	--sx-panel: #141416;
+	--sx-panel-2: #1b1b1e;
+	--sx-border: #2a2a2f;
+	--sx-text: #e8e8ea;
+	--sx-muted: #8b8b93;
+	--sx-accent: #e5484d;
+	--sx-accent-hover: #f2555a;
+	--sx-chip: #232328;
+	--sx-ok: #4cc38a;
+	--sx-pink: #f3b1b3;
+	--sx-font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+/* ---------- Cabecera y pestañas ---------- */
+.header {
+	background: rgba(10, 10, 11, .88);
+	border-bottom: 1px solid var(--sx-border);
+	backdrop-filter: blur(6px);
+}
+.header .ssbx-brand {
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	height: 46px;
+	margin: 2px 0 0 8px;
+	color: var(--sx-text);
+	font: 700 17px/1 var(--sx-font);
+	letter-spacing: -0.01em;
+	text-decoration: none;
+	text-shadow: none;
+}
+.header .ssbx-brand img {
+	width: 40px;
+	height: 40px;
+}
+.header .ssbx-brand b {
+	color: var(--sx-accent);
+}
+.dark .maintabbarbottom {
+	background: var(--sx-panel);
+	border-color: var(--sx-border);
+	box-shadow: none;
+}
+.dark .tabbar a.button,
+.dark .tabbar a.button:hover {
+	background: var(--sx-panel-2);
+	border-color: var(--sx-border);
+	box-shadow: none;
+	color: var(--sx-muted);
+}
+.dark .tabbar a.button:hover {
+	background: var(--sx-chip);
+	color: var(--sx-text);
+}
+.dark .tabbar a.button.cur,
+.dark .tabbar a.button.cur:hover,
+.dark .tabbar a.button.cur:active {
+	background: var(--sx-panel);
+	color: var(--sx-text);
+	box-shadow: inset 0 2px 0 var(--sx-accent);
+}
+.dark .userbar .username {
+	color: var(--sx-text);
+	text-shadow: none;
+}
+
+/* ---------- Letra ---------- */
+.dark body,
+.dark .menugroup,
+.dark .pm-window,
+.dark .ps-popup,
+.dark .chat-log,
+.dark .userlist,
+.dark .tabbar a.button,
+.dark .textbox,
+.dark select,
+.dark .button {
+	font-family: var(--sx-font);
+}
+
+/* ---------- Botones: planos y redondeados, rojo para lo importante ---------- */
+.dark .button {
+	background: var(--sx-panel-2);
+	border: 1px solid var(--sx-border);
+	border-radius: 8px;
+	box-shadow: none;
+	color: var(--sx-text);
+	text-shadow: none;
+	transition: background .15s, border-color .15s;
+}
+.dark .button:hover {
+	background: var(--sx-chip);
+	border-color: #3a3a41;
+}
+.dark .button:active {
+	background: var(--sx-panel-2);
+	border-color: var(--sx-accent);
+	box-shadow: none;
+}
+.dark .button.disabled,
+.dark .button:disabled {
+	opacity: .5;
+}
+.dark .button.notifying,
+.dark .button.notifying:hover {
+	background: var(--sx-accent);
+	border-color: var(--sx-accent);
+	color: #fff;
+}
+.dark .button.notifying:hover {
+	background: var(--sx-accent-hover);
+}
+.dark .button.alt-notifying,
+.dark .button.alt-notifying:hover {
+	background: #3b1f24;
+	border-color: var(--sx-accent);
+	color: var(--sx-pink);
+}
+.dark .button.subtle-notifying {
+	color: var(--sx-pink);
+}
+
+/* Menú principal: "Battle!" en rojo como los botones de La cocina, el resto como sus tarjetas. */
+.dark .menugroup {
+	background: rgba(20, 20, 22, .82);
+	border: 1px solid var(--sx-border);
+	border-radius: 14px;
+	color: var(--sx-text);
+	text-shadow: none;
+	backdrop-filter: blur(4px);
+}
+html.dark body .menugroup .button,
+html.dark body .button.mainmenu1,
+html.dark body .button.mainmenu2,
+html.dark body .button.mainmenu3,
+html.dark body .button.mainmenu4,
+html.dark body .button.mainmenu5,
+html.dark body .button.mainmenu6 {
+	background: var(--sx-panel-2);
+	border: 1px solid var(--sx-border);
+	border-radius: 10px;
+	box-shadow: none;
+	color: var(--sx-text);
+	text-shadow: none;
+	font-weight: 600;
+}
+html.dark body .menugroup .button:hover,
+html.dark body .button.mainmenu1:hover,
+html.dark body .button.mainmenu2:hover,
+html.dark body .button.mainmenu3:hover,
+html.dark body .button.mainmenu4:hover,
+html.dark body .button.mainmenu5:hover,
+html.dark body .button.mainmenu6:hover {
+	background: var(--sx-chip);
+	border-color: var(--sx-accent);
+}
+html.dark body .menugroup .button.big,
+html.dark body .button.mainmenu1.big {
+	background: var(--sx-accent);
+	border-color: var(--sx-accent);
+	color: #fff;
+}
+html.dark body .menugroup .button.big:hover,
+html.dark body .button.mainmenu1.big:hover {
+	background: var(--sx-accent-hover);
+	border-color: var(--sx-accent-hover);
+}
+html.dark body .menugroup .button.big:active {
+	transform: translateY(1px);
+}
+html.dark body .menugroup .button.big small {
+	color: rgba(255, 255, 255, .8);
+	font-weight: 400;
+}
+html.dark body .menugroup .button.disabled,
+html.dark body .menugroup .button.disabled:hover {
+	background: var(--sx-panel-2);
+	border-color: var(--sx-border);
+	color: var(--sx-muted);
+}
+/* Selector de formato y de equipo */
+.dark .formatselect,
+.dark .teamselect {
+	background: var(--sx-panel);
+	border: 1px solid var(--sx-border);
+	border-radius: 10px;
+}
+.dark .formatselect:hover,
+.dark .teamselect:hover {
+	border-color: var(--sx-accent);
+}
+
+/* ---------- Paneles ---------- */
+.dark .ps-room.ps-room-light,
+.dark .tournament-box,
+.dark .tournament-status,
+.dark .tournament-toggle,
+.dark .pm-log-add {
+	background: rgba(14, 14, 16, .9);
+	border-color: var(--sx-border);
+	color: var(--sx-text);
+}
+.dark .ps-room.ps-room-opaque,
+.dark .battle-log-add,
+.dark .battle-controls,
+.dark .userlist-maximized {
+	background: var(--sx-panel);
+	border-color: var(--sx-border);
+	color: var(--sx-text);
+}
+.dark .chat-log {
+	background: rgba(10, 10, 11, .78);
+	color: var(--sx-text);
+}
+.dark .userlist,
+.dark .userlist-minimized {
+	background: var(--sx-panel);
+	color: var(--sx-text);
+}
+.dark .userlist li button:hover {
+	background: var(--sx-chip);
+}
+.dark .pm-window {
+	border-radius: 12px;
+	overflow: hidden;
+	border: 1px solid var(--sx-border);
+}
+.dark .pm-window h3 {
+	background: var(--sx-panel-2);
+	color: var(--sx-text);
+	border-color: var(--sx-border);
+	text-shadow: none;
+}
+.dark .pm-window h3:hover {
+	background: var(--sx-chip);
+}
+.dark .pm-window.focused h3,
+.dark .pm-window.focused h3:hover {
+	background: var(--sx-chip);
+	box-shadow: inset 0 2px 0 var(--sx-accent);
+}
+.dark .pm-log,
+.dark .newsentry {
+	background: rgba(20, 20, 22, .94);
+	color: var(--sx-text);
+	border-color: var(--sx-border);
+}
+.dark .newsentry h4 {
+	color: var(--sx-text);
+}
+.dark .pm-buttonbar button {
+	background: var(--sx-panel-2);
+	color: var(--sx-pink);
+}
+
+/* Ventanas emergentes */
+.dark .ps-popup {
+	background: var(--sx-panel);
+	border: 1px solid var(--sx-border);
+	border-radius: 14px;
+	color: var(--sx-text);
+	box-shadow: 0 12px 40px rgba(0, 0, 0, .55);
+}
+.dark .ps-overlay {
+	background: rgba(5, 5, 6, .6);
+}
+
+/* Cajas de texto y selects */
+.dark .textbox,
+.dark textarea.textbox,
+.dark select.button {
+	background: var(--sx-panel);
+	border: 1px solid var(--sx-border);
+	border-radius: 8px;
+	box-shadow: none;
+	color: var(--sx-text);
+}
+.dark .textbox:focus,
+.dark textarea.textbox:focus {
+	border-color: var(--sx-accent);
+	outline: none;
+	box-shadow: 0 0 0 2px rgba(229, 72, 77, .25);
+}
+.dark .textbox::placeholder {
+	color: #5c5c64;
+}
+
+/* Enlaces y resaltados */
+.dark a {
+	color: var(--sx-pink);
+}
+.dark a:hover {
+	color: #ffd3d4;
+}
+.dark .highlighted {
+	background: rgba(229, 72, 77, .18);
+}
+.dark .chat.mine {
+	background: rgba(255, 255, 255, .03);
+}
+
+/* ---------- Teambuilder ---------- */
+.dark .folderpane {
+	background: transparent;
+	border-left-color: var(--sx-border);
+}
+.dark .folderlist .foldersep:before,
+.dark .folderlistafter:before,
+.dark .folderlistbefore:before,
+.dark .folderpane h3,
+.dark .folderpane .text,
+.dark .folder .selectFolder,
+.dark .folderhack1,
+.dark .folderhack2 {
+	background: var(--sx-panel);
+	border-color: var(--sx-border);
+	color: var(--sx-muted);
+}
+.dark .folder .selectFolder:hover {
+	background: var(--sx-chip);
+	color: var(--sx-text);
+}
+.dark .folder.cur .selectFolder,
+.dark .folder .selectFolder.active,
+.dark .folder .selectFolder:active {
+	background: rgba(14, 14, 16, .9);
+	color: var(--sx-text);
+	box-shadow: inset 3px 0 0 var(--sx-accent);
+}
+.dark .teambar button,
+.dark .teambar button:hover {
+	border-radius: 8px;
+}
+.dark .teambar button.cur,
+.dark .teambar button.cur:hover {
+	border-color: var(--sx-accent);
+}
+.dark .teambuilder-results .result a.cur,
+.dark .teambuilder-results .result a.cur:hover {
+	background: rgba(229, 72, 77, .18);
+	border-color: var(--sx-accent);
+}
+.dark .utilichart .result a:hover {
+	background: var(--sx-chip);
+}
+
+/* ---------- Combate ---------- */
+.dark .battle-log {
+	background: var(--sx-panel);
+	color: var(--sx-text);
+}
+.dark .battle-log .spacer {
+	border-color: var(--sx-border);
+}
+.dark .battle-log h2 {
+	background: var(--sx-panel-2);
+	border-color: var(--sx-border);
+	color: var(--sx-text);
+}
+.dark .whatdo {
+	color: var(--sx-muted);
+}
+.dark .movemenu button,
+.dark .switchmenu button {
+	border-radius: 10px;
+}
+
+/* ---------- Barras de scroll ---------- */
+.dark ::-webkit-scrollbar {
+	width: 10px;
+	height: 10px;
+}
+.dark ::-webkit-scrollbar-track {
+	background: transparent;
+}
+.dark ::-webkit-scrollbar-thumb {
+	background: #2f2f35;
+	border: 2px solid transparent;
+	border-radius: 99px;
+	background-clip: padding-box;
+}
+.dark ::-webkit-scrollbar-thumb:hover {
+	background: #44444c;
+	background-clip: padding-box;
+}

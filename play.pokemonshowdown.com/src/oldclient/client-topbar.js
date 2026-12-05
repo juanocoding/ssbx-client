@@ -15,7 +15,8 @@
 		initialize: function () {
 			// April Fool's 2016 - Digimon Showdown
 			// this.$el.html('<img class="logo" src="' + Dex.resourcePrefix + 'sprites/afd/digimonshowdown.png" alt="Digimon Showdown! (beta)" width="146" height="44" /><div class="maintabbarbottom"></div><div class="tabbar maintabbar"><div class="inner"></div></div><div class="userbar"></div>');
-			this.$el.html('<img class="logo" src="' + Dex.resourcePrefix + 'pokemonshowdownbeta.png" srcset="' + Dex.resourcePrefix + 'pokemonshowdownbeta@2x.png 2x" alt="Pok&eacute;mon Showdown! (beta)" width="146" height="44" /><div class="maintabbarbottom"></div><div class="tabbar maintabbar"><div class="inner"></div></div><div class="userbar"></div>');
+			// SSB X: logo de la Supersala Bros en lugar del de Showdown
+			this.$el.html('<div class="logo ssbx-brand"><img src="fx/ssbx-mark.png" alt="" width="40" height="40" /><span>SSB <b>X</b></span></div><div class="maintabbarbottom"></div><div class="tabbar maintabbar"><div class="inner"></div></div><div class="userbar"></div>');
 			this.$tabbar = this.$('.maintabbar .inner');
 			// this.$sidetabbar = this.$('.sidetabbar');
 			this.$userbar = this.$('.userbar');
@@ -523,7 +524,7 @@
 
 			buf += '<hr />';
 			buf += '<p><strong>Graphics</strong></p>';
-			var theme = Dex.prefs('theme');
+			var theme = Dex.prefs('theme') || 'dark'; // SSB X: oscuro por defecto
 			var colorSchemeQuerySupported = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').media !== 'not all';
 			buf += '<p><label class="optlabel">Theme: <select name="theme" class="button"><option value="light"' + (!theme || theme === 'light' ? ' selected="selected"' : '') + '>Light</option><option value="dark"' + (theme === 'dark' ? ' selected="selected"' : '') + '>Dark</option>';
 			if (colorSchemeQuerySupported) {
@@ -881,7 +882,7 @@
 			buf += '<p><strong>Official</strong></p>';
 			buf += '<div class="bglist">';
 
-			buf += '<button name="setBg" value="ssbx" class="option' + (cur === 'ssbx' ? ' cur' : '') + '"><span class="bg" style="background:#0f1a33 url(fx/client-bg-ssbx.jpg) center/cover"></span>SSB X</button>';
+			buf += '<button name="setBg" value="ssbx" class="option' + (cur === 'ssbx' ? ' cur' : '') + '"><span class="bg" style="background:#0a0a0b url(fx/client-bg-ssbx.jpg) center/cover"></span>SSB X</button>';
 			buf += '<button name="setBg" value="charizards" class="option' + (cur === 'charizards' ? ' cur' : '') + '"><span class="bg" style="background-position:0 -' + (90 * 0) + 'px"></span>Charizards</button>';
 			buf += '<button name="setBg" value="horizon" class="option' + (cur === 'horizon' ? ' cur' : '') + '"><span class="bg" style="background-position:0 -' + (90 * 1) + 'px"></span>Horizon</button>';
 			buf += '<button name="setBg" value="ocean" class="option' + (cur === 'ocean' ? ' cur' : '') + '"><span class="bg" style="background-position:0 -' + (90 * 3) + 'px"></span>Ocean</button>';
