@@ -13,7 +13,7 @@
 
 import type { Battle, HPColor, Pokemon, Side, WeatherState } from './battle';
 import type { BattleSceneStub } from './battle-scene-stub';
-import { BattleMoveAnims } from './battle-animations-moves';
+import { BattleMoveAnims, SSBXFx } from './battle-animations-moves';
 import { BattleLog, eHTML } from './battle-log';
 import { type BattleBGM, BattleSound } from './battle-sound';
 import { Dex, TL, toID, type ID, type SpriteData } from './battle-dex';
@@ -1023,7 +1023,7 @@ export class BattleScene implements BattleSceneStub {
 		return buf;
 	}
 	upkeepWeather() {
-		const isIntense = ['desolateland', 'primordialsea', 'deltastream'].includes(this.curWeather);
+		const isIntense = ['desolateland', 'primordialsea', 'deltastream', 'iceage'].includes(this.curWeather);
 		this.$weather.animate({
 			opacity: 1.0,
 		}, 300).animate({
@@ -1041,7 +1041,7 @@ export class BattleScene implements BattleSceneStub {
 		for (const pseudoWeatherData of this.battle.pseudoWeather) {
 			terrain = toID(pseudoWeatherData[0]);
 		}
-		if (weather === 'desolateland' || weather === 'primordialsea' || weather === 'deltastream') {
+		if (weather === 'desolateland' || weather === 'primordialsea' || weather === 'deltastream' || weather === 'iceage') {
 			isIntense = true;
 		}
 
@@ -1160,6 +1160,9 @@ export class BattleScene implements BattleSceneStub {
 		}
 
 		switch (id) {
+		case 'burningrocks': // SSB X
+			this.sideConditions[siden][id] = SSBXFx.burningRocks(this, x, y, side, this.$spritesFront[spriteIndex], instant);
+			break;
 		case 'auroraveil':
 			const auroraveil = new Sprite(BattleEffects.auroraveil, {
 				display: 'block',

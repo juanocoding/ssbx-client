@@ -9,8 +9,9 @@
  * @license CC0-1.0
  */
 
-import { type AnimTable, BattleOtherAnims } from './battle-animations';
+import { type AnimTable, BattleOtherAnims, Sprite, type BattleScene, type PokemonSprite } from './battle-animations';
 import { Config } from './client-main';
+import { Dex, toID } from './battle-dex';
 
 export const BattleMoveAnims: AnimTable = {
 	taunt: {
@@ -38931,5 +38932,1129 @@ BattleMoveAnims['cuervopunzada'] = {
 		// Se queda un momento encima del rival y vuelve (U-turn)
 		attacker.delay(270);
 		attacker.anim({ time: 400 }, 'ballistic2Back');
+	},
+};
+
+// ---------------------------------------------------------------------------------------------
+// SSB X: más animaciones de customs, efectos de habilidades y capas de clima/campo.
+// Todo son dibujos SVG propios (data URLs) y efectos de Showdown; no se cargan recursos de fuera.
+// ---------------------------------------------------------------------------------------------
+
+type SSBXScene = BattleScene;
+type SSBXSprite = PokemonSprite;
+
+const ssbxImg = (svg: string, w: number, h: number) =>
+	({ url: 'data:image/svg+xml,' + encodeURIComponent(svg), w, h });
+const SVG_HEAD = '<svg xmlns="http://www.w3.org/2000/svg" ';
+
+// Grieta en zigzag (vertical) para romper siluetas de 200x150.
+const SSBX_CRACK = '100,0 90,22 110,45 94,68 112,92 96,116 104,150';
+const SSBX_DRAGON_SHAPE = '<path d="M62 100 C40 104 22 112 8 108 L4 100 L14 104 C30 102 44 92 64 88 C78 82 92 80 104 82 ' +
+	'L84 30 L74 6 L100 26 L112 18 L116 40 L130 34 L126 62 C130 70 132 76 136 80 C146 70 150 58 156 46 L150 30 L162 40 ' +
+	'L168 26 L174 40 C184 42 192 46 198 52 L184 58 L196 62 C186 68 172 66 166 64 C160 80 154 96 146 104 L150 122 ' +
+	'L138 122 L136 110 C120 114 100 114 88 110 L90 124 L78 124 L76 108 C70 106 66 103 62 100 Z" ' +
+	'fill="#2b1d5c" stroke="#b9a6ff" stroke-width="3" stroke-linejoin="round"/>' +
+	'<circle cx="172" cy="47" r="3" fill="#ffde59"/>';
+const SSBX_FAIRY_SHAPE = '<g fill="#ffc2e2" fill-opacity=".9" stroke="#fff0f8" stroke-width="2">' +
+	'<ellipse cx="68" cy="52" rx="36" ry="22" transform="rotate(-30 68 52)"/>' +
+	'<ellipse cx="132" cy="52" rx="36" ry="22" transform="rotate(30 132 52)"/>' +
+	'<ellipse cx="78" cy="92" rx="24" ry="14" transform="rotate(25 78 92)"/>' +
+	'<ellipse cx="122" cy="92" rx="24" ry="14" transform="rotate(-25 122 92)"/></g>' +
+	'<g fill="#ff6fb8" stroke="#ffe0f0" stroke-width="2.5" stroke-linejoin="round">' +
+	'<path d="M100 54 L82 122 Q100 132 118 122 Z"/><circle cx="100" cy="40" r="14"/>' +
+	'<path d="M112 66 L138 50" stroke-width="4" fill="none"/>' +
+	'<path d="M140 38 L144 47 L154 48 L146 54 L149 64 L140 58 L131 64 L134 54 L126 48 L136 47 Z" fill="#fff3a8"/></g>';
+function ssbxSilhouette(shape: string, half: 'L' | 'R' | null) {
+	let clip = '';
+	if (half === 'L') clip = `<clipPath id="c"><polygon points="0,0 ${SSBX_CRACK} 0,150"/></clipPath>`;
+	if (half === 'R') clip = `<clipPath id="c"><polygon points="200,0 ${SSBX_CRACK} 200,150"/></clipPath>`;
+	return ssbxImg(SVG_HEAD + 'viewBox="0 0 200 150"><defs>' + clip + '</defs>' +
+		`<g${half ? ' clip-path="url(#c)"' : ''}>${shape}</g></svg>`, 200, 150);
+}
+const SSBX_DRAGON_L = ssbxSilhouette(SSBX_DRAGON_SHAPE, 'L');
+const SSBX_DRAGON_R = ssbxSilhouette(SSBX_DRAGON_SHAPE, 'R');
+const SSBX_FAIRY_L = ssbxSilhouette(SSBX_FAIRY_SHAPE, 'L');
+const SSBX_FAIRY_R = ssbxSilhouette(SSBX_FAIRY_SHAPE, 'R');
+const SSBX_CRACK_LINE = ssbxImg(SVG_HEAD + 'viewBox="0 0 200 150"><polyline points="' + SSBX_CRACK + '" fill="none" ' +
+	'stroke="#fff" stroke-opacity=".45" stroke-width="12" stroke-linejoin="round"/><polyline points="' + SSBX_CRACK +
+	'" fill="none" stroke="#fff" stroke-width="4" stroke-linejoin="round"/></svg>', 200, 150);
+const SSBX_VSLASH = ssbxImg(SVG_HEAD + 'viewBox="0 0 40 200"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1">' +
+	'<stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff"/>' +
+	'<stop offset="1" stop-color="#e9c6ff" stop-opacity="0"/></linearGradient></defs>' +
+	'<path d="M20 0 C36 60 36 140 20 200 C28 140 28 60 20 0 Z" fill="url(#g)" stroke="#d6a8ff" stroke-width="2"/></svg>', 40, 200);
+const SSBX_PURPLE_X = ssbxImg(SVG_HEAD + 'viewBox="0 0 100 100" stroke-linecap="round">' +
+	'<g stroke="#8a2be2" stroke-opacity=".3" stroke-width="30"><path d="M18 18 L82 82 M82 18 L18 82"/></g>' +
+	'<g stroke="#7b1fd6" stroke-width="17"><path d="M18 18 L82 82 M82 18 L18 82"/></g>' +
+	'<g stroke="#e2b8ff" stroke-width="6"><path d="M18 18 L82 82 M82 18 L18 82"/></g></svg>', 100, 100);
+const SSBX_CLOUD = ssbxImg(SVG_HEAD + 'viewBox="0 0 160 80"><g fill="#3a3f4b" stroke="#5d6574" stroke-width="2">' +
+	'<circle cx="45" cy="50" r="26"/><circle cx="80" cy="36" r="32"/><circle cx="116" cy="48" r="26"/>' +
+	'<rect x="30" y="48" width="100" height="28" rx="14"/></g></svg>', 160, 80);
+const SSBX_SUN = ssbxImg(SVG_HEAD + 'viewBox="0 0 100 100"><g stroke="#ffcf3f" stroke-width="6" stroke-linecap="round">' +
+	'<path d="M50 4 V16 M50 84 V96 M4 50 H16 M84 50 H96 M17 17 L26 26 M74 74 L83 83 M83 17 L74 26 M26 74 L17 83"/></g>' +
+	'<circle cx="50" cy="50" r="27" fill="#ffd23f" stroke="#fff1b0" stroke-width="3"/></svg>', 100, 100);
+const SSBX_DARK_SUN_SVG = SVG_HEAD + 'viewBox="0 0 100 100"><g stroke-linecap="round">' +
+	'<path d="M50 4 V16 M50 84 V96 M4 50 H16 M84 50 H96 M17 17 L26 26 M74 74 L83 83 M83 17 L74 26 M26 74 L17 83" ' +
+	'stroke="#7d3cc4" stroke-width="9"/>' +
+	'<path d="M50 4 V16 M50 84 V96 M4 50 H16 M84 50 H96 M17 17 L26 26 M74 74 L83 83 M83 17 L74 26 M26 74 L17 83" ' +
+	'stroke="#16081f" stroke-width="5"/></g>' +
+	'<circle cx="50" cy="50" r="27" fill="#07040c" stroke="#c77dff" stroke-width="3"/></svg>';
+const SSBX_DARK_SUN = ssbxImg(SSBX_DARK_SUN_SVG, 100, 100);
+const SSBX_MOON = ssbxImg(SVG_HEAD + 'viewBox="0 0 100 100"><circle cx="50" cy="50" r="30" fill="#07040c"/></svg>', 100, 100);
+const SSBX_RING = ssbxImg(SVG_HEAD + 'viewBox="0 0 100 100"><circle cx="50" cy="50" r="34" fill="none" stroke="#c77dff" ' +
+	'stroke-opacity=".35" stroke-width="12"/><circle cx="50" cy="50" r="31" fill="none" stroke="#f0d2ff" stroke-width="3"/></svg>', 100, 100);
+const SSBX_FANG_TOP = ssbxImg(SVG_HEAD + 'viewBox="0 0 120 60"><path d="M0 0 H120 V10 Q100 14 92 12 L84 56 L74 14 Q60 18 46 14 ' +
+	'L36 56 L28 12 Q18 14 0 10 Z" fill="#ff7ad9" stroke="#ffd1f2" stroke-width="3" stroke-linejoin="round"/></svg>', 120, 60);
+const SSBX_FANG_BOTTOM = ssbxImg(SVG_HEAD + 'viewBox="0 0 120 60"><path d="M0 60 H120 V50 Q100 46 92 48 L84 4 L74 46 Q60 42 46 46 ' +
+	'L36 4 L28 48 Q18 46 0 50 Z" fill="#ff7ad9" stroke="#ffd1f2" stroke-width="3" stroke-linejoin="round"/></svg>', 120, 60);
+const SSBX_BLOOD = ssbxImg(SVG_HEAD + 'viewBox="0 0 20 28"><path d="M10 0 C14 8 20 14 20 19 A10 10 0 0 1 0 19 C0 14 6 8 10 0 Z" ' +
+	'fill="#c0102a"/><ellipse cx="7" cy="18" rx="2.5" ry="4" fill="#ff8a9a" fill-opacity=".7"/></svg>', 20, 28);
+const SSBX_SHURIKEN = ssbxImg(SVG_HEAD + 'viewBox="0 0 100 100"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">' +
+	'<stop offset="0" stop-color="#5aa7ff"/><stop offset="1" stop-color="#1e4fa8"/></linearGradient></defs>' +
+	'<path d="M50 2 L61 39 L98 50 L61 61 L50 98 L39 61 L2 50 L39 39 Z" fill="url(#g)" stroke="#dff1ff" stroke-width="3" ' +
+	'stroke-linejoin="round"/><path d="M50 8 L57 42 M92 50 L58 57 M50 92 L43 58 M8 50 L42 43" stroke="#fff" ' +
+	'stroke-opacity=".55" stroke-width="2"/><circle cx="50" cy="50" r="9" fill="#0d2347" stroke="#fff" stroke-width="3"/></svg>', 100, 100);
+const SSBX_TONGUE = ssbxImg(SVG_HEAD + 'viewBox="0 0 200 60"><path d="M0 22 C40 10 80 40 120 22 C150 10 175 14 190 22 L200 14 ' +
+	'L194 30 L200 46 L188 38 C172 46 150 50 120 40 C80 56 40 34 0 40 Z" fill="#a3123a" stroke="#5b2a86" stroke-width="7" ' +
+	'stroke-opacity=".5" stroke-linejoin="round"/><path d="M0 22 C40 10 80 40 120 22 C150 10 175 14 190 22 L200 14 L194 30 ' +
+	'L200 46 L188 38 C172 46 150 50 120 40 C80 56 40 34 0 40 Z" fill="#a3123a" stroke="#2b0010" stroke-width="2.5" ' +
+	'stroke-linejoin="round"/><path d="M10 31 C50 26 90 40 130 31 C155 26 175 28 188 30" fill="none" stroke="#5e0020" ' +
+	'stroke-width="2.5"/></svg>', 200, 60);
+function ssbxChainRing() {
+	let links = '';
+	const N = 20;
+	for (let i = 0; i < N; i++) {
+		const a = i / N * 2 * Math.PI;
+		const x = 100 + 86 * Math.cos(a);
+		const y = 45 + 34 * Math.sin(a);
+		const tangent = Math.atan2(34 * Math.cos(a), -86 * Math.sin(a)) * 180 / Math.PI;
+		const vertical = i % 2 ? ' ry="2.2" rx="8"' : ' ry="4.5" rx="8"';
+		links += `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}"${vertical} transform="rotate(${tangent.toFixed(1)} ` +
+			`${x.toFixed(1)} ${y.toFixed(1)})" fill="none" stroke="${i % 2 ? '#e4e9ee' : '#9aa3ad'}" stroke-width="3.2"/>`;
+	}
+	return ssbxImg(SVG_HEAD + 'viewBox="0 0 200 90">' + links + '</svg>', 200, 90);
+}
+const SSBX_CHAINS = ssbxChainRing();
+const SSBX_DRAGON_HEAD = (open: boolean) => ssbxImg(SVG_HEAD + 'viewBox="0 0 160 100" stroke-linejoin="round">' +
+	(open ?
+		'<path d="M74 50 C104 40 130 34 152 32 L148 86 C126 72 100 60 74 50 Z" fill="#7a0f1f"/>' +
+		'<path d="M8 52 L30 30 L22 10 L46 26 L58 12 L68 30 C92 22 122 16 156 20 L152 32 C124 34 100 40 82 48 ' +
+		'C102 56 128 70 150 88 L140 96 C112 86 86 76 66 70 L60 86 L44 72 L26 82 L30 64 Z" fill="#3e5aa8" ' +
+		'stroke="#cfe0ff" stroke-width="3"/>' +
+		'<path d="M100 36 L104 44 L108 35 M118 33 L122 41 L126 32 M136 31 L140 39 L143 31" fill="#fff" stroke="#fff" stroke-width="1"/>' +
+		'<path d="M100 68 L104 59 L108 69 M118 75 L122 66 L126 77" fill="#fff" stroke="#fff" stroke-width="1"/>' :
+		'<path d="M8 52 L30 30 L22 10 L46 26 L58 12 L68 30 C92 26 122 32 156 46 L150 58 C122 64 92 66 66 70 L60 86 L44 72 ' +
+		'L26 82 L30 64 Z" fill="#3e5aa8" stroke="#cfe0ff" stroke-width="3"/>' +
+		'<path d="M80 56 C104 56 128 54 150 52" fill="none" stroke="#1c2b5c" stroke-width="3"/>') +
+	'<circle cx="74" cy="38" r="5" fill="#ffde59" stroke="#1c2b5c" stroke-width="2"/></svg>', 160, 100);
+const SSBX_HEAD_CLOSED = SSBX_DRAGON_HEAD(false);
+const SSBX_HEAD_OPEN = SSBX_DRAGON_HEAD(true);
+const SSBX_STINGER = ssbxImg(SVG_HEAD + 'viewBox="0 0 60 14"><path d="M0 4 L44 4.5 L60 7 L44 9.5 L0 10 Z" fill="#b43bd6" ' +
+	'stroke="#f3c6ff" stroke-width="1.2"/><circle cx="4" cy="7" r="4" fill="#7d1f99"/></svg>', 60, 14);
+function ssbxBerry(bites: number) {
+	const holes = [[52, 22, 11], [56, 44, 10], [40, 8, 9]].slice(0, bites)
+		.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="black"/>`).join('');
+	return ssbxImg(SVG_HEAD + 'viewBox="0 0 64 64"><defs><mask id="m"><rect width="64" height="64" fill="white"/>' + holes +
+		'</mask><radialGradient id="g" cx=".35" cy=".35"><stop offset="0" stop-color="#ffe98a"/><stop offset="1" ' +
+		'stop-color="#f0a52a"/></radialGradient></defs><g mask="url(#m)"><circle cx="32" cy="38" r="23" fill="url(#g)" ' +
+		'stroke="#b8671a" stroke-width="2.5"/><ellipse cx="24" cy="30" rx="6" ry="4" fill="#fff" fill-opacity=".55"/></g>' +
+		'<path d="M32 16 C28 6 18 4 12 8 C18 14 26 16 32 16 Z M32 16 C36 6 46 4 52 8 C46 14 38 16 32 16 Z" fill="#4caf50" ' +
+		'stroke="#2e7d32" stroke-width="1.5"/></svg>', 64, 64);
+}
+const SSBX_BERRY = [ssbxBerry(0), ssbxBerry(1), ssbxBerry(2), ssbxBerry(3)];
+const SSBX_CRUMB = ssbxImg(SVG_HEAD + 'viewBox="0 0 10 10"><circle cx="5" cy="5" r="4" fill="#f5b942" stroke="#b8671a"/></svg>', 10, 10);
+const SSBX_SPOON = ssbxImg(SVG_HEAD + 'viewBox="0 0 40 100"><defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" ' +
+	'stop-color="#f4f6f8"/><stop offset=".5" stop-color="#b9c2cb"/><stop offset="1" stop-color="#7d8791"/></linearGradient>' +
+	'</defs><path d="M17 36 L23 36 L25 62 L20 70 L22 96 L16 96 L14 70 L19 62 Z" fill="url(#g)" stroke="#59626b" ' +
+	'stroke-width="1.5"/><ellipse cx="20" cy="20" rx="13" ry="18" fill="url(#g)" stroke="#59626b" stroke-width="2"/>' +
+	'<ellipse cx="16" cy="15" rx="4" ry="7" fill="#fff" fill-opacity=".7"/></svg>', 40, 100);
+const SSBX_SHIELD = ssbxImg(SVG_HEAD + 'viewBox="0 0 100 120"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">' +
+	'<stop offset="0" stop-color="#bff0ff"/><stop offset="1" stop-color="#2f7fd6"/></linearGradient></defs>' +
+	'<path d="M50 4 L92 20 V58 C92 88 72 106 50 116 C28 106 8 88 8 58 V20 Z" fill="url(#g)" fill-opacity=".72" ' +
+	'stroke="#e8fbff" stroke-width="5" stroke-linejoin="round"/><path d="M50 18 L78 29 V58 C78 79 65 92 50 100" ' +
+	'fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="4"/></svg>', 100, 120);
+const SSBX_ANGEL = ssbxImg(SVG_HEAD + 'viewBox="0 0 60 60"><ellipse cx="30" cy="7" rx="9" ry="3" fill="none" ' +
+	'stroke="#ffe066" stroke-width="2.5"/><g fill="#eaf6ff" stroke="#9cc9ff" stroke-width="1.5">' +
+	'<path d="M24 26 C12 14 2 18 2 30 C10 28 16 32 24 34 Z"/><path d="M36 26 C48 14 58 18 58 30 C50 28 44 32 36 34 Z"/>' +
+	'</g><circle cx="30" cy="17" r="6" fill="#ffe7cf" stroke="#e0b48a"/><path d="M30 23 L20 52 Q30 56 40 52 Z" ' +
+	'fill="#fff" stroke="#c9ddf2" stroke-width="1.5"/></svg>', 60, 60);
+const SSBX_BEAM = ssbxImg(SVG_HEAD + 'viewBox="0 0 60 240"><defs><linearGradient id="v" x1="0" y1="0" x2="0" y2="1">' +
+	'<stop offset="0" stop-color="#fff6c8" stop-opacity="0"/><stop offset=".45" stop-color="#fff6c8" stop-opacity=".9"/>' +
+	'<stop offset="1" stop-color="#ffe27a" stop-opacity=".15"/></linearGradient></defs>' +
+	'<path d="M22 0 H38 L56 240 H4 Z" fill="url(#v)"/></svg>', 60, 240);
+const SSBX_DIAMOND = ssbxImg(SVG_HEAD + 'viewBox="0 0 40 40" stroke-linejoin="round"><path d="M8 14 L14 6 H26 L32 14 Z" ' +
+	'fill="#c8fbff" stroke="#fff" stroke-width="1.5"/><path d="M8 14 H32 L20 36 Z" fill="#59d6ff" stroke="#fff" ' +
+	'stroke-width="1.5"/><path d="M14 6 L17 14 L20 36 L23 14 L26 6 M17 14 H23" fill="none" stroke="#fff" ' +
+	'stroke-opacity=".7"/></svg>', 40, 40);
+const ssbxAura = (color: string) => ssbxImg(SVG_HEAD + 'viewBox="0 0 100 100"><defs><radialGradient id="g">' +
+	`<stop offset=".3" stop-color="${color}" stop-opacity="0"/><stop offset=".72" stop-color="${color}" stop-opacity=".75"/>` +
+	`<stop offset="1" stop-color="${color}" stop-opacity="0"/></radialGradient></defs>` +
+	'<circle cx="50" cy="50" r="50" fill="url(#g)"/></svg>', 100, 100);
+const SSBX_AURA_PINK = ssbxAura('#ff5fc4');
+const SSBX_AURA_BLACK = ssbxAura('#120018');
+const SSBX_AURA_RED = ssbxAura('#ff3a2a');
+const SSBX_AURA_FIRE = ssbxAura('#ff7a1a');
+const SSBX_AURA_GREEN = ssbxAura('#58c46a');
+const SSBX_BURNING_ROCK = ssbxImg(SVG_HEAD + 'viewBox="0 0 50 64"><defs><linearGradient id="r" x1="0" y1="0" x2="0" y2="1">' +
+	'<stop offset="0" stop-color="#ff3a1a"/><stop offset=".38" stop-color="#b0321c"/><stop offset=".62" ' +
+	'stop-color="#5b4a42"/></linearGradient></defs><path d="M6 60 L10 40 L20 28 L28 20 L36 30 L44 42 L46 60 Z" ' +
+	'fill="url(#r)" stroke="#2a1f1a" stroke-width="2" stroke-linejoin="round"/><path d="M28 2 C34 10 38 14 36 22 ' +
+	'C35 28 30 30 28 30 C24 30 20 27 21 21 C22 16 26 14 25 8 C27 10 28 12 28 14 C30 10 29 6 28 2 Z" fill="#ff7b1c"/>' +
+	'<path d="M28 12 C31 17 32 20 31 24 C30 27 26 27 25 24 C24 21 27 19 28 12 Z" fill="#ffd23f"/></svg>', 50, 64);
+const SSBX_GLITCH_BARS = ssbxImg(SVG_HEAD + 'viewBox="0 0 120 60"><rect x="0" y="6" width="120" height="5" fill="#00fff0"/>' +
+	'<rect x="14" y="20" width="86" height="4" fill="#ff00e0"/><rect x="0" y="34" width="104" height="6" fill="#00ff66" ' +
+	'fill-opacity=".75"/><rect x="34" y="50" width="78" height="3" fill="#fff"/></svg>', 120, 60);
+const SSBX_LEAF_COLORS = ['#d9541e', '#e8892b', '#b8321c', '#f2b134'];
+const ssbxLeaf = (color: string) => 'data:image/svg+xml,' + encodeURIComponent(SVG_HEAD + 'viewBox="0 0 40 40">' +
+	'<path d="M20 2 L24 12 L33 8 L30 18 L38 22 L29 26 L31 35 L22 30 L20 38 L18 30 L9 35 L11 26 L2 22 L10 18 L7 8 L16 12 Z" ' +
+	`fill="${color}" stroke="#7a2e0e" stroke-width="1"/><path d="M20 12 V38" stroke="#7a2e0e" stroke-width="1.2"/></svg>`);
+const SSBX_LEAF_FX = SSBX_LEAF_COLORS.map(c => ({ url: ssbxLeaf(c), w: 40, h: 40 }));
+
+/** Ángulo en pantalla (grados) de a hacia b, para orientar dibujos. */
+function ssbxAngle(scene: SSBXScene, a: { x: number, y: number, z: number }, b: { x: number, y: number, z: number }) {
+	const pa = scene.pos({ x: a.x, y: a.y, z: a.z }, { w: 0, h: 0, url: '' } as any);
+	const pb = scene.pos({ x: b.x, y: b.y, z: b.z }, { w: 0, h: 0, url: '' } as any);
+	return Math.atan2(pb.top - pa.top, pb.left - pa.left) * 180 / Math.PI;
+}
+/** CSS para que un dibujo que mira a la derecha apunte con ese ángulo (sin quedar boca abajo). */
+function ssbxFacing(angle: number) {
+	if (Math.abs(angle) <= 90) return { transform: `rotate(${angle.toFixed(1)}deg)` };
+	return { transform: `scaleX(-1) rotate(${(180 - angle).toFixed(1)}deg)` };
+}
+function ssbxShake(defender: SSBXSprite, delay: number, amount = 10) {
+	defender.delay(delay);
+	defender.anim({ x: defender.x - amount, time: 75 }, 'swing');
+	defender.anim({ x: defender.x + amount, time: 75 }, 'swing');
+	defender.anim({ x: defender.x - amount * 0.6, time: 75 }, 'swing');
+	defender.anim({ x: defender.x, time: 75 }, 'swing');
+}
+/**
+ * Sigue animando el mismo dibujo (fase siguiente) sin que la fase anterior se quede quieta en pantalla.
+ * `to.time` es la duración de esta fase.
+ */
+function ssbxThen(
+	scene: SSBXScene, $e: JQuery, effect: any, from: { [k: string]: any }, to: { [k: string]: any },
+	transition: string, after?: string
+) {
+	const off = scene.timeOffset;
+	return scene.animateEffect($e, effect, { ...from, time: -off }, { ...from, ...to, time: (to.time || 1) - off },
+		transition, after);
+}
+/** El Pokémon (del combate) que corresponde a un sprite. */
+function ssbxPokemonOf(scene: SSBXScene, sprite: SSBXSprite) {
+	for (const side of scene.battle.sides) {
+		for (const poke of side.pokemon) if (poke.sprite === sprite) return poke;
+	}
+	return null;
+}
+
+// Hojas de los CSS de las capas de clima/campo y animaciones con giro (se crean una vez).
+function ssbxEnsureStyle() {
+	if (typeof document === 'undefined' || document.getElementById('ssbx-fx-style')) return;
+	const fx = Dex.fxPrefix;
+	const style = document.createElement('style');
+	style.id = 'ssbx-fx-style';
+	style.textContent = `
+.iceageweather{background:#dcecf7 url(${fx}bg-gen4-snow.png) no-repeat center bottom;background-size:cover;color:#114455}
+.ssbx-field{position:absolute;left:0;top:0;width:100%;height:100%;overflow:hidden;pointer-events:none}
+.ssbx-layer{position:absolute;left:0;top:0;width:100%;height:100%;overflow:hidden}
+.ssbx-p{position:absolute;top:-40px;will-change:transform}
+@keyframes ssbx-leaf{0%{transform:translate(0,0) rotate(0)}25%{transform:translate(26px,110px) rotate(100deg)}
+50%{transform:translate(-14px,220px) rotate(200deg)}75%{transform:translate(22px,330px) rotate(290deg)}
+100%{transform:translate(-8px,440px) rotate(380deg)}}
+@keyframes ssbx-snow{from{transform:translate(0,0)}to{transform:translate(-90px,430px)}}
+@keyframes ssbx-sink{from{transform:translate(0,0);opacity:0}15%{opacity:.9}to{transform:translate(-30px,420px);opacity:0}}
+@keyframes ssbx-drift{0%,100%{transform:translateX(-50px)}50%{transform:translateX(50px)}}
+@keyframes ssbx-twinkle{0%,100%{opacity:0;transform:scale(.4) rotate(45deg)}50%{opacity:1;transform:scale(1) rotate(45deg)}}
+@keyframes ssbx-spin{to{transform:rotate(360deg)}}
+@keyframes ssbx-flicker{0%,100%{filter:drop-shadow(0 0 3px #ff5a00)}50%{filter:drop-shadow(0 0 8px #ff2a00) brightness(1.15)}}
+@keyframes ssbx-corona{0%,100%{filter:drop-shadow(0 0 5px #b14cff) drop-shadow(0 0 12px rgba(140,60,255,.6))}
+50%{filter:drop-shadow(0 0 8px #d17bff) drop-shadow(0 0 20px rgba(140,60,255,.75))}}
+.ssbx-eclipse-tint{position:absolute;inset:0;background:radial-gradient(ellipse at 48% 33%,rgba(70,20,110,.25),
+rgba(28,10,48,.62) 60%,rgba(12,4,24,.72))}
+.ssbx-eclipse-disc{position:absolute;left:266px;top:75px;width:88px;height:88px;
+animation:ssbx-corona 3s ease-in-out infinite}
+.ssbx-fog{position:absolute;width:380px;height:170px;border-radius:50%;animation:ssbx-drift ease-in-out infinite}
+.ssbx-crystal{position:absolute;width:7px;height:7px;background:#e9fbff;border:1px solid #8fd8ff;
+box-shadow:0 0 6px #bff0ff;animation:ssbx-twinkle ease-in-out infinite}
+.ssbx-spin{animation:ssbx-spin .28s linear infinite}
+.ssbx-flicker{animation:ssbx-flicker .9s ease-in-out infinite}
+`;
+	document.head.appendChild(style);
+}
+
+const ssbxRand = (min: number, max: number) => min + Math.random() * (max - min);
+
+/** Crea los elementos de cada capa persistente (clima, campo o niebla). */
+function ssbxBuildLayer(id: string) {
+	const $layer = $('<div class="ssbx-layer"></div>');
+	let html = '';
+	switch (id) {
+	case 'leaves': // November Rain: hojas de otoño cayendo con la lluvia
+		for (let i = 0; i < 16; i++) {
+			const size = ssbxRand(14, 24);
+			html += `<img class="ssbx-p" src="${SSBX_LEAF_FX[i % 4].url}" style="left:${ssbxRand(-5, 98).toFixed(1)}%;` +
+				`width:${size.toFixed(0)}px;height:${size.toFixed(0)}px;animation:ssbx-leaf ${ssbxRand(5, 9).toFixed(1)}s linear ` +
+				`-${ssbxRand(0, 9).toFixed(1)}s infinite;opacity:.9" alt="" />`;
+		}
+		break;
+	case 'snow': // Ice Age: nieve mucho más pesada
+		html += '<div style="position:absolute;inset:0;background:linear-gradient(rgba(255,255,255,.05),rgba(235,245,255,.35))"></div>';
+		for (let i = 0; i < 90; i++) {
+			const size = ssbxRand(3, 9);
+			html += `<div class="ssbx-p" style="left:${ssbxRand(0, 115).toFixed(1)}%;width:${size.toFixed(1)}px;` +
+				`height:${size.toFixed(1)}px;border-radius:50%;background:#fff;opacity:${ssbxRand(0.6, 1).toFixed(2)};` +
+				`box-shadow:0 0 3px rgba(255,255,255,.8);animation:ssbx-snow ${ssbxRand(1.6, 3.4).toFixed(2)}s linear ` +
+				`-${ssbxRand(0, 3.4).toFixed(2)}s infinite"></div>`;
+		}
+		break;
+	case 'eclipse': // Campo Eclipse: cielo morado, eclipse con corona y chispas moradas
+		html += `<div class="ssbx-eclipse-tint"></div><img class="ssbx-eclipse-disc" src="${SSBX_DARK_SUN.url}" alt="" />`;
+		for (let i = 0; i < 26; i++) {
+			const size = ssbxRand(3, 7);
+			html += `<div class="ssbx-p" style="left:${ssbxRand(0, 100).toFixed(1)}%;width:${size.toFixed(1)}px;` +
+				`height:${size.toFixed(1)}px;border-radius:50%;background:#c78bff;box-shadow:0 0 8px 2px rgba(180,90,255,.8);` +
+				`animation:ssbx-sink ${ssbxRand(5, 9).toFixed(1)}s linear -${ssbxRand(0, 9).toFixed(1)}s infinite"></div>`;
+		}
+		break;
+	case 'greenfog': // Bosque Brumoso: niebla verde por todo el campo
+	case 'icyfog': { // Wonder Wintertide: neblina gélida con cristalitos de hielo
+		const icy = id === 'icyfog';
+		const color = icy ? '215,242,255' : '80,190,100';
+		html += `<div style="position:absolute;inset:0;background:linear-gradient(rgba(${color},${icy ? 0.42 : 0.16}),` +
+			`rgba(${color},${icy ? 0.55 : 0.3}))"></div>`;
+		for (let i = 0; i < 10; i++) {
+			html += `<div class="ssbx-fog" style="left:${(i % 4 * 190 - 120 + ssbxRand(-30, 30)).toFixed(0)}px;` +
+				`top:${(Math.floor(i / 4) * 120 - 20 + ssbxRand(-20, 30)).toFixed(0)}px;background:radial-gradient(ellipse at center,` +
+				`rgba(${color},${icy ? 0.75 : 0.62}),rgba(${color},0) 70%);animation-duration:${ssbxRand(7, 12).toFixed(1)}s;` +
+				`animation-delay:-${ssbxRand(0, 8).toFixed(1)}s"></div>`;
+		}
+		if (icy) {
+			for (let i = 0; i < 40; i++) {
+				const size = ssbxRand(5, 10).toFixed(1);
+				html += `<div class="ssbx-crystal" style="left:${ssbxRand(2, 98).toFixed(1)}%;top:${ssbxRand(5, 92).toFixed(1)}%;` +
+					`width:${size}px;height:${size}px;animation-duration:${ssbxRand(1.6, 3.2).toFixed(2)}s;` +
+					`animation-delay:-${ssbxRand(0, 3).toFixed(2)}s"></div>`;
+			}
+		}
+		break;
+	}
+	}
+	$layer.html(html);
+	return $layer;
+}
+
+// Llamadas desde las animaciones de habilidades.
+type SSBXAbilityFx = (scene: SSBXScene, poke: SSBXSprite, foe: SSBXSprite | null, info: {
+	args: string[], kwArgs: { [k: string]: string }, battle: any, pokemon: any,
+}) => void;
+
+export const SSBXFx = {
+	/** Llamado por Battle al activarse una habilidad (aviso de habilidad o "[from] ability:"). */
+	ability(battle: any, pokemon: any, abilityName: string) {
+		const fx = SSBX_ABILITY_FX[toID(abilityName)];
+		if (!fx || !pokemon?.sprite) return;
+		const scene = battle.scene as SSBXScene;
+		if (!scene || !(scene as any).$fx) return;
+		ssbxEnsureStyle();
+		const foePoke = pokemon.side?.foe?.active?.find((p: any) => p && !p.fainted) || null;
+		fx(scene, pokemon.sprite, foePoke?.sprite || null, {
+			args: battle.ssbxArgs || [''], kwArgs: battle.ssbxKwArgs || {}, battle, pokemon,
+		});
+	},
+	/** Después de cada línea del combate: estado de Wonder Wintertide y capas persistentes. */
+	afterLine(battle: any, args: string[]) {
+		const state = battle.ssbxState;
+		if (args[0] === '-fieldstart' && toID(args[1]).endsWith('wonderroom')) state.icyWonder = !!state.lastWintertide;
+		if (args[0] === '-fieldend' && toID(args[1]).endsWith('wonderroom')) state.icyWonder = false;
+		state.lastWintertide = args[0] === '-activate' && toID(args[2]) === 'abilitywonderwintertide';
+		SSBXFx.updateField(battle);
+	},
+	updateField(battle: any) {
+		const scene = battle.scene;
+		if (!scene || !scene.$weather || !scene.$battle) return;
+		ssbxEnsureStyle();
+		// Array (no Set): el build del cliente convierte los for...of en bucles por índice.
+		const want: string[] = [];
+		const add = (id: string) => { if (!want.includes(id)) want.push(id); };
+		const weather = toID(battle.weather);
+		const pseudo: string[] = battle.pseudoWeather.map((pw: any) => toID(pw[0]));
+		if (weather === 'primordialsea') add('leaves');
+		if (weather === 'iceage') add('snow');
+		if (pseudo.includes('eclipseterrain')) add('eclipse');
+		if (pseudo.includes('wonderroom') && battle.ssbxState.icyWonder) add('icyfog');
+		for (const side of battle.sides) {
+			for (const p of side.active) {
+				if (p && !p.fainted && p.volatiles.mist && p.volatiles.luckychant) add('greenfog');
+			}
+		}
+		let $field: JQuery = scene.ssbxField;
+		if (!$field || !$.contains(scene.$battle[0], $field[0])) {
+			$field = $('<div class="ssbx-field"></div>');
+			scene.$weather.after($field);
+			scene.ssbxField = $field;
+			scene.ssbxLayers = {};
+		}
+		const layers: { [id: string]: JQuery } = scene.ssbxLayers;
+		for (const id in layers) {
+			if (want.includes(id)) continue;
+			ssbxRemoveLayer(layers[id], scene.animating);
+			delete layers[id];
+		}
+		for (const id of want) {
+			if (layers[id]) continue;
+			const $layer = ssbxBuildLayer(id);
+			layers[id] = $layer;
+			$field.append($layer);
+			if (scene.animating) $layer.css('opacity', 0).delay(id === 'eclipse' ? 900 : 0).animate({ opacity: 1 }, 700);
+		}
+	},
+	/** Rocas Ardientes en el campo: piedras con la punta al rojo y en llamas. */
+	burningRocks(scene: SSBXScene, x: number, y: number, side: any, $container: JQuery, instant?: boolean) {
+		ssbxEnsureStyle();
+		const spots = [[-40, -10], [-15, -38], [28, -20], [8, -32]];
+		const rocks = spots.map(([dx, dy]) => {
+			const rock = new Sprite(SSBX_BURNING_ROCK, {
+				display: 'block', x: x + side.leftof(dx), y: y + dy, z: side.z, opacity: instant ? 0.85 : 0, scale: 0.3,
+			}, scene);
+			rock.$el.addClass('ssbx-flicker');
+			$container.append(rock.$el);
+			if (!instant) rock.anim({ opacity: 0.85, scale: 0.3, time: 300 });
+			return rock;
+		});
+		return rocks;
+	},
+};
+
+function ssbxRemoveLayer($old: JQuery, animate: boolean) {
+	if (!animate) return void $old.remove();
+	$old.stop(true).animate({ opacity: 0 }, 600, () => $old.remove());
+}
+/** Posición k-ésima de un ángel girando alrededor del Pokémon (Made In Heaven). */
+function ssbxAngelAt(poke: SSBXSprite, k: number, i: number, steps: number) {
+	const a = (i / steps) * 1.5 * Math.PI + k * Math.PI / 2;
+	return {
+		x: poke.x + 75 * Math.cos(a), y: poke.y + 25 + 22 * Math.sin(a) + 10 * Math.sin(i),
+		z: poke.z + 30 * Math.sin(a), scale: 0.6, opacity: 1,
+	};
+}
+
+/** Aura persistente pegada al sprite (filtro CSS): se queda mientras siga en el campo. */
+function ssbxSetAura(sprite: SSBXSprite, filter: string) {
+	if (sprite.$el) sprite.$el.css('filter', filter);
+}
+
+const SSBX_ABILITY_FX: { [id: string]: SSBXAbilityFx } = {
+	// Planning: aparece un escudo delante.
+	planning(scene, poke) {
+		if (!scene.animating) return;
+		const at = { x: poke.x, y: poke.y, z: poke.behind(-25) };
+		const shield = scene.showEffect(SSBX_SHIELD, { ...at, scale: 0.2, opacity: 0, time: 0 },
+			{ scale: 0.75, opacity: 0.95, time: 280 }, 'decel');
+		ssbxThen(scene, shield, SSBX_SHIELD, { ...at, scale: 0.75, opacity: 0.95 }, { scale: 0.8, opacity: 0, time: 720 }, 'linear');
+		scene.showEffect('shine', {
+			x: poke.x + 18, y: poke.y + 20, z: poke.behind(-30), scale: 0.15, opacity: 0, time: 300,
+		}, {
+			scale: 0.6, opacity: 1, time: 500,
+		}, 'decel', 'fade');
+	},
+	// Made In Heaven: ángeles con luces rodean al Pokémon.
+	madeinheaven(scene, poke) {
+		if (!scene.animating) return;
+		scene.backgroundEffect('radial-gradient(circle at 50% 30%, #fffbe6, #ffe9a8)', 1500, 0.35);
+		scene.showEffect(SSBX_BEAM, {
+			x: poke.x, y: poke.y + 70, z: poke.behind(5), scale: 1, xscale: 0.4, opacity: 0, time: 0,
+		}, {
+			xscale: 1.4, opacity: 0.85, time: 400,
+		}, 'decel', 'fade');
+		const STEPS = 10;
+		for (let k = 0; k < 4; k++) {
+			const angel = scene.showEffect(SSBX_ANGEL, { ...ssbxAngelAt(poke, k, 0, STEPS), opacity: 0, time: k * 60 },
+				{ ...ssbxAngelAt(poke, k, 1, STEPS), time: 120 + k * 60 }, 'linear');
+			for (let i = 1; i < STEPS; i++) {
+				ssbxThen(scene, angel, SSBX_ANGEL, ssbxAngelAt(poke, k, i, STEPS), { ...ssbxAngelAt(poke, k, i + 1, STEPS), time: 120 },
+					'linear');
+			}
+			const last = ssbxAngelAt(poke, k, STEPS, STEPS);
+			ssbxThen(scene, angel, SSBX_ANGEL, last, { y: last.y + 40, opacity: 0, time: 300 }, 'decel');
+		}
+		for (let i = 0; i < 8; i++) {
+			scene.showEffect('shine', {
+				x: poke.x + ssbxRand(-80, 80), y: poke.y + ssbxRand(-20, 90), z: poke.z, scale: 0.1, opacity: 0, time: i * 140,
+			}, {
+				scale: 0.45, opacity: 1, time: i * 140 + 220,
+			}, 'decel', 'fade');
+		}
+	},
+	// Divine Providence: luces celestiales que bajan sobre el Pokémon.
+	divineprovidence(scene, poke) {
+		if (!scene.animating) return;
+		scene.backgroundEffect('#fff6d0', 900, 0.3);
+		for (const [dx, t] of [[-30, 0], [30, 120], [0, 240]]) {
+			scene.showEffect(SSBX_BEAM, {
+				x: poke.x + dx, y: poke.y + 150, z: poke.behind(5), xscale: 0.5, yscale: 0.6, opacity: 0, time: t,
+			}, {
+				y: poke.y + 70, xscale: 0.8, yscale: 1, opacity: 0.85, time: t + 350,
+			}, 'decel', 'fade');
+		}
+		for (let i = 0; i < 6; i++) {
+			scene.showEffect('shine', {
+				x: poke.x + ssbxRand(-50, 50), y: poke.y + 90, z: poke.z, scale: 0.15, opacity: 0, time: 150 + i * 70,
+			}, {
+				y: poke.y + ssbxRand(-10, 30), scale: 0.4, opacity: 1, time: 550 + i * 70,
+			}, 'decel', 'fade');
+		}
+	},
+	// Eclipse Surge: la luna tapa el sol y el campo se vuelve morado (como en la maqueta del GIF).
+	eclipsesurge(scene, poke, foe) {
+		if (!scene.animating) return;
+		// Arriba en el centro, donde se queda el disco del eclipse del campo (capa "eclipse", centro 310,119),
+		// por debajo del texto de clima/campo.
+		const cx = -8;
+		const cy = 57;
+		const cz = 100;
+		const sun = scene.showEffect(SSBX_SUN, { x: cx, y: cy, z: cz, scale: 0.7, opacity: 0, time: 0 }, { opacity: 1, time: 250 }, 'linear');
+		ssbxThen(scene, sun, SSBX_SUN, { x: cx, y: cy, z: cz, scale: 0.7, opacity: 1 }, { time: 600 }, 'linear');
+		ssbxThen(scene, sun, SSBX_SUN, { x: cx, y: cy, z: cz, scale: 0.7, opacity: 1 }, { opacity: 0, time: 300 }, 'linear');
+		const dark = scene.showEffect(SSBX_DARK_SUN, { x: cx, y: cy, z: cz, scale: 0.7, opacity: 0, time: 820 },
+			{ opacity: 1, time: 1120 }, 'linear');
+		ssbxThen(scene, dark, SSBX_DARK_SUN, { x: cx, y: cy, z: cz, scale: 0.7, opacity: 1 }, { opacity: 0, time: 700 }, 'accel');
+		const moon = scene.showEffect(SSBX_MOON, {
+			x: cx + 70, y: cy + 12, z: cz, scale: 0.75, opacity: 1, time: 200,
+		}, {
+			x: cx, y: cy, time: 850,
+		}, 'decel');
+		ssbxThen(scene, moon, SSBX_MOON, { x: cx, y: cy, z: cz, scale: 0.75, opacity: 1 }, { opacity: 0, time: 400 }, 'linear');
+		scene.showEffect(SSBX_RING, {
+			x: cx, y: cy, z: cz, scale: 0.6, opacity: 0, time: 820,
+		}, {
+			scale: 1.3, opacity: 1, time: 1050,
+		}, 'decel', 'fade');
+		scene.backgroundEffect('#1c0b30', 1000, 0.55, 750);
+		for (let i = 0; i < 10; i++) {
+			scene.showEffect('purplewisp', {
+				x: cx + ssbxRand(-160, 160), y: cy + ssbxRand(-10, 30), z: cz, scale: 0.12, opacity: 0, time: 900 + i * 50,
+			}, {
+				y: cy - ssbxRand(120, 200), scale: 0.3, opacity: 0.9, time: 1500 + i * 50,
+			}, 'linear', 'fade');
+		}
+	},
+	// Glitch: fallo visual de Porygon-Z antes de los beneficios.
+	glitch(scene, poke) {
+		if (!scene.animating) return;
+		const filters = ['hue-rotate(160deg) saturate(4)', 'hue-rotate(290deg) saturate(5)', 'invert(1)'];
+		for (let i = 0; i < 6; i++) {
+			const dx = (i % 2 ? 1 : -1) * ssbxRand(6, 14);
+			scene.showEffect(poke.sp, {
+				x: poke.x + dx, y: poke.y + ssbxRand(-4, 4), z: poke.z, opacity: 0.7, time: i * 70,
+			}, {
+				opacity: 0, time: i * 70 + 90,
+			}, 'linear', undefined, { filter: filters[i % 3], 'mix-blend-mode': 'screen' });
+			scene.showEffect(SSBX_GLITCH_BARS, {
+				x: poke.x + ssbxRand(-20, 20), y: poke.y + ssbxRand(-25, 35), z: poke.behind(-5),
+				xscale: ssbxRand(0.6, 1.1), yscale: ssbxRand(0.4, 0.9), opacity: 0.9, time: i * 70 + 20,
+			}, {
+				opacity: 0, time: i * 70 + 90,
+			}, 'linear');
+		}
+		poke.anim({ x: poke.x + 8, time: 60 }, 'linear');
+		poke.anim({ x: poke.x - 8, time: 60 }, 'linear');
+		poke.anim({ x: poke.x + 5, time: 60 }, 'linear');
+		poke.anim({ x: poke.x - 3, time: 60 }, 'linear');
+		poke.anim({ x: poke.x, time: 60 }, 'linear');
+	},
+	// La Bella y la Bestia: aura rosa en La Bestia (más fuerte y fija si debilitaron a La Bella), negra en La Bella.
+	labellaylabestia(scene, poke, foe, { args, kwArgs }) {
+		const isBella = !!kwArgs.of;
+		const strong = !isBella && kwArgs.ssbx === 'strong';
+		if (strong) {
+			ssbxSetAura(poke, 'drop-shadow(0 0 5px #ff5fc4) drop-shadow(0 0 12px #ff5fc4)');
+		}
+		if (!scene.animating) return;
+		const aura = isBella ? SSBX_AURA_BLACK : SSBX_AURA_PINK;
+		const pulses = strong ? 3 : 2;
+		for (let i = 0; i < pulses; i++) {
+			scene.showEffect(aura, {
+				x: poke.x, y: poke.y, z: poke.behind(-5), scale: 0.6, opacity: 0, time: i * 260,
+			}, {
+				scale: strong ? 2.3 : 1.7, opacity: strong ? 1 : 0.85, time: i * 260 + 450,
+			}, 'decel', 'fade');
+		}
+		if (isBella) {
+			scene.showEffect('blackwisp', {
+				x: poke.x, y: poke.y - 20, z: poke.behind(-5), scale: 0.4, opacity: 0.6, time: 0,
+			}, {
+				y: poke.y + 40, scale: 1, opacity: 0, time: 700,
+			}, 'decel');
+		}
+		if (strong) scene.backgroundEffect('#ff5fc4', 600, 0.25);
+	},
+	// Training Arc: Trapinch siempre sale con una tenue aura roja.
+	trainingarc(scene, poke) {
+		ssbxSetAura(poke, 'drop-shadow(0 0 4px rgba(255,60,40,.8))');
+		if (!scene.animating) return;
+		scene.showEffect(SSBX_AURA_RED, {
+			x: poke.x, y: poke.y, z: poke.behind(-5), scale: 0.6, opacity: 0, time: 0,
+		}, {
+			scale: 1.3, opacity: 0.55, time: 500,
+		}, 'decel', 'fade');
+	},
+	// Lucy in the sky with diamonds: el ataque lleva diamantes.
+	lucyintheskywithdiamonds(scene, poke, foe) {
+		if (!scene.animating || !foe) return;
+		for (let i = 0; i < 6; i++) {
+			const sx = poke.x + ssbxRand(-30, 30);
+			const sy = poke.y + ssbxRand(10, 50);
+			scene.showEffect(SSBX_DIAMOND, {
+				x: sx, y: sy, z: poke.z, scale: 0.2, opacity: 0, time: i * 60,
+			}, {
+				x: foe.x + ssbxRand(-25, 25), y: foe.y + ssbxRand(-15, 25), z: foe.z, scale: 0.55, opacity: 1, time: 380 + i * 60,
+			}, 'accel', 'explode');
+		}
+		for (let i = 0; i < 4; i++) {
+			scene.showEffect('shine', {
+				x: foe.x + ssbxRand(-30, 30), y: foe.y + ssbxRand(-20, 30), z: foe.z, scale: 0.1, opacity: 0, time: 420 + i * 70,
+			}, {
+				scale: 0.5, opacity: 1, time: 600 + i * 70,
+			}, 'decel', 'fade');
+		}
+	},
+	// Bosque Brumoso: niebla verde (luego se queda mientras siga en el campo).
+	bosquebrumoso(scene, poke, foe, { args }) {
+		if (!scene.animating || (args[0] === '-boost' && args[2] !== 'def')) return;
+		for (let i = 0; i < 5; i++) {
+			scene.showEffect(SSBX_AURA_GREEN, {
+				x: poke.x - 120 + i * 60, y: poke.y - 10, z: poke.z, scale: 1.2, opacity: 0, time: i * 80,
+			}, {
+				x: poke.x - 40 + i * 70, scale: 2.4, opacity: 0.6, time: 700 + i * 80,
+			}, 'decel', 'fade');
+		}
+	},
+	// Wonder Wintertide: ráfaga gélida (la neblina con cristales se queda con Wonder Room).
+	wonderwintertide(scene, poke) {
+		if (!scene.animating) return;
+		for (let i = 0; i < 10; i++) {
+			const a = i / 10 * 2 * Math.PI;
+			scene.showEffect('iceball', {
+				x: poke.x, y: poke.y + 10, z: poke.z, scale: 0.15, opacity: 0.9, time: i * 30,
+			}, {
+				x: poke.x + Math.cos(a) * 150, y: poke.y + 10 + Math.sin(a) * 60, scale: 0.35, opacity: 0, time: 600 + i * 30,
+			}, 'decel');
+		}
+		scene.backgroundEffect('#d8f4ff', 700, 0.4);
+	},
+	// Ice Age: ventisca al entrar (el paisaje nevado y la nieve pesada se quedan con el clima).
+	iceage(scene, poke) {
+		if (!scene.animating) return;
+		scene.backgroundEffect('#ffffff', 600, 0.5);
+		for (let i = 0; i < 16; i++) {
+			scene.showEffect('iceball', {
+				x: poke.x - 260 + ssbxRand(0, 60), y: poke.y + ssbxRand(-30, 160), z: poke.z + ssbxRand(0, 200),
+				scale: ssbxRand(0.1, 0.25), opacity: 0.9, time: i * 40,
+			}, {
+				x: poke.x + 360, y: poke.y + ssbxRand(-60, 80), opacity: 0.4, time: 700 + i * 40,
+			}, 'linear', 'fade');
+		}
+	},
+	// November Rain: ráfaga de hojas de otoño (luego caen con la lluvia).
+	novemberrain(scene, poke) {
+		if (!scene.animating) return;
+		for (let i = 0; i < 12; i++) {
+			scene.showEffect(SSBX_LEAF_FX[i % 4], {
+				x: poke.x - 40 + ssbxRand(-20, 20), y: poke.y + ssbxRand(0, 40), z: poke.z, scale: 0.4, opacity: 0, time: i * 50,
+			}, {
+				x: poke.x + ssbxRand(120, 300), y: poke.y + ssbxRand(60, 160), z: poke.z + ssbxRand(60, 200), scale: 0.55,
+				opacity: 1, time: 700 + i * 50,
+			}, 'decel', 'fade');
+		}
+	},
+};
+
+// ---------- Movimientos ----------
+
+// ROSADITO - Dragon break: la silueta del tipo que pierde (dragón u hada) se rompe mientras un corte vertical golpea al rival.
+BattleMoveAnims['dragonbreak'] = {
+	anim(scene, [attacker, defender]) {
+		const poke = ssbxPokemonOf(scene, attacker);
+		const types: readonly string[] = poke ? poke.getTypeList() : [];
+		const isFairy = !types.includes('Dragon') && types.includes('Fairy');
+		const [left, right] = isFairy ? [SSBX_FAIRY_L, SSBX_FAIRY_R] : [SSBX_DRAGON_L, SSBX_DRAGON_R];
+		const BREAK = 520;
+		const sx = attacker.x;
+		const sy = attacker.y + 70;
+		const sz = attacker.behind(-10);
+		scene.backgroundEffect(isFairy ? '#3a1230' : '#120c2e', 1300, 0.4);
+		const at = { x: sx, y: sy, z: sz, scale: 0.75, opacity: 1 };
+		const spinL = { animation: `ssbx-spin 2.4s linear ${BREAK + scene.timeOffset}ms reverse infinite` };
+		const spinR = { animation: `ssbx-spin 2.4s linear ${BREAK + scene.timeOffset}ms infinite` };
+		const $left = scene.showEffect(left, { ...at, scale: 0.3, opacity: 0, time: 0 }, { scale: 0.75, opacity: 1, time: 320 },
+			'decel', undefined, spinL);
+		const $right = scene.showEffect(right, { ...at, scale: 0.3, opacity: 0, time: 0 }, { scale: 0.75, opacity: 1, time: 320 },
+			'decel', undefined, spinR);
+		ssbxThen(scene, $left, left, at, { time: BREAK - 320 }, 'linear');
+		ssbxThen(scene, $right, right, at, { time: BREAK - 320 }, 'linear');
+		// Las dos mitades se separan y caen girando
+		ssbxThen(scene, $left, left, at, { x: sx - 70, y: sy - 90, opacity: 0, time: 650 }, 'accel');
+		ssbxThen(scene, $right, right, at, { x: sx + 70, y: sy - 90, opacity: 0, time: 650 }, 'accel');
+		scene.showEffect(SSBX_CRACK_LINE, {
+			x: sx, y: sy, z: sz, scale: 0.75, opacity: 0, time: BREAK - 120,
+		}, {
+			opacity: 1, time: BREAK,
+		}, 'linear', 'fade');
+		for (let i = 0; i < 8; i++) {
+			scene.showEffect(isFairy ? 'mistball' : 'purplewisp', {
+				x: sx, y: sy, z: sz, scale: 0.12, opacity: 1, time: BREAK,
+			}, {
+				x: sx + ssbxRand(-110, 110), y: sy + ssbxRand(-90, 40), scale: 0.25, opacity: 0, time: BREAK + 500,
+			}, 'decel');
+		}
+		// Corte vertical al rival mientras se rompe
+		scene.showEffect(SSBX_VSLASH, {
+			x: defender.x, y: defender.y + 70, z: defender.behind(-15), scale: 1, yscale: 0.2, opacity: 0, time: BREAK - 60,
+		}, {
+			y: defender.y, yscale: 1, opacity: 1, time: BREAK + 120,
+		}, 'accel', 'fade');
+		scene.showEffect('impact', {
+			x: defender.x, y: defender.y, z: defender.z, scale: 0.6, opacity: 0.7, time: BREAK + 120,
+		}, {
+			scale: 1.2, opacity: 0, time: BREAK + 400,
+		}, 'decel');
+		scene.backgroundEffect('#ffffff', 120, 0.5, BREAK);
+		ssbxShake(defender, BREAK + 120);
+	},
+};
+
+// Dorron - Betrayal: Crobat crea una X morada y la lanza contra el rival sin moverse.
+BattleMoveAnims['betrayal'] = {
+	anim(scene, [attacker, defender]) {
+		const LAUNCH = 650;
+		const HIT = LAUNCH + 300;
+		scene.backgroundEffect('#1d0a2e', 1200, 0.35);
+		const at = { x: attacker.x, y: attacker.y + 10, z: attacker.behind(-20) };
+		const x = scene.showEffect(SSBX_PURPLE_X, { ...at, scale: 0.15, opacity: 0, time: 0 }, { scale: 0.8, opacity: 1, time: 380 },
+			'decel', undefined, { filter: 'drop-shadow(0 0 6px #b14cff)' });
+		ssbxThen(scene, x, SSBX_PURPLE_X, { ...at, scale: 0.8, opacity: 1 }, { scale: 0.9, time: LAUNCH - 380 }, 'linear');
+		ssbxThen(scene, x, SSBX_PURPLE_X, { ...at, scale: 0.9, opacity: 1 }, {
+			x: defender.x, y: defender.y, z: defender.behind(-10), scale: 0.75, time: HIT - LAUNCH,
+		}, 'accel', 'explode');
+		for (let i = 0; i < 6; i++) {
+			scene.showEffect('purplewisp', {
+				x: defender.x, y: defender.y, z: defender.z, scale: 0.3, opacity: 0.8, time: HIT,
+			}, {
+				x: defender.x + ssbxRand(-80, 80), y: defender.y + ssbxRand(-50, 60), scale: 0.6, opacity: 0, time: HIT + 450,
+			}, 'decel');
+		}
+		ssbxShake(defender, HIT);
+	},
+};
+
+// ahmed adil - La maldición de ahmed adil: una tormenta con lluvia, sol, nieve y arena a la vez.
+BattleMoveAnims['lamaldicindeahmedadil'] = {
+	anim(scene, [attacker]) {
+		// Coordenadas fijas del campo: nubes arriba, a lo ancho (sirve desde cualquier lado).
+		const cx = 0;
+		const cy = 112;
+		const cz = 100;
+		scene.backgroundEffect('#1b1e26', 1800, 0.6);
+		for (const [dx, t] of [[-180, 0], [0, 80], [180, 160], [-90, 240], [90, 300]]) {
+			const cloud = scene.showEffect(SSBX_CLOUD, {
+				x: cx + dx - 60, y: cy, z: cz, scale: 1.1, opacity: 0, time: t,
+			}, {
+				x: cx + dx, opacity: 0.95, time: t + 400,
+			}, 'decel');
+			ssbxThen(scene, cloud, SSBX_CLOUD, { x: cx + dx, y: cy, z: cz, scale: 1.1, opacity: 0.95 }, {
+				x: cx + dx + 30, opacity: 0, time: 1300 - t,
+			}, 'linear');
+		}
+		// Sol entre las nubes
+		scene.showEffect(SSBX_SUN, {
+			x: cx - 120, y: cy + 10, z: cz, scale: 0.3, opacity: 0, time: 300,
+		}, {
+			scale: 0.8, opacity: 1, time: 700,
+		}, 'decel', 'fade');
+		// Lluvia, nieve y arena cayendo a la vez
+		for (let i = 0; i < 30; i++) {
+			const kind = i % 3;
+			const x0 = cx + ssbxRand(-260, 220);
+			const t = 350 + ssbxRand(0, 1000);
+			scene.showEffect(kind === 0 ? 'waterwisp' : kind === 1 ? 'iceball' : 'mudwisp', {
+				x: x0, y: cy - 20, z: cz - ssbxRand(0, 120), scale: kind === 0 ? 0.12 : 0.1, opacity: 0.9, time: t,
+			}, {
+				x: x0 + (kind === 2 ? 120 : -30), y: -40, opacity: 0.3, time: t + (kind === 1 ? 650 : 420),
+			}, 'linear', 'fade');
+		}
+		// Viento (Tailwind) y relámpagos
+		for (let i = 0; i < 4; i++) {
+			scene.showEffect('wisp', {
+				x: attacker.x - 120, y: attacker.y + ssbxRand(0, 80), z: attacker.z, scale: 0.3, opacity: 0.6, time: 400 + i * 150,
+			}, {
+				x: attacker.x + 380, scale: 0.6, opacity: 0, time: 900 + i * 150,
+			}, 'linear');
+		}
+		for (const t of [600, 1150]) {
+			scene.showEffect('lightning', {
+				x: cx + ssbxRand(-150, 150), y: cy - 60, z: cz, yscale: 0, xscale: 1.6, opacity: 1, time: t,
+			}, {
+				yscale: 1, opacity: 0.6, time: t + 150,
+			}, 'linear', 'fade');
+			scene.backgroundEffect('#ffffff', 120, 0.6, t);
+		}
+		attacker.anim({ y: attacker.y + 10, time: 250 }, 'decel');
+		attacker.anim({ time: 250 }, 'accel');
+	},
+};
+
+// Fran - Pressurized Steam: chorro de agua turbulento que echa vapor, de Empoleon al rival.
+BattleMoveAnims['pressurizedsteam'] = {
+	anim(scene, [attacker, defender]) {
+		const TRAVEL = 360;
+		for (let i = 0; i < 16; i++) {
+			const t = i * 40;
+			const wobble = (i % 2 ? 1 : -1) * ssbxRand(6, 16);
+			scene.showEffect('waterwisp', {
+				x: attacker.x, y: attacker.y, z: attacker.z, scale: 0.3, opacity: 0.9, time: t,
+			}, {
+				x: defender.x + wobble, y: defender.y + wobble * 0.6, z: defender.z, scale: 0.65, opacity: 0.5, time: t + TRAVEL,
+			}, 'linear', 'explode');
+			// Vapor que sale del chorro mientras avanza
+			const k = ssbxRand(0.25, 0.85);
+			const px = attacker.x + (defender.x - attacker.x) * k;
+			const py = attacker.y + (defender.y - attacker.y) * k;
+			const pz = attacker.z + (defender.z - attacker.z) * k;
+			scene.showEffect('wisp', {
+				x: px, y: py, z: pz, scale: 0.25, opacity: 0, time: t + TRAVEL * k,
+			}, {
+				x: px + ssbxRand(-20, 20), y: py + ssbxRand(40, 70), scale: 0.6, opacity: 0.7, time: t + TRAVEL * k + 400,
+			}, 'decel', 'fade');
+		}
+		const HIT = TRAVEL;
+		scene.showEffect('wisp', {
+			x: defender.x, y: defender.y, z: defender.z, scale: 0.5, opacity: 0.8, time: HIT + 400,
+		}, {
+			y: defender.y + 50, scale: 1.6, opacity: 0, time: HIT + 1000,
+		}, 'decel');
+		ssbxShake(defender, HIT, 8);
+	},
+};
+
+// Hairoll - Psychic Vampire: oscurece el campo, colmillos rosas y la sangre vuelve a Hatterene.
+BattleMoveAnims['psychicvampire'] = {
+	anim(scene, [attacker, defender]) {
+		const BITE = 450;
+		scene.backgroundEffect('#12020f', 1700, 0.75);
+		for (const [fang, dir] of [[SSBX_FANG_TOP, 1], [SSBX_FANG_BOTTOM, -1]] as const) {
+			const at = { x: defender.x, z: defender.behind(-15), scale: 0.7 };
+			const $fang = scene.showEffect(fang, { ...at, y: defender.y + 70 * dir, opacity: 0, time: 0 },
+				{ y: defender.y + 45 * dir, opacity: 1, time: 300 }, 'decel');
+			ssbxThen(scene, $fang, fang, { ...at, y: defender.y + 45 * dir, opacity: 1 },
+				{ y: defender.y + 12 * dir, time: BITE - 300 }, 'accel', 'fade');
+		}
+		scene.backgroundEffect('#ff4fb8', 140, 0.35, BITE);
+		ssbxShake(defender, BITE);
+		// Sangre que vuelve hacia el usuario
+		for (let i = 0; i < 10; i++) {
+			const t = BITE + 150 + i * 60;
+			const mid = {
+				x: (defender.x + attacker.x) / 2 + ssbxRand(-40, 40), y: Math.max(defender.y, attacker.y) + ssbxRand(30, 70),
+				z: (defender.z + attacker.z) / 2,
+			};
+			const drop = scene.showEffect(SSBX_BLOOD, {
+				x: defender.x, y: defender.y, z: defender.z, scale: 0.6, opacity: 1, time: t,
+			}, {
+				...mid, scale: 0.7, opacity: 1, time: t + 280,
+			}, 'decel');
+			scene.animateEffect(drop, SSBX_BLOOD, {
+				...mid, scale: 0.7, opacity: 1, time: t + 280,
+			}, {
+				x: attacker.x, y: attacker.y, z: attacker.z, scale: 0.4, opacity: 0, time: t + 560,
+			}, 'accel');
+		}
+		scene.showEffect(SSBX_AURA_PINK, {
+			x: attacker.x, y: attacker.y, z: attacker.behind(-5), scale: 0.6, opacity: 0, time: BITE + 600,
+		}, {
+			scale: 1.5, opacity: 0.8, time: BITE + 1100,
+		}, 'decel', 'fade');
+	},
+};
+
+// StevenCox - Mega Shuriken: un shuriken enorme que gira y corta al rival, dejando gotas.
+BattleMoveAnims['megashuriken'] = {
+	anim(scene, [attacker, defender]) {
+		const THROW = 200;
+		const HIT = THROW + 420;
+		const star = scene.showEffect(SSBX_SHURIKEN, {
+			x: attacker.x, y: attacker.y + 30, z: attacker.z, scale: 0.4, opacity: 0, time: 0,
+		}, {
+			scale: 1.1, opacity: 1, time: THROW,
+		}, 'decel', undefined, { animation: 'ssbx-spin .2s linear infinite' });
+		ssbxThen(scene, star, SSBX_SHURIKEN, { x: attacker.x, y: attacker.y + 30, z: attacker.z, scale: 1.1, opacity: 1 }, {
+			x: defender.x, y: defender.y, z: defender.z, scale: 1.25, time: HIT - THROW,
+		}, 'accel');
+		ssbxThen(scene, star, SSBX_SHURIKEN, { x: defender.x, y: defender.y, z: defender.z, scale: 1.25, opacity: 1 }, {
+			x: defender.x + (defender.x - attacker.x) * 0.6, y: defender.y + (defender.y - attacker.y) * 0.6 + 20,
+			z: defender.z + (defender.z - attacker.z) * 0.4, opacity: 0, time: 300,
+		}, 'decel');
+		// Estela de gotas
+		for (let i = 0; i < 10; i++) {
+			const k = i / 10;
+			const t = THROW + (HIT - THROW) * k;
+			scene.showEffect('waterwisp', {
+				x: attacker.x + (defender.x - attacker.x) * k * k, y: attacker.y + 30 + (defender.y - attacker.y - 30) * k * k,
+				z: attacker.z + (defender.z - attacker.z) * k * k, scale: 0.15, opacity: 0.8, time: t,
+			}, {
+				y: attacker.y + 10 + (defender.y - attacker.y - 30) * k * k, scale: 0.05, opacity: 0, time: t + 350,
+			}, 'linear');
+		}
+		// Corte y salpicadura
+		scene.showEffect('leftslash', {
+			x: defender.x, y: defender.y, z: defender.behind(-15), scale: 1.5, opacity: 1, time: HIT,
+		}, {
+			scale: 1.8, opacity: 0, time: HIT + 300,
+		}, 'accel', 'fade', { filter: 'hue-rotate(190deg) saturate(3)' });
+		for (let i = 0; i < 12; i++) {
+			const a = i / 12 * 2 * Math.PI;
+			scene.showEffect('waterwisp', {
+				x: defender.x, y: defender.y, z: defender.z, scale: 0.2, opacity: 1, time: HIT,
+			}, {
+				x: defender.x + Math.cos(a) * 110, y: defender.y + Math.sin(a) * 80, scale: 0.1, opacity: 0, time: HIT + 500,
+			}, 'decel');
+		}
+		ssbxShake(defender, HIT, 12);
+	},
+};
+
+// Low - Inner Fire: un aura de fuego que crece desde el usuario hasta alcanzar al rival.
+BattleMoveAnims['innerfire'] = {
+	anim(scene, [attacker, defender]) {
+		const REACH = 900;
+		for (let i = 0; i < 3; i++) {
+			scene.showEffect(SSBX_AURA_FIRE, {
+				x: attacker.x, y: attacker.y, z: attacker.behind(-5), scale: 0.6, opacity: 0, time: i * 150,
+			}, {
+				scale: 1.5, opacity: 0.9, time: i * 150 + 350,
+			}, 'decel', 'fade');
+		}
+		scene.showEffect(SSBX_AURA_FIRE, {
+			x: attacker.x, y: attacker.y, z: attacker.z, scale: 1, opacity: 0.9, time: 400,
+		}, {
+			scale: 7, opacity: 0.25, time: REACH,
+		}, 'accel', 'fade');
+		for (let i = 0; i < 10; i++) {
+			const a = i / 10 * 2 * Math.PI;
+			scene.showEffect('fireball', {
+				x: attacker.x + Math.cos(a) * 30, y: attacker.y + Math.sin(a) * 20, z: attacker.z, scale: 0.3, opacity: 0.9,
+				time: 400 + i * 20,
+			}, {
+				x: attacker.x + Math.cos(a) * 260, y: attacker.y + Math.sin(a) * 120, scale: 0.6, opacity: 0, time: REACH + 100,
+			}, 'accel');
+		}
+		scene.backgroundEffect('#ff6a00', 700, 0.3, 400);
+		for (let i = 0; i < 5; i++) {
+			scene.showEffect('fireball', {
+				x: defender.x + ssbxRand(-30, 30), y: defender.y - 20, z: defender.z, scale: 0.3, opacity: 1, time: REACH - 100 + i * 60,
+			}, {
+				y: defender.y + ssbxRand(30, 70), scale: 0.8, opacity: 0, time: REACH + 350 + i * 60,
+			}, 'decel');
+		}
+		attacker.anim({ y: attacker.y + 6, time: 200 }, 'decel');
+		attacker.anim({ time: 200 }, 'accel');
+		ssbxShake(defender, REACH);
+	},
+};
+
+// Flamita - burning rock: lanza una roca con la punta al rojo y en llamas.
+BattleMoveAnims['burningrock'] = {
+	anim(scene, [attacker, defender]) {
+		const HIT = 520;
+		scene.showEffect(SSBX_BURNING_ROCK, {
+			x: attacker.x, y: attacker.y + 20, z: attacker.z, scale: 0.5, opacity: 1, time: 0,
+		}, {
+			x: defender.x, y: defender.y, z: defender.z, scale: 0.8, time: HIT,
+		}, 'ballistic', 'explode', { filter: 'drop-shadow(0 0 6px #ff4a00)' });
+		scene.showEffect('fireball', {
+			x: defender.x, y: defender.y, z: defender.z, scale: 0.5, opacity: 1, time: HIT,
+		}, {
+			scale: 1.4, opacity: 0, time: HIT + 350,
+		}, 'decel');
+		for (let i = 0; i < 6; i++) {
+			scene.showEffect('rock1', {
+				x: defender.x, y: defender.y, z: defender.z, scale: 0.15, opacity: 1, time: HIT,
+			}, {
+				x: defender.x + ssbxRand(-90, 90), y: defender.y + ssbxRand(-40, 70), opacity: 0, time: HIT + 450,
+			}, 'decel', undefined, { filter: 'sepia(1) saturate(5) hue-rotate(-25deg)' });
+		}
+		ssbxShake(defender, HIT);
+	},
+};
+
+// Irpachuza - Sharp Tongue: una lengua siniestra ataca al rival; Absol no se mueve.
+BattleMoveAnims['sharptongue'] = {
+	anim(scene, [attacker, defender]) {
+		const facing = ssbxFacing(ssbxAngle(scene, attacker, defender));
+		scene.backgroundEffect('#16041e', 1100, 0.55);
+		const start = { x: attacker.x, y: attacker.y, z: attacker.behind(-10) };
+		const end = {
+			x: attacker.x + (defender.x - attacker.x) * 0.6, y: attacker.y + (defender.y - attacker.y) * 0.6,
+			z: attacker.z + (defender.z - attacker.z) * 0.6,
+		};
+		for (const t of [0, 380]) {
+			const tongue = scene.showEffect(SSBX_TONGUE, {
+				...start, xscale: 0.2, yscale: 0.6, opacity: 0, time: t,
+			}, {
+				...end, xscale: 1.3, yscale: 0.8, opacity: 1, time: t + 220,
+			}, 'accel', undefined, facing);
+			ssbxThen(scene, tongue, SSBX_TONGUE, { ...end, xscale: 1.3, yscale: 0.8, opacity: 1 }, {
+				...start, xscale: 0.2, yscale: 0.6, opacity: 0, time: 160,
+			}, 'decel');
+			scene.showEffect('leftslash', {
+				x: defender.x, y: defender.y, z: defender.behind(-10), scale: 0.9, opacity: 0.9, time: t + 200,
+			}, {
+				scale: 1.2, opacity: 0, time: t + 420,
+			}, 'accel', 'fade', { filter: 'hue-rotate(250deg) saturate(3)' });
+			ssbxShake(defender, t === 0 ? 200 : 0, 8);
+		}
+	},
+};
+
+// ExcaEmeBe - Switching Jail: cadenas alrededor del rival (solo se ven al usar el movimiento).
+BattleMoveAnims['switchingjail'] = {
+	anim(scene, [attacker, defender]) {
+		for (const [rot, t] of [[-18, 0], [18, 120]] as const) {
+			const at = { x: defender.x, y: defender.y, z: defender.behind(-15) };
+			const chains = scene.showEffect(SSBX_CHAINS, { ...at, scale: 1.8, opacity: 0, time: t }, {
+				scale: 0.8, opacity: 1, time: t + 350,
+			}, 'accel', undefined, { transform: `rotate(${rot}deg)` });
+			ssbxThen(scene, chains, SSBX_CHAINS, { ...at, scale: 0.8, opacity: 1 }, { scale: 0.75, opacity: 0, time: 950 - t }, 'linear');
+		}
+		scene.showEffect('shine', {
+			x: defender.x + 30, y: defender.y + 15, z: defender.behind(-20), scale: 0.1, opacity: 0, time: 470,
+		}, {
+			scale: 0.5, opacity: 1, time: 650,
+		}, 'decel', 'fade');
+		ssbxShake(defender, 470, 5);
+	},
+};
+
+// ZetaAlfa - Jet Shout: una cabeza de dragón abre mucho la boca y se lanza rápido contra el rival.
+BattleMoveAnims['jetshout'] = {
+	anim(scene, [attacker, defender]) {
+		const facing = ssbxFacing(ssbxAngle(scene, attacker, defender));
+		const OPEN = 260;
+		const HIT = OPEN + 220;
+		const at = { x: attacker.x, y: attacker.y + 20, z: attacker.behind(-15) };
+		scene.showEffect(SSBX_HEAD_CLOSED, {
+			...at, scale: 0.3, opacity: 0, time: 0,
+		}, {
+			scale: 0.75, opacity: 1, time: OPEN,
+		}, 'decel', 'fade', facing);
+		const head = scene.showEffect(SSBX_HEAD_OPEN, {
+			...at, scale: 0.75, opacity: 0, time: OPEN - 20,
+		}, {
+			scale: 0.95, opacity: 1, time: OPEN + 60,
+		}, 'decel', undefined, facing);
+		ssbxThen(scene, head, SSBX_HEAD_OPEN, { ...at, scale: 0.95, opacity: 1 }, {
+			x: defender.x, y: defender.y, z: defender.behind(-10), scale: 1, time: HIT - OPEN - 60,
+		}, 'accel', 'explode');
+		for (let i = 0; i < 3; i++) {
+			scene.showEffect('wisp', {
+				x: defender.x, y: defender.y, z: defender.z, scale: 0.3, opacity: 0.8, time: HIT + i * 90,
+			}, {
+				scale: 1.6, opacity: 0, time: HIT + 350 + i * 90,
+			}, 'decel');
+		}
+		scene.showEffect('impact', {
+			x: defender.x, y: defender.y, z: defender.z, scale: 0.6, opacity: 0.8, time: HIT,
+		}, {
+			scale: 1.3, opacity: 0, time: HIT + 250,
+		}, 'decel');
+		ssbxShake(defender, HIT, 12);
+	},
+};
+
+// Yui - Fury Stinger: lanza aguijones venenosos.
+BattleMoveAnims['furystinger'] = {
+	anim(scene, [attacker, defender]) {
+		const facing = ssbxFacing(ssbxAngle(scene, attacker, defender));
+		for (let i = 0; i < 5; i++) {
+			const t = i * 110;
+			const off = ssbxRand(-18, 18);
+			scene.showEffect(SSBX_STINGER, {
+				x: attacker.x, y: attacker.y + off, z: attacker.z, scale: 0.8, opacity: 1, time: t,
+			}, {
+				x: defender.x + off, y: defender.y + off * 0.5, z: defender.z, scale: 1, opacity: 1, time: t + 220,
+			}, 'linear', 'fade', facing);
+			scene.showEffect('purplewisp', {
+				x: defender.x + off, y: defender.y + off * 0.5, z: defender.z, scale: 0.2, opacity: 0.8, time: t + 220,
+			}, {
+				scale: 0.5, opacity: 0, time: t + 520,
+			}, 'decel');
+		}
+		ssbxShake(defender, 220, 6);
+	},
+};
+
+// GhiteOff - MM..FOOD: se come la baya a mordiscos.
+BattleMoveAnims['mmfood'] = {
+	anim(scene, [attacker]) {
+		const pos = { x: attacker.x, y: attacker.y + 70, z: attacker.z };
+		const BITES = [380, 640, 900];
+		const whole = scene.showEffect(SSBX_BERRY[0], { ...pos, scale: 0.3, opacity: 0, time: 0 },
+			{ scale: 0.9, opacity: 1, time: 250 }, 'decel');
+		ssbxThen(scene, whole, SSBX_BERRY[0], { ...pos, scale: 0.9, opacity: 1 }, { time: BITES[0] - 250 }, 'linear', 'fade');
+		for (let b = 0; b < 3; b++) {
+			const end = b < 2 ? BITES[b + 1] : BITES[2] + 300;
+			scene.showEffect(SSBX_BERRY[b + 1], {
+				...pos, scale: 0.9, opacity: 1, time: BITES[b],
+			}, {
+				opacity: b < 2 ? 1 : 0, time: end,
+			}, 'linear', 'fade');
+			for (let i = 0; i < 5; i++) {
+				scene.showEffect(SSBX_CRUMB, {
+					x: pos.x + 22, y: pos.y + 10, z: pos.z, scale: 1, opacity: 1, time: BITES[b],
+				}, {
+					x: pos.x + ssbxRand(10, 70), y: pos.y - ssbxRand(30, 80), scale: 0.6, opacity: 0, time: BITES[b] + 400,
+				}, 'ballistic2Under');
+			}
+		}
+		scene.showEffect('shine', {
+			x: attacker.x, y: attacker.y + 20, z: attacker.z, scale: 0.2, opacity: 0, time: BITES[2] + 250,
+		}, {
+			scale: 0.9, opacity: 1, time: BITES[2] + 500,
+		}, 'decel', 'fade');
+		// Mastica
+		for (const t of BITES) {
+			attacker.delay(t === BITES[0] ? t - 40 : 160);
+			attacker.anim({ yscale: 0.92, y: attacker.y - 4, time: 50 }, 'linear');
+			attacker.anim({ yscale: 1, time: 50 }, 'linear');
+		}
+	},
+};
+
+// Habilidad Cucharero (Eternity_Showdown) - Cucharas: cucharas como las de Mega Alakazam, una por golpe.
+BattleMoveAnims['cucharas'] = {
+	anim(scene, [attacker, defender]) {
+		scene.backgroundEffect('#3a1557', 1400, 0.25);
+		for (let i = 0; i < 5; i++) {
+			const a = i / 5 * 2 * Math.PI;
+			const home = { x: attacker.x + Math.cos(a) * 60, y: attacker.y + 50 + Math.sin(a) * 20, z: attacker.z };
+			const t = 300 + i * 150;
+			const spoon = scene.showEffect(SSBX_SPOON, {
+				...home, scale: 0.2, opacity: 0, time: i * 50,
+			}, {
+				scale: 0.55, opacity: 1, time: 250 + i * 50,
+			}, 'decel', undefined, { filter: 'drop-shadow(0 0 5px #c77dff)' });
+			ssbxThen(scene, spoon, SSBX_SPOON, { ...home, scale: 0.55, opacity: 1 }, { time: t - 250 - i * 50 }, 'linear');
+			ssbxThen(scene, spoon, SSBX_SPOON, { ...home, scale: 0.55, opacity: 1 }, {
+				x: defender.x + ssbxRand(-15, 15), y: defender.y + ssbxRand(-10, 20), z: defender.z, scale: 0.6, time: 200,
+			}, 'accel', 'fade');
+			scene.showEffect('impact', {
+				x: defender.x + ssbxRand(-15, 15), y: defender.y + ssbxRand(-10, 20), z: defender.z, scale: 0.3, opacity: 0.8,
+				time: t + 200,
+			}, {
+				scale: 0.7, opacity: 0, time: t + 380,
+			}, 'decel');
+			defender.delay(i ? 70 : t + 200);
+			defender.anim({ x: defender.x - 6, time: 40 }, 'swing');
+			defender.anim({ x: defender.x, time: 40 }, 'swing');
+		}
 	},
 };

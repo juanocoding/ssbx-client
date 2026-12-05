@@ -31,6 +31,7 @@
 import { BattleSceneStub } from './battle-scene-stub';
 import { BattleLog } from './battle-log';
 import { BattleScene, type PokemonSprite, BattleStatusAnims } from './battle-animations';
+import { SSBXFx } from './battle-animations-moves';
 import { Dex, PSUtils, toID, toUserid, type ID, type ModdedDex } from './battle-dex';
 import { BattleTextParser, type Args, type KWArgs, type SideID } from './battle-text-parser';
 import { Teams } from './battle-teams';
@@ -1086,6 +1087,11 @@ export class Battle {
 	currentStep = 0;
 	/** null = not seeking, 0 = seek start, Infinity = seek end, otherwise: seek turn number */
 	seeking: number | null = null;
+	/** SSB X: formato con customs de La cocina (animaciones y capas propias). */
+	ssbx = false;
+	ssbxState: { [k: string]: any } = {};
+	ssbxArgs: Args = [''];
+	ssbxKwArgs: KWArgs = {};
 
 	activeMoveIsSpread: string | null = null;
 
@@ -1328,6 +1334,7 @@ export class Battle {
 		this.weatherMinTimeLeft = 0;
 		this.pseudoWeather = [];
 		this.lastMove = '';
+		this.ssbxState = {};
 
 		for (const side of this.sides) {
 			if (side) side.reset();
@@ -1488,7 +1495,7 @@ export class Battle {
 	}
 	swapSideConditions() {
 		const sideConditions = [
-			'mist', 'lightscreen', 'reflect', 'spikes', 'safeguard', 'tailwind', 'toxicspikes', 'stealthrock', 'waterpledge', 'firepledge', 'grasspledge', 'stickyweb', 'auroraveil', 'gmaxsteelsurge', 'gmaxcannonade', 'gmaxvinelash', 'gmaxwildfire',
+			'mist', 'lightscreen', 'reflect', 'spikes', 'safeguard', 'tailwind', 'toxicspikes', 'stealthrock', 'burningrocks', 'waterpledge', 'firepledge', 'grasspledge', 'stickyweb', 'auroraveil', 'gmaxsteelsurge', 'gmaxcannonade', 'gmaxvinelash', 'gmaxwildfire',
 		];
 		if (this.gameType === 'freeforall') {
 			// Court Change rotates side conditions clockwise in a free-for-all
@@ -1735,6 +1742,7 @@ export class Battle {
 		}
 		this.scene.abilityActivateAnim(pokemon, effectOrName);
 		pokemon.rememberAbility(effectOrName, isNotBase);
+		if (this.ssbx) SSBXFx.ability(this, pokemon, effectOrName);
 	}
 
 	runMinor(args: Args, kwArgs: KWArgs, nextArgs?: Args, nextKwargs?: KWArgs) {
@@ -3546,6 +3554,7 @@ export class Battle {
 			}
 			if (this.tier.includes('SSB X')) {
 				this.dex = Dex.mod('gen9ssbx' as ID);
+				this.ssbx = true;
 			}
 			if (this.format.isChampions) {
 				this.dex = Dex.mod('champions' as ID);
@@ -3898,6 +3907,8 @@ export class Battle {
 		}
 		if (!str) return;
 		const { args, kwArgs } = BattleTextParser.parseBattleLine(str);
+		this.ssbxArgs = args;
+		this.ssbxKwArgs = kwArgs;
 
 		if (this.scene.maybeCloseMessagebar(args, kwArgs)) {
 			this.currentStep--;
@@ -3939,6 +3950,13 @@ export class Battle {
 				}
 				this.subscription?.('error');
 			}
+		}
+
+		// SSB X: capas de clima/campo propias (hojas, nieve pesada, eclipse, nieblas).
+		if (this.ssbx) {
+			try {
+				SSBXFx.afterLine(this, args);
+			} catch {}
 		}
 
 		// Replays before clicking "Play" will pause themselves on the line before `|start`
