@@ -39167,12 +39167,8 @@ function ssbxEnsureStyle() {
 @keyframes ssbx-twinkle{0%,100%{opacity:0;transform:scale(.4) rotate(45deg)}50%{opacity:1;transform:scale(1) rotate(45deg)}}
 @keyframes ssbx-spin{to{transform:rotate(360deg)}}
 @keyframes ssbx-flicker{0%,100%{filter:drop-shadow(0 0 3px #ff5a00)}50%{filter:drop-shadow(0 0 8px #ff2a00) brightness(1.15)}}
-@keyframes ssbx-corona{0%,100%{filter:drop-shadow(0 0 5px #b14cff) drop-shadow(0 0 12px rgba(140,60,255,.6))}
-50%{filter:drop-shadow(0 0 8px #d17bff) drop-shadow(0 0 20px rgba(140,60,255,.75))}}
-.ssbx-eclipse-tint{position:absolute;inset:0;background:radial-gradient(ellipse at 48% 33%,rgba(70,20,110,.25),
-rgba(28,10,48,.62) 60%,rgba(12,4,24,.72))}
-.ssbx-eclipse-disc{position:absolute;left:266px;top:75px;width:88px;height:88px;
-animation:ssbx-corona 3s ease-in-out infinite}
+.ssbx-eclipse-rays{position:absolute;inset:0;background:url(${fx}weather-sunnyday.jpg) no-repeat left top;
+filter:invert(1) hue-rotate(45deg) saturate(1.6) contrast(2.4) brightness(.75);opacity:.62}
 .ssbx-fog{position:absolute;width:380px;height:170px;border-radius:50%;animation:ssbx-drift ease-in-out infinite}
 .ssbx-crystal{position:absolute;width:7px;height:7px;background:#e9fbff;border:1px solid #8fd8ff;
 box-shadow:0 0 6px #bff0ff;animation:ssbx-twinkle ease-in-out infinite}
@@ -39207,8 +39203,8 @@ function ssbxBuildLayer(id: string) {
 				`-${ssbxRand(0, 3.4).toFixed(2)}s infinite"></div>`;
 		}
 		break;
-	case 'eclipse': // Campo Eclipse: cielo morado, eclipse con corona y chispas moradas
-		html += `<div class="ssbx-eclipse-tint"></div><img class="ssbx-eclipse-disc" src="${SSBX_DARK_SUN.url}" alt="" />`;
+	case 'eclipse': // Campo Eclipse: los rayos del sol (fondo de Día Soleado) pero oscuros, y chispas moradas
+		html += '<div class="ssbx-eclipse-rays"></div>';
 		for (let i = 0; i < 26; i++) {
 			const size = ssbxRand(3, 7);
 			html += `<div class="ssbx-p" style="left:${ssbxRand(0, 100).toFixed(1)}%;width:${size.toFixed(1)}px;` +
