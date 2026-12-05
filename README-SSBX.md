@@ -1,6 +1,6 @@
 # SSB X — cliente
 
-Fork de [smogon/pokemon-showdown-client](https://github.com/smogon/pokemon-showdown-client) para SSB X.
+Fork de [smogon/pokemon-showdown-client](https://github.com/smogon/pokemon-showdown-client) para SSB X (código: [juanocoding/ssbx-client](https://github.com/juanocoding/ssbx-client), rama `ssbx`; servidor: [juanocoding/ssbx-server](https://github.com/juanocoding/ssbx-server)).
 Licencia: **AGPLv3** (ver `LICENSE`). La portada (`ssbx.html`) enlaza al código fuente.
 
 Cambios respecto al original:
