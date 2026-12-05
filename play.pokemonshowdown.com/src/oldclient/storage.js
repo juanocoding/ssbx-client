@@ -512,8 +512,8 @@ Storage.initTestClient = function () {
 	}
 
 	Storage.whenAppLoaded(function (app) {
-		if (Config.ssbxNoLogin) {
-			// SSB X: sin servidor de login, las peticiones van directas (sin la ventana de proxy del testclient)
+		if (Config.ssbxNoLogin || Config.ssbxLogin) {
+			// SSB X: el login (si lo hay) es de este mismo dominio, las peticiones van directas (sin la ventana de proxy del testclient)
 			Storage.whenPrefsLoaded.load();
 			return;
 		}

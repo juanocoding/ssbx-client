@@ -217,6 +217,8 @@ function toId() {
 		 * domain in order to have access to the correct cookies.
 		 */
 		getActionPHP: function () {
+			// SSB X: el login es el servicio de Discord de este mismo dominio.
+			if (Config.ssbxLogin) return '/ssbx-login/action.php';
 			var ret = '/~~' + Config.server.id + '/action.php';
 			if (Config.testclient) {
 				ret = 'https://' + Config.routes.client + ret;
@@ -287,8 +289,21 @@ function toId() {
 			}
 
 			if (Config.ssbxNoLogin) {
-				// SSB X (provisional, hasta el login con Discord): sin servidor de login
+				// SSB X en local: sin servidor de login
 				app.send('/trn ' + name + ',0,');
+			} else if (Config.ssbxLogin && !this.get('ssbxDiscord')) {
+				// SSB X: hay que entrar con Discord antes de elegir nombre
+				location.href = '/ssbx-login/discord';
+			} else if (Config.ssbxLogin && this.get('userid') !== userid) {
+				var ssbxSelf = this;
+				$.post(this.getActionPHP(), {
+					act: 'getassertion',
+					userid: userid,
+					name: name,
+					challstr: this.challstr
+				}, function (data) {
+					ssbxSelf.finishRename(name, data);
+				}, 'text');
 			} else if (this.get('userid') !== userid) {
 				var self = this;
 				$.post(this.getActionPHP(), {
@@ -357,6 +372,11 @@ function toId() {
 					challstr: this.challstr
 				}, Storage.safeJSON(function (data) {
 					self.loaded = true;
+					if (Config.ssbxLogin) {
+						// SSB X: ¿hay sesión de Discord? ¿Le falta elegir su primer nombre?
+						self.set('ssbxDiscord', data.ssbxdiscord || '');
+						if (data.ssbxneedsname) app.addPopup(LoginPopup, { ssbxFirst: true });
+					}
 					if (!data.username) {
 						app.topbar.updateUserbar();
 						return;

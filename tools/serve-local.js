@@ -2,12 +2,14 @@
 'use strict';
 // Servidor SOLO para jugar desde este PC (en la VM lo hace Caddy). Escucha solo en 127.0.0.1:
 // - sirve el cliente compilado (play.pokemonshowdown.com/) sin salir de esa carpeta;
-// - pasa /showdown/ (SockJS y WebSocket) al servidor de combates en 127.0.0.1:8000, como Caddy.
+// - pasa /showdown/ (SockJS y WebSocket) al servidor de combates en 127.0.0.1:8000, como Caddy;
+// - atiende el login con Discord en /ssbx-login/ (tools/ssbx-login.js).
 // Así un túnel (Tailscale Funnel) solo necesita apuntar a este puerto.
 const http = require('http');
 const net = require('net');
 const fs = require('fs');
 const path = require('path');
+const ssbxLogin = require('./ssbx-login');
 
 const ROOT = path.resolve(__dirname, '../play.pokemonshowdown.com');
 const PORT = Number(process.env.PORT) || 8080;
@@ -73,6 +75,7 @@ function serveStatic(req, res) {
 
 const server = http.createServer((req, res) => {
 	if (isShowdownPath(req.url)) proxyHttp(req, res);
+	else if (ssbxLogin.handle(req, res)) return; // login con Discord (/ssbx-login/...)
 	else serveStatic(req, res);
 });
 

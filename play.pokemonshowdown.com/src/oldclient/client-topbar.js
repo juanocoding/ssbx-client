@@ -38,6 +38,8 @@
 				buf = '<button disabled class="button">Loading...</button>';
 			} else if (app.user.get('named')) {
 				buf = '<span class="username" data-name="' + BattleLog.escapeHTML(name) + '"' + (away ? ' data-away="true"' : '') + (status ? 'data-status="' + BattleLog.escapeHTML(status) + '"' : '') + ' style="' + color + '"><i class="fa fa-user" style="color:' + (away ? '#888;' : '#779EC5') + '"></i> <span class="usernametext">' + BattleLog.escapeHTML(name) + '</span></span>';
+			} else if (Config.ssbxLogin && !app.user.get('ssbxDiscord')) {
+				buf = '<button name="login" class="button">Entrar con Discord</button>';
 			} else {
 				buf = '<button name="login" class="button">Choose name</button>';
 			}
@@ -45,6 +47,10 @@
 			this.$userbar.html(buf);
 		},
 		login: function () {
+			if (Config.ssbxLogin && !app.user.get('ssbxDiscord')) {
+				location.href = '/ssbx-login/discord';
+				return;
+			}
 			app.addPopup(LoginPopup);
 		},
 		openSounds: function () {
@@ -956,6 +962,17 @@
 		initialize: function (data) {
 			var buf = '<form>';
 
+			if (Config.ssbxLogin && !app.user.get('ssbxDiscord')) {
+				// SSB X: sin sesión de Discord no se puede elegir nombre
+				buf += '<p>Para jugar en SSB X entra con tu cuenta de Discord. Solo vemos tu id y tu nombre de Discord; no guardamos contraseñas.</p>';
+				buf += '<p class="buttonbar"><button type="button" name="ssbxDiscord" class="button"><strong>Entrar con Discord</strong></button> <button type="button" name="close" class="button">Cancel</button></p></form>';
+				this.$el.html(buf);
+				return;
+			}
+			if (data.ssbxFirst) {
+				buf += '<p>Hola, <strong>' + BattleLog.escapeHTML(app.user.get('ssbxDiscord')) + '</strong>. Elige tu nombre en SSB X: quedará ligado a tu cuenta de Discord y nadie más podrá usarlo (puedes tener hasta 3).</p>';
+			}
+
 			if (data.error) {
 				buf += '<p class="error">' + BattleLog.escapeHTML(data.error) + '</p>';
 				if (data.error.indexOf('inappropriate') >= 0) {
@@ -1008,6 +1025,9 @@
 		},
 		events: {
 			'input .textbox': 'updateColor'
+		},
+		ssbxDiscord: function () {
+			location.href = '/ssbx-login/discord';
 		},
 		updateColor: function (e) {
 			var name = e.currentTarget.value;
