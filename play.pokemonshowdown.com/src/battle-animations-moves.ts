@@ -38850,3 +38850,86 @@ BattleMoveAnims['patitamaosa'] = {
 		attacker.anim({ time: 200 }, 'accel');
 	},
 };
+
+// +juano - Cuervopunzada (como la maqueta del GIF): se agacha con un aura oscura y plumas que se le
+// juntan, se lanza en picado contra el rival dejando estelas, doble tajo en X con destello y plumas
+// que saltan, y vuelve como U-turn (luego el cambio normal).
+BattleMoveAnims['cuervopunzada'] = {
+	anim(scene, [attacker, defender]) {
+		const CHARGE = 400;
+		const DIVE = 380;
+		const HIT = CHARGE + DIVE;
+		scene.backgroundEffect('#1a0a2a', 1300, 0.35);
+
+		// Carga: aura morada oscura que crece y plumas que se juntan hacia el usuario
+		for (const [delay, scale] of [[0, 1.6], [120, 1.3], [240, 1]] as const) {
+			scene.showEffect('shadowball', {
+				x: attacker.x, y: attacker.y, z: attacker.behind(-5), scale: 0.4, opacity: 0.2, time: delay,
+			}, {
+				scale, opacity: 0.6, time: CHARGE,
+			}, 'decel', 'fade');
+		}
+		for (let i = 0; i < 6; i++) {
+			const ang = i / 6 * 2 * Math.PI + 0.3;
+			scene.showEffect('feather', {
+				x: attacker.x + Math.cos(ang) * 90, y: attacker.y + Math.sin(ang) * 70, z: attacker.z,
+				scale: 0.35, opacity: 0, time: i * 40,
+			}, {
+				x: attacker.x, y: attacker.y, scale: 0.2, opacity: 0.9, time: CHARGE - 40 + i * 10,
+			}, 'accel', 'fade');
+		}
+		attacker.anim({ y: attacker.y - 8, xscale: 1.05, yscale: 0.9, time: CHARGE }, 'decel');
+
+		// Picado contra el rival con estelas
+		attacker.anim({
+			x: defender.leftof(-20), y: defender.y + 10, z: defender.behind(-10), xscale: 1, yscale: 1, time: DIVE,
+		}, 'accel');
+		for (let i = 1; i <= 4; i++) {
+			const k = i / 5;
+			scene.showEffect(attacker.sp, {
+				x: attacker.x + (defender.leftof(-20) - attacker.x) * k * k * k,
+				y: attacker.y + (defender.y + 10 - attacker.y) * k * k * k,
+				z: attacker.z + (defender.behind(-10) - attacker.z) * k * k * k,
+				opacity: 0.45, time: CHARGE + DIVE * k,
+			}, {
+				opacity: 0, time: CHARGE + DIVE * k + 220,
+			}, 'linear');
+		}
+
+		// Impacto: destello, doble tajo en X, golpe y plumas que saltan
+		scene.backgroundEffect('#FFFFFF', 150, 0.6, HIT);
+		scene.showEffect('impact', {
+			x: defender.x, y: defender.y, z: defender.z, scale: 0.6, opacity: 0.8, time: HIT,
+		}, {
+			scale: 1.4, opacity: 0, time: HIT + 250,
+		}, 'decel');
+		scene.showEffect('leftslash', {
+			x: defender.x, y: defender.y, z: defender.behind(-15), scale: 1.6, opacity: 1, time: HIT,
+		}, {
+			scale: 1.9, opacity: 0, time: HIT + 350,
+		}, 'accel', 'fade');
+		scene.showEffect('rightslash', {
+			x: defender.x, y: defender.y, z: defender.behind(-15), scale: 1.6, opacity: 1, time: HIT + 100,
+		}, {
+			scale: 1.9, opacity: 0, time: HIT + 450,
+		}, 'accel', 'fade');
+		for (let i = 0; i < 8; i++) {
+			const ang = i / 8 * 2 * Math.PI + 0.4;
+			scene.showEffect('feather', {
+				x: defender.x, y: defender.y, z: defender.z, scale: 0.25, opacity: 1, time: HIT + (i % 2) * 100,
+			}, {
+				x: defender.x + Math.cos(ang) * 100, y: defender.y + Math.sin(ang) * 70 - 30,
+				scale: 0.35, opacity: 0, time: HIT + 650 + (i % 2) * 100,
+			}, 'decel');
+		}
+		defender.delay(HIT);
+		defender.anim({ x: defender.x - 10, time: 75 }, 'swing');
+		defender.anim({ x: defender.x + 10, time: 75 }, 'swing');
+		defender.anim({ x: defender.x - 6, time: 75 }, 'swing');
+		defender.anim({ x: defender.x, time: 75 }, 'swing');
+
+		// Se queda un momento encima del rival y vuelve (U-turn)
+		attacker.delay(270);
+		attacker.anim({ time: 400 }, 'ballistic2Back');
+	},
+};
