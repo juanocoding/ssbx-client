@@ -9,6 +9,7 @@ const http = require('http');
 const net = require('net');
 const fs = require('fs');
 const path = require('path');
+const zlib = require('zlib');
 const ssbxLogin = require('./ssbx-login');
 
 const ROOT = path.resolve(__dirname, '../play.pokemonshowdown.com');
@@ -62,14 +63,56 @@ function serveStatic(req, res) {
 	if (!file.startsWith(ROOT + path.sep)) { res.writeHead(403, SECURITY_HEADERS).end(); return; }
 	fs.stat(file, (err, stat) => {
 		if (err || !stat.isFile()) { res.writeHead(404, SECURITY_HEADERS).end('No encontrado'); return; }
-		res.writeHead(200, {
+		const type = TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream';
+		// Caché del navegador: con ETag solo se vuelve a bajar si el fichero ha cambiado (respuesta 304 si no).
+		const etag = `"${stat.size.toString(36)}-${Math.floor(stat.mtimeMs).toString(36)}"`;
+		const headers = {
 			...SECURITY_HEADERS,
-			'Content-Type': TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream',
-			'Content-Length': stat.size,
+			'Content-Type': type,
 			'Cache-Control': 'no-cache',
-		});
+			'ETag': etag,
+			'Last-Modified': stat.mtime.toUTCString(),
+			'Vary': 'Accept-Encoding',
+		};
+		if (req.headers['if-none-match'] === etag) { res.writeHead(304, headers).end(); return; }
+		// Comprimido con gzip (como Caddy en la VM): teambuilder-tables.js pasa de 15 MB a menos de 2 MB.
+		if (COMPRESSIBLE.test(type) && /\bgzip\b/.test(req.headers['accept-encoding'] || '') && stat.size <= GZIP_MAX) {
+			gzipped(file, stat, (gzErr, buf) => {
+				if (gzErr) { res.writeHead(500, SECURITY_HEADERS).end(); return; }
+				res.writeHead(200, { ...headers, 'Content-Encoding': 'gzip', 'Content-Length': buf.length });
+				res.end(req.method === 'HEAD' ? undefined : buf);
+			});
+			return;
+		}
+		res.writeHead(200, { ...headers, 'Content-Length': stat.size });
 		if (req.method === 'HEAD') { res.end(); return; }
 		fs.createReadStream(file).on('error', () => res.destroy()).pipe(res);
+	});
+}
+
+const COMPRESSIBLE = /^(text\/|application\/json|image\/svg)/;
+const GZIP_MAX = 40 * 1024 * 1024;
+/** Ficheros ya comprimidos en memoria (se rehacen si el fichero cambia). */
+const gzCache = new Map();
+function gzipped(file, stat, callback) {
+	const key = `${stat.size}-${stat.mtimeMs}`;
+	const entry = gzCache.get(file);
+	if (entry && entry.key === key) {
+		if (entry.buf) callback(null, entry.buf);
+		else entry.waiting.push(callback);
+		return;
+	}
+	const waiting = [callback];
+	gzCache.set(file, { key, buf: null, waiting });
+	fs.readFile(file, (err, data) => {
+		const done = (e, buf) => {
+			const current = gzCache.get(file);
+			if (e) gzCache.delete(file);
+			else if (current && current.key === key) current.buf = buf;
+			for (const cb of waiting) cb(e, buf);
+		};
+		if (err) { done(err); return; }
+		zlib.gzip(data, { level: 6 }, done);
 	});
 }
 
