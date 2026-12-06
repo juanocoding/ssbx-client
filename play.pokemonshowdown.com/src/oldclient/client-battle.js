@@ -49,7 +49,9 @@
 
 			this.$chat = this.$chatFrame.find('.inner');
 
-			this.$options = this.battle.scene.$options.html('<div style="padding-top: 3px; padding-right: 3px; text-align: right"><button class="icon button" name="openBattleOptions" title="Options">Battle Options</button></div>');
+			// SSB X: botón para ver los sets (de La cocina) de los Pokémon del rival.
+			var ssbxSetsButton = (Config.server && Config.server.id === 'ssbx') ? '<button class="icon button" name="toggleSsbxSets" title="Sets del rival">Sets del rival <i class="fa fa-caret-down"></i></button> ' : '';
+			this.$options = this.battle.scene.$options.html('<div style="padding-top: 3px; padding-right: 3px; text-align: right">' + ssbxSetsButton + '<button class="icon button" name="openBattleOptions" title="Options">Battle Options</button></div>');
 		},
 		events: {
 			'click .replayDownloadButton': 'clickReplayDownloadButton',
@@ -261,6 +263,7 @@
 		 *********************************************************/
 
 		updateControls: function () {
+			if (this.$ssbxSets) this.renderSsbxSets();
 			if (this.battle.scene.customControls) return;
 			var controlsShown = this.controlsShown;
 			var switchViewpointButton = '<p><button class="button" name="switchViewpoint"><i class="fa fa-random"></i> Switch viewpoint</button></p>';
@@ -1201,6 +1204,99 @@
 		},
 		openBattleOptions: function () {
 			app.addPopup(BattleOptionsPopup, { battle: this.battle, room: this });
+		},
+		// SSB X: desplegable con los sets de los 6 Pokémon del rival (los que se conocen: vista previa del equipo o
+		// ya sacados; los que faltan salen como "?"). Se buscan como la Velocidad exacta: por mote y especie.
+		toggleSsbxSets: function () {
+			if (this.$ssbxSets) {
+				this.$ssbxSets.remove();
+				this.$ssbxSets = null;
+				return;
+			}
+			if (!document.getElementById('ssbx-sets-style')) {
+				$('<style id="ssbx-sets-style">' +
+					'.ssbx-sets{position:absolute;top:28px;right:4px;width:300px;max-height:326px;overflow-y:auto;z-index:40;' +
+					'background:rgba(255,255,255,.97);color:#222;border:1px solid #888;border-radius:6px;' +
+					'box-shadow:0 2px 10px rgba(0,0,0,.35);font-size:9pt;text-align:left;padding:4px 6px}' +
+					'.dark .ssbx-sets{background:rgba(30,32,38,.97);color:#ddd;border-color:#555}' +
+					'.ssbx-sets-head{display:flex;justify-content:space-between;align-items:center;margin:2px 0 4px}' +
+					'.ssbx-set{border-top:1px solid rgba(128,128,128,.35);padding:4px 0}' +
+					'.ssbx-set-title{font-weight:bold}.ssbx-set small{color:#777}.dark .ssbx-set small{color:#999}' +
+					'.ssbx-set ul{margin:2px 0 0 18px;padding:0}.ssbx-set li{margin:0}' +
+					'.ssbx-set .picon{display:inline-block;width:40px;height:30px;vertical-align:middle;margin:-6px 0 -4px -4px}' +
+					'.ssbx-set .itemicon{display:inline-block;width:24px;height:24px;vertical-align:middle;margin:-6px 0 -4px}' +
+					'.ssbx-set-unknown{color:#888;font-style:italic}' +
+					'</style>').appendTo('head');
+			}
+			this.$ssbxSets = $('<div class="ssbx-sets"></div>').appendTo(this.battle.scene.$frame);
+			this.renderSsbxSets();
+		},
+		renderSsbxSets: function () {
+			if (!this.$ssbxSets) return;
+			var battle = this.battle;
+			var esc = BattleLog.escapeHTML;
+			var side = battle.farSide;
+			var table = window.BattleTeambuilderTable && window.BattleTeambuilderTable.gen9ssbx;
+			var sets = (table && table.sets) || [];
+			var dex = battle.dex || Dex;
+			var buf = '<div class="ssbx-sets-head"><strong>Sets de ' + esc(side && side.name || 'el rival') + '</strong>' +
+				'<button class="button" name="toggleSsbxSets" title="Cerrar"><i class="fa fa-times"></i></button></div>';
+			var known = side ? side.pokemon : [];
+			var total = Math.max(side && side.totalPokemon || 6, known.length);
+			var baseOf = function (species) { return toID(Dex.species.get(species).baseSpecies); };
+			for (var i = 0; i < total; i++) {
+				var poke = known[i];
+				if (!poke) {
+					buf += '<div class="ssbx-set ssbx-set-unknown">? Sin revelar</div>';
+					continue;
+				}
+				var base = baseOf(poke.speciesForme);
+				// Por mote (el nombre del set) y especie; en la vista previa no hay mote: por especie.
+				var found = sets.filter(function (set) {
+					return toID(set.name) === toID(poke.name) && baseOf(set.species) === base;
+				});
+				if (!found.length) found = sets.filter(function (set) { return baseOf(set.species) === base; });
+				buf += '<div class="ssbx-set">';
+				if (!found.length) {
+					buf += '<span class="picon" style="' + Dex.getPokemonIcon(poke) + '"></span> <span class="ssbx-set-title">' +
+						esc(poke.name) + '</span> <small>(sin set de La cocina)</small></div>';
+					continue;
+				}
+				if (found.length > 1) buf += '<small>' + found.length + ' sets posibles de esta especie:</small>';
+				for (var k = 0; k < found.length; k++) {
+					var set = found[k];
+					if (k) buf += '<div style="border-top:1px dashed rgba(128,128,128,.35);margin-top:3px;padding-top:3px">';
+					buf += '<span class="picon" style="' + Dex.getPokemonIcon(set.species) + '"></span> ';
+					buf += '<span class="ssbx-set-title">' + esc(set.name) + '</span> <small>(' + esc(set.species) + ')</small>';
+					if (poke.fainted) buf += ' <small>[debilitado]</small>';
+					buf += '<br />';
+					if (set.item) buf += '<span class="itemicon" style="' + Dex.getItemIcon(set.item) + '"></span> ' + esc(set.item) + '<br />';
+					var abilities = set.abilities && set.abilities.length ? set.abilities : [set.ability];
+					buf += '<strong>Habilidad:</strong> ' + abilities.map(function (name) {
+						var ability = dex.abilities.get(name);
+						return '<span title="' + esc(ability.shortDesc || ability.desc || '') + '">' + esc(name) + '</span>';
+					}).join(' / ') + '<br />';
+					var stats = { hp: 'HP', atk: 'Atk', def: 'Def', spa: 'SpA', spd: 'SpD', spe: 'Spe' };
+					var evs = [];
+					for (var stat in stats) if (set.evs && set.evs[stat]) evs.push(set.evs[stat] + ' ' + stats[stat]);
+					if (set.nature || evs.length) {
+						buf += '<small>' + (set.nature ? esc(set.nature) + (evs.length ? ' · ' : '') : '') + esc(evs.join(' / ')) + '</small>';
+					}
+					buf += '<ul>';
+					for (var m = 0; m < (set.moves || []).length; m++) {
+						var options = [].concat(set.moves[m]);
+						buf += '<li>' + options.map(function (name) {
+							var move = dex.moves.get(name);
+							var icon = move.exists ? Dex.getTypeIcon(move.type) + ' ' : '';
+							return icon + '<span title="' + esc(move.shortDesc || move.desc || '') + '">' + esc(name) + '</span>';
+						}).join(' / ') + '</li>';
+					}
+					buf += '</ul>';
+					if (k) buf += '</div>';
+				}
+				buf += '</div>';
+			}
+			this.$ssbxSets.html(buf);
 		},
 		clickReplayDownloadButton: function (e) {
 			var filename = (this.battle.tier || 'Battle').replace(/[^A-Za-z0-9]/g, '');

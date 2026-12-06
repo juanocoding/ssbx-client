@@ -39100,6 +39100,26 @@ const SSBX_BURNING_ROCK = ssbxImg(SVG_HEAD + 'viewBox="0 0 50 64"><defs><linearG
 	'fill="url(#r)" stroke="#2a1f1a" stroke-width="2" stroke-linejoin="round"/><path d="M28 2 C34 10 38 14 36 22 ' +
 	'C35 28 30 30 28 30 C24 30 20 27 21 21 C22 16 26 14 25 8 C27 10 28 12 28 14 C30 10 29 6 28 2 Z" fill="#ff7b1c"/>' +
 	'<path d="M28 12 C31 17 32 20 31 24 C30 27 26 27 25 24 C24 21 27 19 28 12 Z" fill="#ffd23f"/></svg>', 50, 64);
+// Rocas Eléctricas (Electrodynamics): como las ardientes, pero amarillas y con un rayo en vez de la llama.
+const SSBX_ELECTRIC_ROCK = ssbxImg(SVG_HEAD + 'viewBox="0 0 50 64"><defs><linearGradient id="r" x1="0" y1="0" x2="0" y2="1">' +
+	'<stop offset="0" stop-color="#fff35c"/><stop offset=".38" stop-color="#d9b300"/><stop offset=".66" ' +
+	'stop-color="#5d5546"/></linearGradient></defs><path d="M6 60 L10 40 L20 28 L28 20 L36 30 L44 42 L46 60 Z" ' +
+	'fill="url(#r)" stroke="#2a261a" stroke-width="2" stroke-linejoin="round"/>' +
+	'<path d="M30 1 L19 16 L26 16 L20 29 L35 12 L28 12 L33 1 Z" fill="#fff36b" stroke="#c99a00" stroke-width="1.5" ' +
+	'stroke-linejoin="round"/></svg>', 50, 64);
+// Un Cegarro Amego: navaja (apunta a la derecha).
+const SSBX_KNIFE = ssbxImg(SVG_HEAD + 'viewBox="0 0 120 40"><defs><linearGradient id="b" x1="0" y1="0" x2="0" y2="1">' +
+	'<stop offset="0" stop-color="#ffffff"/><stop offset=".45" stop-color="#cfd6de"/><stop offset="1" stop-color="#7d8792"/>' +
+	'</linearGradient></defs><path d="M50 14 L104 12 Q116 16 118 22 L50 26 Z" fill="url(#b)" stroke="#4a525c" ' +
+	'stroke-width="1.5" stroke-linejoin="round"/><path d="M56 16 L104 15" stroke="#fff" stroke-width="1.5"/>' +
+	'<rect x="4" y="12" width="50" height="17" rx="8" fill="#5a3a22" stroke="#2b1a0e" stroke-width="2"/>' +
+	'<circle cx="16" cy="20.5" r="2.4" fill="#d9c27a"/><circle cx="42" cy="20.5" r="2.4" fill="#d9c27a"/></svg>', 120, 40);
+// Draconids' Fervent Wish: aura dorada de llamas en punta (supersaiyan).
+const SSBX_SAIYAN_AURA = ssbxImg(SVG_HEAD + 'viewBox="0 0 160 200"><defs><radialGradient id="g" cx=".5" cy=".62" r=".6">' +
+	'<stop offset="0" stop-color="#fffbe0" stop-opacity=".95"/><stop offset=".45" stop-color="#ffe14a" stop-opacity=".85"/>' +
+	'<stop offset=".8" stop-color="#ffb300" stop-opacity=".55"/><stop offset="1" stop-color="#ff9800" stop-opacity="0"/>' +
+	'</radialGradient></defs><path d="M80 2 L92 46 L118 14 L112 62 L150 40 L130 90 L158 104 L128 120 L150 168 Q120 196 80 198 ' +
+	'Q40 196 10 168 L32 120 L2 104 L30 90 L10 40 L48 62 L42 14 L68 46 Z" fill="url(#g)"/></svg>', 160, 200);
 const SSBX_GLITCH_BARS = ssbxImg(SVG_HEAD + 'viewBox="0 0 120 60"><rect x="0" y="6" width="120" height="5" fill="#00fff0"/>' +
 	'<rect x="14" y="20" width="86" height="4" fill="#ff00e0"/><rect x="0" y="34" width="104" height="6" fill="#00ff66" ' +
 	'fill-opacity=".75"/><rect x="34" y="50" width="78" height="3" fill="#fff"/></svg>', 120, 60);
@@ -39168,6 +39188,10 @@ function ssbxEnsureStyle() {
 @keyframes ssbx-twinkle{0%,100%{opacity:0;transform:scale(.4) rotate(45deg)}50%{opacity:1;transform:scale(1) rotate(45deg)}}
 @keyframes ssbx-spin{to{transform:rotate(360deg)}}
 @keyframes ssbx-plantera-grow{from{background-size:auto 0%}35%{background-size:auto 30%}70%{background-size:auto 72%}to{background-size:auto 100%}}
+@keyframes ssbx-spark{0%,100%{filter:drop-shadow(0 0 2px #ffe600)}18%{filter:drop-shadow(0 0 9px #fff200) brightness(1.45)}
+30%{filter:drop-shadow(0 0 3px #ffe600)}62%{filter:drop-shadow(0 0 2px #ffe600)}70%{filter:drop-shadow(0 0 11px #fff) brightness(1.6)}
+78%{filter:drop-shadow(0 0 3px #ffe600)}}
+.ssbx-spark{animation:ssbx-spark 1.3s steps(1,end) infinite}
 @keyframes ssbx-flicker{0%,100%{filter:drop-shadow(0 0 3px #ff5a00)}50%{filter:drop-shadow(0 0 8px #ff2a00) brightness(1.15)}}
 .ssbx-eclipse-rays{position:absolute;inset:0;background:url(${fx}weather-sunnyday.jpg) no-repeat left top;
 filter:invert(1) hue-rotate(45deg) saturate(1.6) contrast(2.4) brightness(.75);opacity:.62}
@@ -39309,15 +39333,21 @@ export const SSBXFx = {
 			if (scene.animating) $layer.css('opacity', 0).delay(id === 'eclipse' ? 900 : 0).animate({ opacity: 1 }, 700);
 		}
 	},
-	/** Rocas Ardientes en el campo: piedras con la punta al rojo y en llamas. */
-	burningRocks(scene: SSBXScene, x: number, y: number, side: any, $container: JQuery, instant?: boolean) {
+	/**
+	 * Rocas Ardientes en el campo: piedras con la punta al rojo y en llamas. Rocas Eléctricas ('electric'): amarillas,
+	 * con un rayo y echando chispas.
+	 */
+	burningRocks(
+		scene: SSBXScene, x: number, y: number, side: any, $container: JQuery, instant?: boolean, kind?: 'electric'
+	) {
 		ssbxEnsureStyle();
 		const spots = [[-40, -10], [-15, -38], [28, -20], [8, -32]];
-		const rocks = spots.map(([dx, dy]) => {
-			const rock = new Sprite(SSBX_BURNING_ROCK, {
+		const rocks = spots.map(([dx, dy], i) => {
+			const rock = new Sprite(kind === 'electric' ? SSBX_ELECTRIC_ROCK : SSBX_BURNING_ROCK, {
 				display: 'block', x: x + side.leftof(dx), y: y + dy, z: side.z, opacity: instant ? 0.85 : 0, scale: 0.3,
 			}, scene);
-			rock.$el.addClass('ssbx-flicker');
+			rock.$el.addClass(kind === 'electric' ? 'ssbx-spark' : 'ssbx-flicker');
+			if (kind === 'electric') rock.$el.css('animation-delay', `-${(i * 0.37).toFixed(2)}s`);
 			$container.append(rock.$el);
 			if (!instant) rock.anim({ opacity: 0.85, scale: 0.3, time: 300 });
 			return rock;
@@ -39437,6 +39467,101 @@ const SSBX_ABILITY_FX: { [id: string]: SSBXAbilityFx } = {
 			}
 		}
 		scene.wait(2100);
+	},
+	// Draconids' Fervent Wish: al megaevolucionar se transforma como un supersaiyan (fondo dorado, aura de llamas
+	// en punta, rayos, tiembla y sube) y se queda con un brillo dorado. Con el primer Wish solo un destello.
+	draconidsferventwish(scene, poke, foe, { kwArgs, pokemon }) {
+		if (!String(kwArgs.ssbxmsg || '').includes('wishmega')) {
+			if (!scene.animating) return;
+			scene.showEffect('shine', { x: poke.x, y: poke.y + 30, z: poke.behind(-10), scale: 0.3, opacity: 0, time: 0 },
+				{ scale: 1, opacity: 1, time: 350 }, 'decel', 'fade');
+			return;
+		}
+		// El brillo dorado se queda (también si el combate se ve saltando turnos).
+		ssbxSetAura(pokemon, { filter: 'drop-shadow(0 0 5px #ffd400) drop-shadow(0 0 12px rgba(255,190,0,.65))' });
+		// Los ataques que ya se habían visto pasan a ser los mejorados.
+		const upgrades: { [id: string]: string } = {
+			peck: 'Dragon Ascent', flamewheel: 'V-create', tackle: 'Extreme Speed', bulldoze: 'Earthquake',
+		};
+		for (const track of pokemon?.moveTrack || []) {
+			if (upgrades[toID(track[0])]) track[0] = upgrades[toID(track[0])];
+		}
+		if (!scene.animating) return;
+		const T = 2200;
+		scene.backgroundEffect('#000', 300, 0.55);
+		scene.backgroundEffect('radial-gradient(circle at 50% 60%, #fffbe0, #ffd400 45%, #a86b00)', T - 300, 0.5, 300);
+		const at = { x: poke.x, y: poke.y + 10, z: poke.behind(10) };
+		// Aura: crece y late detrás del Pokémon.
+		const aura = scene.showEffect(SSBX_SAIYAN_AURA, { ...at, scale: 0.2, opacity: 0, time: 250 },
+			{ scale: 1.1, opacity: 0.8, time: 650 }, 'decel');
+		for (let i = 0; i < 6; i++) {
+			ssbxThen(scene, aura, SSBX_SAIYAN_AURA, { ...at, scale: i % 2 ? 1.25 : 1.1, opacity: 0.8 },
+				{ scale: i % 2 ? 1.1 : 1.25, time: 210 }, 'linear');
+		}
+		ssbxThen(scene, aura, SSBX_SAIYAN_AURA, { ...at, scale: 1.1, opacity: 0.8 }, { scale: 1.6, opacity: 0, time: 300 }, 'decel');
+		// Llamas doradas que suben alrededor.
+		for (let i = 0; i < 14; i++) {
+			const dx = ssbxRand(-55, 55);
+			const t = 350 + i * 100;
+			scene.showEffect('flareball', {
+				x: poke.x + dx, y: poke.y - 35, z: poke.behind(-6), scale: 0.35, opacity: 0.85, time: t,
+			}, {
+				x: poke.x + dx * 0.6, y: poke.y + ssbxRand(60, 110), scale: 0.15, opacity: 0, time: t + 500,
+			}, 'decel', undefined, { filter: 'hue-rotate(28deg) saturate(2.2) brightness(1.5)' });
+		}
+		// Rayos alrededor.
+		for (let i = 0; i < 5; i++) {
+			const t = 600 + i * 260;
+			scene.showEffect('lightning', {
+				x: poke.x + ssbxRand(-45, 45), y: poke.y + ssbxRand(10, 60), z: poke.behind(-8), scale: 0.5, xscale: 0.4,
+				opacity: 0.9, time: t,
+			}, {
+				opacity: 0, time: t + 140,
+			}, 'linear');
+		}
+		// Tiembla, se encoge cargando y sube un poco.
+		poke.delay(250);
+		for (let i = 0; i < 8; i++) {
+			poke.anim({ x: poke.x + (i % 2 ? 4 : -4), y: poke.y + 6, time: 70 }, 'linear');
+		}
+		poke.anim({ y: poke.y + 14, yscale: 0.92, time: 250 }, 'decel');
+		poke.anim({ y: poke.y + 4, yscale: 1, time: 300 }, 'accel');
+		poke.anim({ time: 250 }, 'decel');
+		// Destello final.
+		scene.showEffect('shine', { x: poke.x, y: poke.y + 20, z: poke.behind(-12), scale: 0.4, opacity: 0, time: T - 450 },
+			{ scale: 3, opacity: 1, time: T - 150 }, 'decel', 'fade');
+		scene.wait(T);
+	},
+	// Un Cegarro Amego: saca una navaja y se acerca al rival.
+	uncegarroamego(scene, poke, foe) {
+		if (!scene.animating || !foe) return;
+		const dir = foe.x >= poke.x ? 1 : -1;
+		const S = 0.6;
+		const near = { x: poke.x + (foe.x - poke.x) * 0.62, y: poke.y + (foe.y - poke.y) * 0.62, z: poke.z + (foe.z - poke.z) * 0.62 };
+		const knifeAt = (p: { x: number, y: number, z: number }) => ({ x: p.x + dir * 28, y: p.y + 12, z: p.z });
+		// Aparece la navaja (se abre) en la mano.
+		const start = knifeAt(poke);
+		const knife = scene.showEffect(SSBX_KNIFE, { ...start, scale: S * 0.3, xscale: dir * S * 0.3, opacity: 0, time: 0 },
+			{ scale: S, xscale: dir * S, opacity: 1, time: 260 }, 'decel');
+		scene.showEffect('shine', { ...start, x: start.x + dir * 18, scale: 0.1, opacity: 0, time: 230 },
+			{ scale: 0.45, opacity: 1, time: 380 }, 'decel', 'fade');
+		// Se acerca despacio, con la navaja por delante.
+		ssbxThen(scene, knife, SSBX_KNIFE, { ...start, scale: S, xscale: dir * S, opacity: 1 }, { time: 200 }, 'linear');
+		ssbxThen(scene, knife, SSBX_KNIFE, { ...start, scale: S, xscale: dir * S, opacity: 1 },
+			{ ...knifeAt(near), time: 650 }, 'decel');
+		ssbxThen(scene, knife, SSBX_KNIFE, { ...knifeAt(near), scale: S, xscale: dir * S, opacity: 1 }, { time: 500 }, 'linear');
+		ssbxThen(scene, knife, SSBX_KNIFE, { ...knifeAt(near), scale: S, xscale: dir * S, opacity: 1 },
+			{ ...start, opacity: 0, time: 450 }, 'accel');
+		poke.delay(460);
+		poke.anim({ ...near, time: 650 }, 'decel');
+		poke.anim({ ...near, time: 500 }, 'linear');
+		poke.anim({ time: 450 }, 'accel');
+		// Destello en la hoja y el rival se asusta.
+		const blade = knifeAt(near);
+		scene.showEffect('shine', { ...blade, x: blade.x + dir * 20, scale: 0.1, opacity: 0, time: 1150 },
+			{ scale: 0.55, opacity: 1, time: 1300 }, 'decel', 'fade');
+		ssbxShake(foe, 1150, 5);
+		scene.wait(2050);
 	},
 	// Planning: aparece un escudo delante.
 	planning(scene, poke) {

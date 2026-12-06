@@ -66,6 +66,24 @@
 	color: var(--sx-text);
 	box-shadow: inset 0 2px 0 var(--sx-accent);
 }
+/* Pestañas con aviso (reto o mensaje privado en Home, menciones...): como en Showdown, la pestaña cambia de color.
+   Hace falta repetir .tabbar a para ganar a las reglas de arriba. */
+.dark .tabbar a.button.notifying,
+.dark .tabbar a.button.notifying:hover {
+	background: var(--sx-accent);
+	border-color: var(--sx-accent);
+	color: #fff;
+	animation: ssbx-tab-notify 1.2s ease-in-out 3;
+}
+.dark .tabbar a.button.notifying:hover {
+	background: var(--sx-accent-hover);
+}
+.dark .tabbar a.button.subtle-notifying {
+	color: var(--sx-pink);
+}
+@keyframes ssbx-tab-notify {
+	50% { box-shadow: 0 0 0 3px rgba(255, 70, 85, .45); }
+}
 .dark .userbar .username {
 	color: var(--sx-text);
 	text-shadow: none;

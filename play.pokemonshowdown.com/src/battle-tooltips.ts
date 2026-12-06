@@ -743,7 +743,10 @@ export class BattleTooltips {
 		if (!showingMultipleBasePowers && category !== 'Status') {
 			let activeTarget = foeActive[0] || foeActive[1] || foeActive[2];
 			value = this.getMoveBasePower(move, moveType, value, activeTarget);
-			text += `<p>${TL.label(TL.tag.basepower, value)}</p>`;
+			// SSB X: la potencia con la que saldría el ataque ahora mismo (la calcula el servidor, con todo: boosts,
+			// peso, habilidades, objetos, campos...).
+			const ssbxBP = (!isZOrMax || isZOrMax === 'move') && (serverPokemon as any)?.ssbxBP?.[move.id];
+			text += `<p>${TL.label(TL.tag.basepower, typeof ssbxBP === 'number' ? `${ssbxBP}` : value)}</p>`;
 		}
 
 		let accuracy = this.getMoveAccuracy(move, value);

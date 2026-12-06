@@ -1163,6 +1163,10 @@ export class BattleScene implements BattleSceneStub {
 		case 'burningrocks': // SSB X
 			this.sideConditions[siden][id] = SSBXFx.burningRocks(this, x, y, side, this.$spritesFront[spriteIndex], instant);
 			break;
+		case 'electricrocks': // SSB X
+			this.sideConditions[siden][id] = SSBXFx.burningRocks(this, x, y, side, this.$spritesFront[spriteIndex], instant,
+				'electric');
+			break;
 		case 'auroraveil':
 			const auroraveil = new Sprite(BattleEffects.auroraveil, {
 				display: 'block',

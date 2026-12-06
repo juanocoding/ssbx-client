@@ -44,6 +44,11 @@ const SSBX_ACTIVATE_TEXT: { [id: string]: string } = {
 	forest: "A misty forest surrounds {POKEMON}! It's protected from stat drops and critical hits!",
 	beauty: "{POKEMON} is inspired by its beauty!",
 	beast: "{POKEMON} is enraged by the loss of its beauty!",
+	wishcount: "{POKEMON} received a fervent wish! One more and it will awaken...",
+	wishmega: "The fervent wishes awakened {POKEMON}'s true power! It Mega Evolved and its moves grew stronger!",
+	cegarro: "{POKEMON} pulled out a knife and approached {TARGET}...",
+	steal: "{POKEMON} stole {TARGET}'s stat changes!",
+	robar: "{TARGET} is weakened! {POKEMON}'s {MOVE} got faster and stronger!",
 };
 /** SSB X: al empezar, en cada turno y al acabar los climas y campos custom. */
 const SSBX_FIELD_TEXT: { [id: string]: { [field: string]: string } } = {
@@ -55,6 +60,16 @@ const SSBX_FIELD_TEXT: { [id: string]: { [field: string]: string } } = {
 	eclipseterrain: {
 		start: "  An eclipse darkened the battlefield!",
 		end: "  The eclipse passed, and light returned to the battlefield!",
+	},
+	burningrocks: {
+		start: "  Burning rocks float in the air around {TEAM}!",
+		end: "  The burning rocks disappeared from around {TEAM}!",
+		damage: "  Burning rocks scorched {POKEMON}!",
+	},
+	electricrocks: {
+		start: "  Electrified rocks float in the air around {TEAM}!",
+		end: "  The electrified rocks disappeared from around {TEAM}!",
+		damage: "  Electrified rocks shocked {POKEMON}!",
 	},
 };
 
@@ -1374,6 +1389,7 @@ export class BattleTextParser {
 						POKEMON: this.pokemon(pokemon),
 						MOVE: kwArgs.ssbxmove || '',
 						EFFECT: kwArgs.ssbxeffect || '',
+						TARGET: kwArgs.of ? this.pokemon(kwArgs.of) : this.pokemon(target),
 					}) + '\n';
 				}
 				return line1;
