@@ -52,6 +52,7 @@ const SSBX_ACTIVATE_TEXT: { [id: string]: string } = {
 	robar: "{TARGET} is weakened! {POKEMON}'s {MOVE} got faster and stronger!",
 	tesiscut: "{POKEMON}'s thesis overwhelmed {TARGET}! It lost a quarter of its HP!",
 	tesispp: "{POKEMON} finished its thesis! Its moves no longer use PP!",
+	angelsong: "An angelic song healed {POKEMON}'s team!",
 };
 /** SSB X: al empezar, en cada turno y al acabar los climas y campos custom. */
 const SSBX_FIELD_TEXT: { [id: string]: { [field: string]: string } } = {

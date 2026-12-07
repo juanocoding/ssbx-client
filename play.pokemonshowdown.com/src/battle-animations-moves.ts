@@ -40339,7 +40339,7 @@ BattleMoveAnims['ragebait'] = {
 	},
 };
 
-// +Clorodulce - tesis: un libro se abre, absorbe números con una luz y lanza un destello al rival.
+// +Clorodulce - Thesis (antes tesis): un libro se abre, absorbe números con una luz y lanza un destello al rival.
 const SSBX_BOOK_CLOSED = ssbxImg(SVG_HEAD + 'viewBox="0 0 100 80" stroke-linejoin="round">' +
 	'<rect x="22" y="8" width="56" height="66" rx="4" fill="#6b3a1f" stroke="#3b1f0f" stroke-width="3"/>' +
 	'<rect x="28" y="8" width="6" height="66" fill="#4a2814"/>' +
@@ -40359,7 +40359,7 @@ const SSBX_GLYPHS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'π', '�
 	'viewBox="0 0 40 40"><text x="20" y="30" text-anchor="middle" font-family="Georgia,serif" font-size="30" ' +
 	'font-weight="bold" fill="#fff6c4" stroke="#b8860b" stroke-width="1.2">' + c + '</text></svg>', 40, 40));
 
-BattleMoveAnims['tesis'] = {
+BattleMoveAnims['thesis'] = {
 	anim(scene, [attacker, defender]) {
 		const OPEN = 380;
 		const ABSORB_END = 1350;
@@ -40429,3 +40429,81 @@ function ssbxBlood(scene: SSBXScene, poke: SSBXSprite, t0: number) {
 		}, 'accel');
 	}
 }
+
+// Tanyapon - Canto Angelical: salen ángeles de Lucario que vuelan hasta el rival y, al final, tintinea una campana.
+const SSBX_SONG_ANGEL = ssbxImg(SVG_HEAD + 'viewBox="0 0 80 80" stroke-linejoin="round">' +
+	'<path d="M38 40 C24 22 6 22 2 30 C10 32 12 40 8 46 C18 44 22 50 20 56 C28 50 34 48 38 44 Z" fill="#fff" ' +
+	'stroke="#c9d6ee" stroke-width="2"/>' +
+	'<path d="M42 40 C56 22 74 22 78 30 C70 32 68 40 72 46 C62 44 58 50 60 56 C52 50 46 48 42 44 Z" fill="#fff" ' +
+	'stroke="#c9d6ee" stroke-width="2"/>' +
+	'<path d="M40 30 L54 72 Q40 76 26 72 Z" fill="#fdfbff" stroke="#b9c3dd" stroke-width="2"/>' +
+	'<circle cx="40" cy="24" r="8" fill="#ffe3c4" stroke="#d9b38c" stroke-width="1.5"/>' +
+	'<path d="M33 21 Q40 13 47 21" fill="none" stroke="#f2c94c" stroke-width="2.5"/>' +
+	'<ellipse cx="40" cy="11" rx="10" ry="3" fill="none" stroke="#ffd84a" stroke-width="3"/></svg>', 80, 80);
+const SSBX_BELL = ssbxImg(SVG_HEAD + 'viewBox="0 0 80 90" stroke-linejoin="round">' +
+	'<path d="M36 6 H44 V14 H36 Z" fill="#b8860b"/>' +
+	'<path d="M40 12 C22 12 18 30 18 46 C18 58 12 64 8 70 H72 C68 64 62 58 62 46 C62 30 58 12 40 12 Z" fill="#ffd34d" ' +
+	'stroke="#a8740a" stroke-width="3"/>' +
+	'<path d="M28 24 C24 32 24 44 24 52" stroke="#fff3b0" stroke-width="4" stroke-linecap="round" fill="none"/>' +
+	'<rect x="8" y="68" width="64" height="7" rx="3" fill="#e0a92a" stroke="#a8740a" stroke-width="2"/>' +
+	'<circle cx="40" cy="82" r="6" fill="#c98f12" stroke="#a8740a" stroke-width="2"/></svg>', 80, 90);
+const SSBX_DING = ssbxImg(SVG_HEAD + 'viewBox="0 0 60 60" fill="none" stroke="#fff6b0" stroke-width="4" stroke-linecap="round">' +
+	'<path d="M24 18 Q16 30 24 42"/><path d="M14 8 Q2 30 14 52"/></svg>', 60, 60);
+BattleMoveAnims['cantoangelical'] = {
+	anim(scene, [attacker, defender]) {
+		const FLY = 650;
+		const HIT = 1150;
+		const BELL = HIT + 150;
+		scene.backgroundEffect('linear-gradient(#fff9e6, #ffd9ec)', BELL + 900, 0.35);
+		// Luz suave alrededor de Lucario mientras canta.
+		scene.showEffect('shine', { x: attacker.x, y: attacker.y + 10, z: attacker.behind(-5), scale: 0.4, opacity: 0, time: 0 },
+			{ scale: 2, opacity: 0.6, time: 450 }, 'decel', 'fade');
+		attacker.anim({ y: attacker.y + 8, time: 300 }, 'decel');
+		attacker.anim({ time: 300 }, 'accel');
+		// Ángeles que salen de Lucario y vuelan hacia el rival haciendo una curva.
+		for (let i = 0; i < 6; i++) {
+			const t = 150 + i * 110;
+			const side = i % 2 ? 1 : -1;
+			const mid = {
+				x: attacker.x + (defender.x - attacker.x) * 0.5 + side * ssbxRand(15, 45),
+				y: Math.max(attacker.y, defender.y) + ssbxRand(60, 100),
+				z: attacker.z + (defender.z - attacker.z) * 0.5,
+			};
+			const angel = scene.showEffect(SSBX_SONG_ANGEL, {
+				x: attacker.x + side * 10, y: attacker.y + 20, z: attacker.behind(-10), scale: 0.15, opacity: 0, time: t,
+			}, {
+				...mid, scale: 0.55, opacity: 1, time: t + FLY / 2,
+			}, 'decel');
+			ssbxThen(scene, angel, SSBX_SONG_ANGEL, { ...mid, scale: 0.55, opacity: 1 },
+				{ x: defender.x + side * ssbxRand(5, 25), y: defender.y + ssbxRand(0, 30), z: defender.z, scale: 0.4, time: FLY / 2 },
+				'accel', 'explode');
+		}
+		// Golpe de luz sobre el rival.
+		scene.showEffect('mistball', { x: defender.x, y: defender.y, z: defender.z, scale: 0.4, opacity: 0.9, time: HIT - 100 },
+			{ scale: 1.6, opacity: 0, time: HIT + 300 }, 'decel');
+		scene.showEffect('shine', { x: defender.x, y: defender.y + 10, z: defender.behind(-10), scale: 0.4, opacity: 1, time: HIT },
+			{ scale: 2, opacity: 0, time: HIT + 350 }, 'decel');
+		ssbxShake(defender, HIT);
+		// Campana encima de Lucario que se balancea y tintinea.
+		const bell = { x: attacker.x, y: attacker.y + 95, z: attacker.behind(-15) };
+		const $bell = scene.showEffect(SSBX_BELL, { ...bell, scale: 0.2, opacity: 0, time: BELL },
+			{ scale: 0.6, opacity: 1, time: BELL + 180 }, 'decel');
+		for (let i = 0; i < 4; i++) {
+			const dx = (i % 2 ? -1 : 1) * (8 - i * 2);
+			ssbxThen(scene, $bell, SSBX_BELL, { ...bell, scale: 0.6, opacity: 1 }, { x: bell.x + dx, time: 120 }, 'swing');
+		}
+		ssbxThen(scene, $bell, SSBX_BELL, { ...bell, scale: 0.6, opacity: 1 }, { scale: 0.7, opacity: 0, time: 300 }, 'decel');
+		for (let i = 0; i < 3; i++) {
+			const t = BELL + 200 + i * 150;
+			for (const s of [-1, 1]) {
+				scene.showEffect(SSBX_DING, {
+					x: bell.x + s * 28, y: bell.y, z: bell.z, scale: 0.3, xscale: s * 0.3, opacity: 1, time: t,
+				}, {
+					x: bell.x + s * 50, scale: 0.6, xscale: s * 0.6, opacity: 0, time: t + 300,
+				}, 'decel');
+			}
+		}
+		scene.showEffect('shine', { ...bell, y: bell.y - 30, scale: 0.2, opacity: 0, time: BELL + 200 },
+			{ scale: 1.2, opacity: 0.9, time: BELL + 500 }, 'decel', 'fade');
+	},
+};
