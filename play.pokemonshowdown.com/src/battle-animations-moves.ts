@@ -38928,6 +38928,8 @@ BattleMoveAnims['cuervopunzada'] = {
 		defender.anim({ x: defender.x + 10, time: 75 }, 'swing');
 		defender.anim({ x: defender.x - 6, time: 75 }, 'swing');
 		defender.anim({ x: defender.x, time: 75 }, 'swing');
+		// Hemorragia: sale sangre de los tajos.
+		ssbxBlood(scene, defender, HIT + 60);
 
 		// Se queda un momento encima del rival y vuelve (U-turn)
 		attacker.delay(270);
@@ -40396,3 +40398,34 @@ BattleMoveAnims['tesis'] = {
 		ssbxShake(defender, HIT);
 	},
 };
+
+// Hemorragia (Cuervopunzada): gotas de sangre que salen del Pokémon en abanico y caen, y un hilo que gotea.
+const SSBX_BLOOD_DROP = ssbxImg(SVG_HEAD + 'width="20" height="28" viewBox="0 0 20 28">' +
+	'<path d="M10 1 C14 9 18 14 18 19 A8 8 0 0 1 2 19 C2 14 6 9 10 1 Z" fill="#a3001b" stroke="#5c0010" stroke-width="1.2"/>' +
+	'<ellipse cx="7" cy="17" rx="2" ry="3.5" fill="#ff6b7a" fill-opacity=".7"/></svg>', 20, 28);
+function ssbxBlood(scene: SSBXScene, poke: SSBXSprite, t0: number) {
+	for (let i = 0; i < 14; i++) {
+		const t = t0 + (i % 4) * 45;
+		const dx = ssbxRand(-75, 75);
+		const up = ssbxRand(25, 70);
+		const scale = ssbxRand(0.35, 0.7);
+		const drop = scene.showEffect(SSBX_BLOOD_DROP, {
+			x: poke.x + ssbxRand(-12, 12), y: poke.y + ssbxRand(0, 25), z: poke.behind(-12), scale: scale * 0.5, opacity: 1, time: t,
+		}, {
+			x: poke.x + dx * 0.6, y: poke.y + up, scale, time: t + 230,
+		}, 'decel');
+		// Segunda fase (ssbxThen: `time` es su duración): cae.
+		ssbxThen(scene, drop, SSBX_BLOOD_DROP, { x: poke.x + dx * 0.6, y: poke.y + up, z: poke.behind(-12), scale, opacity: 1 },
+			{ x: poke.x + dx, y: poke.y - 55, opacity: 0, time: 420 }, 'accel');
+	}
+	// Goteo después del golpe.
+	for (let i = 0; i < 5; i++) {
+		const t = t0 + 350 + i * 130;
+		const x = poke.x + ssbxRand(-25, 25);
+		scene.showEffect(SSBX_BLOOD_DROP, {
+			x, y: poke.y - 5, z: poke.behind(-12), scale: 0.3, opacity: 0.95, time: t,
+		}, {
+			y: poke.y - 50, scale: 0.4, opacity: 0, time: t + 420,
+		}, 'accel');
+	}
+}

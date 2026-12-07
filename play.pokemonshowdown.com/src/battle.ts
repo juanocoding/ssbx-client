@@ -2271,6 +2271,9 @@ export class Battle {
 				this.scene.resultAnim(poke, 'Frozen', 'frz');
 				this.scene.runStatusAnim('frz' as ID, [poke]);
 				break;
+			case 'hem':
+				this.scene.resultAnim(poke, 'Bleeding', 'hem');
+				break;
 			default:
 				this.scene.updateStatbar(poke);
 				break;
@@ -2314,6 +2317,9 @@ export class Battle {
 					break;
 				case 'frz':
 					this.scene.resultAnim(poke, 'Thawed', 'good');
+					break;
+				case 'hem':
+					this.scene.resultAnim(poke, 'Bleeding stopped', 'good');
 					break;
 				default:
 					poke.removeVolatile('confusion' as ID);

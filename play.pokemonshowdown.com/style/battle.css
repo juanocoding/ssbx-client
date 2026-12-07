@@ -275,6 +275,19 @@ License: GPLv2
 	background: #009AA4;
 	color: #FFFFFF;
 }
+.statbar span.hem {
+	padding: 1px 2px;
+	border: 0;
+	border-radius: 3px;
+	background: #8B0A1A;
+	color: #FFFFFF;
+}
+.status.hem {
+	background: #8B0A1A;
+}
+.result.hemresult {
+	color: #8B0A1A;
+}
 .statbar span.bad {
 	background: #FFE5E0;
 	color: #FF4400;

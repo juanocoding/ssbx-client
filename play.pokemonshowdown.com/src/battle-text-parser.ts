@@ -1228,6 +1228,8 @@ export class BattleTextParser {
 		case '-status': {
 			const [, pokemon, status] = args;
 			const line1 = this.maybeAbility(kwArgs.from, kwArgs.of || pokemon);
+			// SSB X: Hemorragia (Cuervopunzada).
+			if (status === 'hem') return line1 + this.render('{POKEMON} is bleeding!', { POKEMON: this.pokemon(pokemon) });
 			if (kwArgs.from?.startsWith('item:')) {
 				const template = this.template('startFromItem', status);
 				return line1 + this.render(template, {
@@ -1249,6 +1251,11 @@ export class BattleTextParser {
 				return this.render(template, { POKEMON: this.pokemon(pokemon) });
 			}
 			const line1 = this.maybeAbility(kwArgs.from, kwArgs.of || pokemon);
+			if (status === 'hem') {
+				if (kwArgs.silent) return line1;
+				return line1 + this.render(kwArgs.from?.startsWith('item:') ? "{POKEMON}'s {ITEM} stopped its bleeding!" :
+					'{POKEMON} stopped bleeding!', { POKEMON: this.pokemon(pokemon), ITEM: this.effect(kwArgs.from) });
+			}
 			if (kwArgs.from?.startsWith('item:')) {
 				const template = this.template('endFromItem', status);
 				return line1 + this.render(template, {
