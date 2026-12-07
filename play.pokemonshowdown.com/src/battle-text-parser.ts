@@ -56,6 +56,9 @@ const SSBX_ACTIVATE_TEXT: { [id: string]: string } = {
 };
 /** SSB X: al empezar, en cada turno y al acabar los climas y campos custom. */
 const SSBX_FIELD_TEXT: { [id: string]: { [field: string]: string } } = {
+	chiquitapia: {
+		start: "  {POKEMON} became trapped by a corrupt league!",
+	},
 	iceage: {
 		start: "  The battlefield froze over in an ice age!",
 		upkeep: "  The ice age keeps the battlefield frozen.",
@@ -203,6 +206,7 @@ export class BattleTextParser {
 			}
 			if ([
 				'bind', 'wrap', 'clamp', 'whirlpool', 'firespin', 'magmastorm', 'sandtomb', 'infestation', 'snaptrap', 'thundercage', 'trapped',
+				'chiquitapia', // SSB X
 			].includes(id)) {
 				return { args: ['-start', pokemon, effect], kwArgs: { of: target } };
 			}

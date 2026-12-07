@@ -40507,3 +40507,86 @@ BattleMoveAnims['cantoangelical'] = {
 			{ scale: 1.2, opacity: 0.9, time: BELL + 500 }, 'decel', 'fade');
 	},
 };
+
+// #faku - Chiqui Tapia (Magma Storm siniestro): el campo se oscurece y de repente un tornado oscuro lleno de caras
+// envuelve al rival, girando y subiendo, hasta que se cierra sobre él.
+const SSBX_CHIQUI_FACE = { url: '/fx/ssbx-chiqui-face.png', w: 130, h: 180 };
+const SSBX_TORNADO = ssbxImg(SVG_HEAD + 'viewBox="0 0 160 200"><defs><linearGradient id="g" x1="0" x2="1">' +
+	'<stop offset="0" stop-color="#14051f" stop-opacity=".2"/><stop offset=".5" stop-color="#3b1452" stop-opacity=".85"/>' +
+	'<stop offset="1" stop-color="#14051f" stop-opacity=".2"/></linearGradient></defs>' +
+	'<path d="M0 0 H160 Q120 80 96 200 H64 Q40 80 0 0 Z" fill="url(#g)"/>' +
+	'<g fill="none" stroke="#b97fe0" stroke-opacity=".8" stroke-width="5" stroke-linecap="round">' +
+	'<path d="M8 14 Q80 34 152 14"/><path d="M22 52 Q80 70 138 52"/><path d="M38 96 Q80 112 122 96"/>' +
+	'<path d="M52 140 Q80 152 108 140"/><path d="M62 180 Q80 188 98 180"/></g></svg>', 160, 200);
+/** Una cara del tornado: sube en espiral alrededor del rival (delante grande, detrás pequeña y apagada). */
+function ssbxTornadoFace(scene: SSBXScene, defender: SSBXSprite, phase: number, start: number, dur: number) {
+	const STEPS = 18;
+	const tick = dur / STEPS;
+	const at = (i: number) => {
+		const t = i / STEPS;
+		const angle = phase + 2 * Math.PI * 2.2 * t; // ~2 vueltas
+		const height = -35 + 80 * t; // de los pies hacia arriba
+		const radius = 26 + 34 * t; // embudo: estrecho abajo, ancho arriba
+		const front = Math.sin(angle); // 1 = delante del rival, -1 = detrás
+		return {
+			x: defender.x + radius * Math.cos(angle),
+			y: defender.y + height,
+			z: defender.behind(-front * 25),
+			scale: 0.2 + 0.08 * front + 0.05 * t,
+			opacity: (front > -0.2 ? 1 : 0.45) * (t > 0.9 ? (1 - t) * 10 : 1),
+		};
+	};
+	let $face = scene.showEffect(SSBX_CHIQUI_FACE, { ...at(0), opacity: 0, time: start },
+		{ ...at(1), time: start + tick }, 'linear');
+	for (let i = 1; i < STEPS; i++) {
+		$face = ssbxThen(scene, $face, SSBX_CHIQUI_FACE, at(i), { ...at(i + 1), time: tick }, 'linear');
+	}
+	// al final se cierra sobre el rival
+	ssbxThen(scene, $face, SSBX_CHIQUI_FACE, at(STEPS), {
+		x: defender.x, y: defender.y + 10, z: defender.behind(-30), scale: 0.15, opacity: 0, time: 220,
+	}, 'accel');
+}
+BattleMoveAnims['chiquitapia'] = {
+	anim(scene, [attacker, defender]) {
+		const DARK = 450; // el campo se oscurece
+		const SPIN = 1500; // duración del tornado
+		const END = DARK + SPIN;
+		scene.backgroundEffect('#000000', END + 350, 0.8);
+		// pulso oscuro que sale del usuario (es un ataque Pulso)
+		scene.showEffect('blackwisp', { x: attacker.x, y: attacker.y, z: attacker.z, scale: 0.4, opacity: 0.7, time: 0 },
+			{ scale: 2.2, opacity: 0, time: DARK }, 'decel');
+		// cuerpo del tornado: dos capas que se alternan para que parezca que gira
+		for (let k = 0; k < 2; k++) {
+			const base = { x: defender.x, y: defender.y + 5, z: defender.behind(k ? -12 : 12) };
+			const $t = scene.showEffect(SSBX_TORNADO, { ...base, y: defender.y - 40, scale: 0.2, xscale: 0.2, opacity: 0, time: DARK },
+				{ ...base, scale: 0.7, xscale: 0.7, opacity: k ? 0.6 : 0.9, time: DARK + 250 }, 'decel');
+			const n = 10;
+			for (let i = 0; i < n; i++) {
+				const wide = (i + k) % 2 ? 0.55 : 0.8;
+				ssbxThen(scene, $t, SSBX_TORNADO, { ...base, scale: 0.7, opacity: k ? 0.6 : 0.9 },
+					{ xscale: wide, time: (SPIN - 450) / n }, 'swing');
+			}
+			ssbxThen(scene, $t, SSBX_TORNADO, { ...base, scale: 0.7, opacity: k ? 0.6 : 0.9 },
+				{ y: defender.y + 5, scale: 0.4, xscale: 0.15, opacity: 0, time: 300 }, 'accel');
+		}
+		// remolinos oscuros
+		for (let i = 0; i < 6; i++) {
+			const t = DARK + 100 + i * 200;
+			const s = i % 2 ? 1 : -1;
+			scene.showEffect('blackwisp', {
+				x: defender.x + s * 45, y: defender.y - 30 + i * 12, z: defender.behind(-s * 20), scale: 0.5, opacity: 0.6, time: t,
+			}, {
+				x: defender.x - s * 45, y: defender.y + i * 14, scale: 0.9, opacity: 0, time: t + 450,
+			}, 'swing');
+		}
+		// las caras, repartidas alrededor del embudo y saliendo una tras otra
+		const FACES = 7;
+		for (let i = 0; i < FACES; i++) {
+			ssbxTornadoFace(scene, defender, (2 * Math.PI * i) / FACES, DARK + i * 90, SPIN - 300 - i * 90);
+		}
+		// el tornado se cierra: golpe oscuro y sacudida
+		scene.showEffect('shadowball', { x: defender.x, y: defender.y, z: defender.z, scale: 0.3, opacity: 0.9, time: END - 80 },
+			{ scale: 1.6, opacity: 0, time: END + 300 }, 'decel');
+		ssbxShake(defender, END - 50, 12);
+	},
+};
