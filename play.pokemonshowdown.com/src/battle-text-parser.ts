@@ -48,6 +48,7 @@ const SSBX_ACTIVATE_TEXT: { [id: string]: string } = {
 	wishmega: "The fervent wishes awakened {POKEMON}'s true power! It Mega Evolved and its moves grew stronger!",
 	cegarro: "{POKEMON} pulled out a knife and approached {TARGET}...",
 	steal: "{POKEMON} stole {TARGET}'s stat changes!",
+	typesteal: "{POKEMON} stole {TARGET}'s {EFFECT} type!",
 	robar: "{TARGET} is weakened! {POKEMON}'s {MOVE} got faster and stronger!",
 	tesiscut: "{POKEMON}'s thesis overwhelmed {TARGET}! It lost a quarter of its HP!",
 	tesispp: "{POKEMON} finished its thesis! Its moves no longer use PP!",
