@@ -573,6 +573,14 @@ export class DexSearch {
 		let buf: SearchRow[] = [];
 		let illegalBuf: SearchRow[] = [];
 		let illegal = this.typedSearch?.illegalReasons;
+		const ssbx = this.typedSearch?.isSSBX ? this.typedSearch : null;
+		if (searchType === 'pokemon' && ssbx && (fType === 'ability' || fType === 'move')) {
+			// SSB X: solo los Pokémon con un set de La cocina que lleve esa habilidad o ese movimiento.
+			const name = fType === 'ability' ? TL(Dex.abilities.get(fId)) : TL(Dex.moves.get(fId));
+			buf.push(['header', `${name}: sets del SSB`]);
+			for (const id of ssbx.ssbxSpeciesWith(fType, fId)) buf.push(['pokemon', id]);
+			return buf;
+		}
 		if (searchType === 'pokemon') {
 			switch (fType) {
 			case 'type':
@@ -1071,6 +1079,17 @@ abstract class BattleTypedSearch<T extends SearchType> {
 		const species = this.dex.species.get(this.species);
 		return sets.filter((s: any) => toID(s.species) === species.id || toID(s.species) === toID(species.baseSpecies));
 	}
+	get isSSBX() {
+		return this.formatType === 'ssbx';
+	}
+	/** SSB X: especies con algún set que lleve ese movimiento o esa habilidad (en cualquiera de sus opciones). */
+	ssbxSpeciesWith(kind: 'move' | 'ability', id: string): ID[] {
+		const want = toID(id);
+		const has = (s: { ability: string, abilities: string[] | null, moves: string[][] }) => kind === 'move' ?
+			s.moves.some(options => options.some(m => toID(m) === want)) :
+			(s.abilities || [s.ability]).some(a => toID(a) === want);
+		return ssbxUnique(this.ssbxSets(true).filter(has).map(s => toID(s.species)));
+	}
 	abstract getTable(): { [id: string]: any };
 	abstract getDefaultResults(): SearchRow[];
 	abstract getBaseResults(): SearchRow[];
@@ -1336,10 +1355,14 @@ class BattlePokemonSearch extends BattleTypedSearch<'pokemon'> {
 				if (this.getTier(species) !== value) return false;
 				break;
 			case 'ability':
-				if (!Dex.hasAbility(species, value)) return false;
+				if (this.formatType === 'ssbx') {
+					if (!this.ssbxSpeciesWith('ability', value).includes(species.id)) return false;
+				} else if (!Dex.hasAbility(species, value)) return false;
 				break;
 			case 'move':
-				if (!this.canLearn(species.id, value as ID)) return false;
+				if (this.formatType === 'ssbx') {
+					if (!this.ssbxSpeciesWith('move', value).includes(species.id)) return false;
+				} else if (!this.canLearn(species.id, value as ID)) return false;
 			}
 		}
 		return true;
