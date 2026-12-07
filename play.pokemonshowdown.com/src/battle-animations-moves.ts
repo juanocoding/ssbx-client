@@ -40336,3 +40336,63 @@ BattleMoveAnims['ragebait'] = {
 		ssbxShake(defender, ANGRY, 6);
 	},
 };
+
+// +Clorodulce - tesis: un libro se abre, absorbe números con una luz y lanza un destello al rival.
+const SSBX_BOOK_CLOSED = ssbxImg(SVG_HEAD + 'viewBox="0 0 100 80" stroke-linejoin="round">' +
+	'<rect x="22" y="8" width="56" height="66" rx="4" fill="#6b3a1f" stroke="#3b1f0f" stroke-width="3"/>' +
+	'<rect x="28" y="8" width="6" height="66" fill="#4a2814"/>' +
+	'<rect x="40" y="24" width="30" height="12" rx="2" fill="#e8c36a" stroke="#9c7a2c" stroke-width="2"/></svg>', 100, 80);
+const SSBX_BOOK_OPEN = ssbxImg(SVG_HEAD + 'viewBox="0 0 120 80" stroke-linejoin="round">' +
+	'<path d="M60 16 Q36 6 8 12 V70 Q36 64 60 74 Q84 64 112 70 V12 Q84 6 60 16 Z" fill="#6b3a1f" stroke="#3b1f0f" stroke-width="3"/>' +
+	'<path d="M60 18 Q38 10 14 15 V64 Q38 59 60 68 Z" fill="#fbf3dc" stroke="#cdbb8e" stroke-width="1.5"/>' +
+	'<path d="M60 18 Q82 10 106 15 V64 Q82 59 60 68 Z" fill="#fbf3dc" stroke="#cdbb8e" stroke-width="1.5"/>' +
+	'<g stroke="#a99a74" stroke-width="2" stroke-linecap="round"><path d="M22 26 H50 M22 34 H48 M22 42 H50 M22 50 H44"/>' +
+	'<path d="M70 26 H98 M72 34 H98 M70 42 H96 M74 50 H98"/></g>' +
+	'<path d="M60 18 V68" stroke="#3b1f0f" stroke-width="2"/></svg>', 120, 80);
+const SSBX_BOOK_LIGHT = ssbxImg(SVG_HEAD + 'viewBox="0 0 100 100"><defs><radialGradient id="g">' +
+	'<stop offset="0" stop-color="#ffffff"/><stop offset=".35" stop-color="#fff3a8" stop-opacity=".85"/>' +
+	'<stop offset="1" stop-color="#ffd84a" stop-opacity="0"/></radialGradient></defs>' +
+	'<circle cx="50" cy="50" r="50" fill="url(#g)"/></svg>', 100, 100);
+const SSBX_GLYPHS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'π', '∑', '%', '√'].map(c => ssbxImg(SVG_HEAD +
+	'viewBox="0 0 40 40"><text x="20" y="30" text-anchor="middle" font-family="Georgia,serif" font-size="30" ' +
+	'font-weight="bold" fill="#fff6c4" stroke="#b8860b" stroke-width="1.2">' + c + '</text></svg>', 40, 40));
+
+BattleMoveAnims['tesis'] = {
+	anim(scene, [attacker, defender]) {
+		const OPEN = 380;
+		const ABSORB_END = 1350;
+		const FLASH = ABSORB_END + 80;
+		const HIT = FLASH + 320;
+		const book = { x: attacker.x, y: attacker.y + 70, z: attacker.behind(-15) };
+		scene.backgroundEffect('#1a1530', HIT + 300, 0.3);
+		// Libro cerrado que aparece y se abre
+		scene.showEffect(SSBX_BOOK_CLOSED, { ...book, scale: 0.2, opacity: 0, time: 0 }, { scale: 0.7, opacity: 1, time: OPEN },
+			'decel', 'fade');
+		const open = scene.showEffect(SSBX_BOOK_OPEN, { ...book, scale: 0.6, opacity: 0, time: OPEN - 40 },
+			{ scale: 0.75, opacity: 1, time: OPEN + 120 }, 'decel');
+		ssbxThen(scene, open, SSBX_BOOK_OPEN, { ...book, scale: 0.75, opacity: 1 },
+			{ scale: 0.8, opacity: 0, time: FLASH + 200 }, 'accel');
+		// Luz que sale de las páginas y crece mientras absorbe
+		scene.showEffect(SSBX_BOOK_LIGHT, { ...book, z: book.z - 5, scale: 0.2, opacity: 0, time: OPEN + 60 },
+			{ scale: 0.9, opacity: 0.9, time: ABSORB_END }, 'linear', 'fade');
+		// Números de alrededor que entran en el libro
+		for (let i = 0; i < 16; i++) {
+			const t = OPEN + 80 + i * 50;
+			const angle = ssbxRand(0, Math.PI * 2);
+			const r = ssbxRand(90, 150);
+			scene.showEffect(SSBX_GLYPHS[i % SSBX_GLYPHS.length], {
+				x: book.x + Math.cos(angle) * r, y: book.y + Math.sin(angle) * r * 0.6, z: book.z,
+				scale: ssbxRand(0.7, 1.1), opacity: 0, time: t,
+			}, {
+				x: book.x, y: book.y, scale: 0.15, opacity: 1, time: t + 420,
+			}, 'accel', 'fade');
+		}
+		// Destello: el libro lanza la luz contra el rival
+		scene.backgroundEffect('#fffbe0', 160, 0.7, FLASH);
+		scene.showEffect(SSBX_BOOK_LIGHT, { ...book, scale: 0.6, opacity: 1, time: FLASH },
+			{ x: defender.x, y: defender.y, z: defender.z, scale: 0.5, opacity: 1, time: HIT }, 'accel', 'explode');
+		scene.showEffect('shine', { x: defender.x, y: defender.y, z: defender.z, scale: 0.4, opacity: 1, time: HIT },
+			{ scale: 2.2, opacity: 0, time: HIT + 350 }, 'decel');
+		ssbxShake(defender, HIT);
+	},
+};

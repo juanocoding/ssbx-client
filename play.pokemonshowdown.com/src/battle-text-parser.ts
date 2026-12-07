@@ -49,6 +49,8 @@ const SSBX_ACTIVATE_TEXT: { [id: string]: string } = {
 	cegarro: "{POKEMON} pulled out a knife and approached {TARGET}...",
 	steal: "{POKEMON} stole {TARGET}'s stat changes!",
 	robar: "{TARGET} is weakened! {POKEMON}'s {MOVE} got faster and stronger!",
+	tesiscut: "{POKEMON}'s thesis overwhelmed {TARGET}! It lost a quarter of its HP!",
+	tesispp: "{POKEMON} finished its thesis! Its moves no longer use PP!",
 };
 /** SSB X: al empezar, en cada turno y al acabar los climas y campos custom. */
 const SSBX_FIELD_TEXT: { [id: string]: { [field: string]: string } } = {
@@ -1380,8 +1382,8 @@ export class BattleTextParser {
 
 			let line1 = this.maybeAbility(effect, pokemon);
 
-			// SSB X: el servidor dice qué ha hecho la habilidad custom ("[ssbxmsg] boost,spa") y aquí se escribe.
-			if (kwArgs.ssbxmsg && effect.startsWith('ability:')) {
+			// SSB X: el servidor dice qué ha hecho la habilidad o el movimiento custom ("[ssbxmsg] boost,spa") y aquí se escribe.
+			if (kwArgs.ssbxmsg && (effect.startsWith('ability:') || effect.startsWith('move:'))) {
 				for (const msg of kwArgs.ssbxmsg.split(',')) {
 					const template = SSBX_ACTIVATE_TEXT[toID(msg)];
 					if (!template) continue;
