@@ -39291,6 +39291,11 @@ export const SSBXFx = {
 		if (args[0] === '-fieldstart' && toID(args[1]).endsWith('wonderroom')) state.icyWonder = !!state.lastWintertide;
 		if (args[0] === '-fieldend' && toID(args[1]).endsWith('wonderroom')) state.icyWonder = false;
 		state.lastWintertide = args[0] === '-activate' && toID(args[2]) === 'abilitywonderwintertide';
+		// Toma Jeito Vagabunda: Wigglytuff megaevolucionado con la Sablenite, detrás de la gema de Mega Sableye.
+		if (args[0] === '-mega' && toID(args[3]) === 'sablenite') {
+			const poke = battle.getPokemon(args[1]);
+			if (poke && toID(poke.speciesForme).startsWith('wigglytuff')) ssbxSableShield(poke);
+		}
 		for (const side of battle.sides) {
 			for (const p of side.active) ssbxApplyAura(p);
 		}
@@ -39381,11 +39386,26 @@ function ssbxSetAura(pokemon: any, css: { [k: string]: string }) {
 	ssbxApplyAura(pokemon);
 }
 function ssbxApplyAura(pokemon: any) {
-	if (pokemon?.sprite && pokemon.ssbxAura) pokemon.sprite.ssbxAura = pokemon.ssbxAura;
-	const $el: JQuery | null = pokemon?.sprite?.$el;
-	if (!pokemon?.ssbxAura || !$el || !$el[0] || ($el[0] as any).ssbxAura === pokemon.ssbxAura) return;
-	$el.css(pokemon.ssbxAura);
-	($el[0] as any).ssbxAura = pokemon.ssbxAura;
+	const sprite = pokemon?.sprite;
+	if (!sprite || !pokemon.ssbxAura) return;
+	// Propiedades "front:..." / "back:...": solo si el sprite se ve de frente (el rival) o de espaldas (el tuyo).
+	const front = !!sprite.isFrontSprite;
+	if (!sprite.ssbxAuraFrom || sprite.ssbxAuraFrom.raw !== pokemon.ssbxAura || sprite.ssbxAuraFrom.front !== front) {
+		const css: { [k: string]: string } = {};
+		for (const k in pokemon.ssbxAura) {
+			if (k.startsWith('front:') || k.startsWith('back:')) {
+				if (k.startsWith('front:') === front) css[k.slice(k.indexOf(':') + 1)] = pokemon.ssbxAura[k];
+			} else {
+				css[k] = pokemon.ssbxAura[k];
+			}
+		}
+		sprite.ssbxAura = css;
+		sprite.ssbxAuraFrom = { raw: pokemon.ssbxAura, front };
+	}
+	const $el: JQuery | null = sprite.$el;
+	if (!$el || !$el[0] || ($el[0] as any).ssbxAura === sprite.ssbxAura) return;
+	$el.css(sprite.ssbxAura);
+	($el[0] as any).ssbxAura = sprite.ssbxAura;
 }
 
 // Gambler's Fallacy: tragaperras (mueble, palanca y símbolos de los rodillos).
@@ -40590,3 +40610,172 @@ BattleMoveAnims['chiquitapia'] = {
 		ssbxShake(defender, END - 50, 12);
 	},
 };
+
+// Dids - Diddy Party (Facade volador): dos manos blancas enguantadas llegan desde los lados, atrapan al rival,
+// lo aprietan y lo sueltan con un golpe de viento.
+const SSBX_GLOVE_PATH = 'fill="#fbfbfd" stroke="#8a94a3" stroke-width="2.5" stroke-linejoin="round"';
+const SSBX_GLOVE_OPEN_SHAPE = '' +
+	`<rect x="2" y="30" width="26" height="44" rx="9" ${SSBX_GLOVE_PATH}/>` +
+	`<path d="M24 32 C40 22 62 22 78 28 L82 74 C64 82 40 82 24 72 Z" ${SSBX_GLOVE_PATH}/>` +
+	`<rect x="62" y="26" width="66" height="13" rx="6.5" ${SSBX_GLOVE_PATH}/>` +
+	`<rect x="66" y="40" width="74" height="13" rx="6.5" ${SSBX_GLOVE_PATH}/>` +
+	`<rect x="66" y="54" width="68" height="13" rx="6.5" ${SSBX_GLOVE_PATH}/>` +
+	`<rect x="62" y="68" width="54" height="12" rx="6" ${SSBX_GLOVE_PATH}/>` +
+	`<path d="M44 30 C50 16 62 6 80 4 C88 4 90 12 84 16 C72 20 64 26 60 34 Z" ${SSBX_GLOVE_PATH}/>` +
+	'<g fill="none" stroke="#c3cad3" stroke-width="2" stroke-linecap="round"><path d="M40 40 Q50 52 40 64"/>' +
+	'<path d="M70 32 v4 M72 46 v4 M72 60 v4"/><path d="M6 40 h18 M6 64 h18"/></g>';
+const SSBX_GLOVE_GRAB_SHAPE = '' +
+	`<rect x="2" y="30" width="26" height="44" rx="9" ${SSBX_GLOVE_PATH}/>` +
+	`<path d="M24 30 C44 18 70 18 88 26 L92 76 C70 86 44 86 24 74 Z" ${SSBX_GLOVE_PATH}/>` +
+	`<path d="M80 22 C100 16 118 22 120 34 C122 42 114 44 108 40 C104 34 94 32 86 34 Z" ${SSBX_GLOVE_PATH}/>` +
+	`<path d="M84 38 C106 32 126 40 126 54 C126 62 116 62 112 56 C108 50 98 48 88 50 Z" ${SSBX_GLOVE_PATH}/>` +
+	`<path d="M84 54 C104 50 122 58 120 70 C118 78 108 76 106 70 C102 66 94 64 86 66 Z" ${SSBX_GLOVE_PATH}/>` +
+	`<path d="M80 68 C96 68 110 74 106 84 C104 90 96 88 94 84 C90 80 86 80 80 80 Z" ${SSBX_GLOVE_PATH}/>` +
+	`<path d="M44 28 C52 14 66 6 82 6 C90 8 90 16 84 18 C72 22 64 28 62 36 Z" ${SSBX_GLOVE_PATH}/>` +
+	'<g fill="none" stroke="#c3cad3" stroke-width="2" stroke-linecap="round"><path d="M40 40 Q50 52 40 64"/>' +
+	'<path d="M6 40 h18 M6 64 h18"/></g>';
+/** Guante mirando a la derecha (mano izquierda) o volteado (mano derecha): el ancho negativo no voltea los efectos. */
+const ssbxGlove = (shape: string, flip: boolean) => ssbxImg(SVG_HEAD + 'viewBox="0 0 150 100">' +
+	(flip ? `<g transform="translate(150 0) scale(-1 1)">${shape}</g>` : shape) + '</svg>', 150, 100);
+const SSBX_GLOVES = {
+	open: [ssbxGlove(SSBX_GLOVE_OPEN_SHAPE, false), ssbxGlove(SSBX_GLOVE_OPEN_SHAPE, true)],
+	grab: [ssbxGlove(SSBX_GLOVE_GRAB_SHAPE, false), ssbxGlove(SSBX_GLOVE_GRAB_SHAPE, true)],
+};
+BattleMoveAnims['diddyparty'] = {
+	anim(scene, [attacker, defender]) {
+		const IN = 520; // llegan las manos
+		const GRAB = IN + 120; // se cierran
+		const HOLD = 520; // lo aprietan
+		const OUT = GRAB + HOLD;
+		scene.backgroundEffect('#c9ecff', OUT + 300, 0.25);
+		for (const s of [-1, 1]) { // -1: mano izquierda (apunta a la derecha), 1: mano derecha (volteada)
+			const open = SSBX_GLOVES.open[s < 0 ? 0 : 1];
+			const grab = SSBX_GLOVES.grab[s < 0 ? 0 : 1];
+			const y = defender.y + 8;
+			const z = defender.behind(-15);
+			const sc = 0.8;
+			const from = { x: defender.x + s * 270, y: y + 60, z, scale: sc, opacity: 0 };
+			const near = { x: defender.x + s * 88, y, z, scale: sc, opacity: 1 };
+			const $open = scene.showEffect(open, { ...from, time: 0 }, { ...near, time: IN }, 'decel');
+			ssbxThen(scene, $open, open, near, { opacity: 0, time: 120 }, 'linear');
+			// cerradas sobre el rival: aprietan (laten) y luego se abren hacia fuera
+			const held = { x: defender.x + s * 50, y, z, scale: sc, opacity: 1 };
+			const $grab = scene.showEffect(grab, { ...near, opacity: 0, time: IN }, { ...held, time: GRAB }, 'accel');
+			for (let i = 0; i < 4; i++) {
+				const squeeze = i % 2 ? 0 : 10;
+				ssbxThen(scene, $grab, grab, held, { x: held.x - s * squeeze, time: HOLD / 4 }, 'swing');
+			}
+			ssbxThen(scene, $grab, grab, held, { x: defender.x + s * 150, y: y + 70, opacity: 0, time: 320 }, 'decel');
+		}
+		// el rival, atrapado, se sacude entre las manos
+		ssbxShake(defender, GRAB, 6);
+		defender.anim({ y: defender.y + 12, time: 120 }, 'decel');
+		defender.anim({ y: defender.y, time: 120 }, 'accel');
+		// al soltarlo: golpe de viento con plumas
+		scene.showEffect('impact', { x: defender.x, y: defender.y, z: defender.z, scale: 0.4, opacity: 1, time: OUT - 60 },
+			{ scale: 1.6, opacity: 0, time: OUT + 220 }, 'decel');
+		scene.showEffect('wisp', { x: defender.x, y: defender.y, z: defender.z, scale: 0.6, opacity: 0.8, time: OUT - 60 },
+			{ scale: 2.4, opacity: 0, time: OUT + 360 }, 'decel');
+		for (let i = 0; i < 6; i++) {
+			const a = (i / 6) * 2 * Math.PI;
+			scene.showEffect('feather', {
+				x: defender.x, y: defender.y + 10, z: defender.z, scale: 0.12, opacity: 1, time: OUT,
+			}, {
+				x: defender.x + Math.cos(a) * 90, y: defender.y + 10 + Math.sin(a) * 50, scale: 0.25, opacity: 0, time: OUT + 500,
+			}, 'decel');
+		}
+	},
+};
+
+// Kuro - Weather Blessing: un aura azul envuelve al Pokémon, da un resplandor y desaparece.
+const SSBX_AURA_BLUE = ssbxAura('#1a73ff');
+SSBX_ABILITY_FX['weatherblessing'] = (scene, poke, foe, { args }) => {
+	if (!scene.animating || args[0] !== '-activate') return;
+	// el propio sprite brilla en azul (aura pegada a su silueta) y se apaga al final
+	const $el: JQuery | null = poke.$el;
+	if ($el?.[0]) {
+		if (!document.getElementById('ssbx-blessed-style')) {
+			const style = document.createElement('style');
+			style.id = 'ssbx-blessed-style';
+			style.textContent = '@keyframes ssbx-blessed{0%{filter:none}30%{filter:drop-shadow(0 0 5px #1a73ff) ' +
+				'drop-shadow(0 0 14px #1a73ff)}60%{filter:drop-shadow(0 0 7px #9fdcff) drop-shadow(0 0 20px #1a73ff) ' +
+				'brightness(1.55)}100%{filter:none}}';
+			document.head.appendChild(style);
+		}
+		$el.css('animation', 'none');
+		void ($el[0] as HTMLElement).offsetWidth;
+		$el.css('animation', `ssbx-blessed 1500ms ease-out ${Math.max(0, scene.timeOffset)}ms both`);
+	}
+	const at = (t: number, extra: { [k: string]: number } = {}) => ({ x: poke.x, y: poke.y, z: poke.behind(-5), time: t, ...extra });
+	// el aura se cierra alrededor del Pokémon
+	const $aura = scene.showEffect(SSBX_AURA_BLUE, at(0, { scale: 2.8, opacity: 0 }), at(450, { scale: 1.5, opacity: 1 }), 'decel');
+	ssbxThen(scene, $aura, SSBX_AURA_BLUE, at(0, { scale: 1.5, opacity: 1 }), { scale: 1.7, time: 450 }, 'swing');
+	ssbxThen(scene, $aura, SSBX_AURA_BLUE, at(0, { scale: 1.7, opacity: 1 }), { scale: 1.2, opacity: 0, time: 400 }, 'accel');
+	// lucecitas azules que giran alrededor mientras lo envuelve
+	for (let i = 0; i < 8; i++) {
+		const a = (i / 8) * 2 * Math.PI;
+		scene.showEffect('waterwisp', {
+			x: poke.x + Math.cos(a) * 80, y: poke.y + Math.sin(a) * 35, z: poke.z, scale: 0.25, opacity: 0, time: i * 40,
+		}, {
+			x: poke.x + Math.cos(a + 2) * 30, y: poke.y + 10 + Math.sin(a + 2) * 15, scale: 0.15, opacity: 0.9, time: 420 + i * 40,
+		}, 'decel', 'fade');
+	}
+	// resplandor
+	scene.showEffect('shine', at(500, { y: poke.y + 15, scale: 0.3, opacity: 1 }), { scale: 2.2, opacity: 0, time: 950 }, 'decel');
+	scene.showEffect('shine', at(620, { x: poke.x - 25, y: poke.y + 35, scale: 0.2, opacity: 1 }), { scale: 0.9, opacity: 0, time: 950 }, 'decel');
+	scene.showEffect('shine', at(700, { x: poke.x + 25, y: poke.y + 5, scale: 0.2, opacity: 1 }), { scale: 0.9, opacity: 0, time: 1000 }, 'decel');
+	scene.backgroundEffect('#9fd6ff', 600, 0.3, 450);
+};
+
+// StevenCox - Battle Bond en Greninja-Mega: estalla un aura roja potente y se le queda puesta.
+SSBX_ABILITY_FX['battlebond'] = (scene, poke, foe, { args, pokemon }) => {
+	if (args[0] !== '-activate') return;
+	ssbxSetAura(pokemon, { filter: 'drop-shadow(0 0 5px #ff2a1a) drop-shadow(0 0 12px #ff2a1a) drop-shadow(0 0 22px #b30000)' });
+	if (!scene.animating) return;
+	scene.backgroundEffect('#ff1a00', 700, 0.35);
+	for (let i = 0; i < 4; i++) {
+		scene.showEffect(SSBX_AURA_RED, {
+			x: poke.x, y: poke.y, z: poke.behind(-5), scale: 0.5, opacity: 0, time: i * 170,
+		}, {
+			scale: 2.6, opacity: 1, time: i * 170 + 450,
+		}, 'decel', 'fade');
+	}
+	for (let i = 0; i < 10; i++) {
+		const a = (i / 10) * 2 * Math.PI;
+		scene.showEffect('flareball', {
+			x: poke.x + Math.cos(a) * 20, y: poke.y + Math.sin(a) * 15, z: poke.z, scale: 0.3, opacity: 0.9, time: 150 + i * 25,
+		}, {
+			x: poke.x + Math.cos(a) * 110, y: poke.y + 30 + Math.sin(a) * 60, scale: 0.6, opacity: 0, time: 650 + i * 25,
+		}, 'decel');
+	}
+	poke.anim({ y: poke.y + 10, time: 150 }, 'decel');
+	poke.anim({ y: poke.y, time: 150 }, 'accel');
+};
+
+// Luna - Toma Jeito Vagabunda: al megaevolucionar con la Sablenite, Wigglytuff lleva la gema gigante de
+// Mega Sableye sin taparse: de espaldas (tu Pokémon) la sostiene delante, hacia el rival, y asoma alrededor de él;
+// de frente (el rival) la sujeta a un lado. Va como fondo del sprite (debajo del dibujo), así se mueve con él.
+const SSBX_SABLE_GEM = ssbxImg(SVG_HEAD + 'viewBox="0 0 120 110"><defs><radialGradient id="g" cx=".42" cy=".38" r=".7">' +
+	'<stop offset="0" stop-color="#ff9fb4"/><stop offset=".35" stop-color="#ef2652"/><stop offset=".8" stop-color="#9c0028"/>' +
+	'<stop offset="1" stop-color="#5c0016"/></radialGradient></defs>' +
+	'<path d="M30 4 H90 L116 30 V72 L90 106 H30 L4 72 V30 Z" fill="url(#g)" fill-opacity=".93" stroke="#4a0010" ' +
+	'stroke-width="3" stroke-linejoin="round"/>' +
+	'<path d="M44 26 H76 L92 42 V64 L76 82 H44 L28 64 V42 Z" fill="#ff5a7a" fill-opacity=".45" stroke="#ffc2cf" ' +
+	'stroke-opacity=".8" stroke-width="2" stroke-linejoin="round"/>' +
+	'<path d="M30 4 L44 26 M90 4 L76 26 M116 30 L92 42 M116 72 L92 64 M90 106 L76 82 M30 106 L44 82 M4 72 L28 64 ' +
+	'M4 30 L28 42" stroke="#ffb3c3" stroke-opacity=".6" stroke-width="2"/>' +
+	'<ellipse cx="48" cy="36" rx="12" ry="6" fill="#fff" fill-opacity=".55" transform="rotate(-20 48 36)"/>' +
+	'<ellipse cx="86" cy="88" rx="5" ry="3" fill="#fff" fill-opacity=".35"/></svg>', 120, 110);
+function ssbxSableShield(pokemon: any) {
+	ssbxSetAura(pokemon, {
+		'background': `url("${SSBX_SABLE_GEM.url}") no-repeat`,
+		// el relleno (con margen negativo) agranda la caja sin mover el sprite, para que la gema quepa
+		'padding': '28px',
+		'margin': '-28px',
+		'back:background-position': 'center 38%',
+		'back:background-size': '78% auto',
+		'front:background-position': '4% 72%',
+		'front:background-size': '46% auto',
+		'filter': 'drop-shadow(0 0 3px rgba(239,38,82,.5))',
+	});
+}
