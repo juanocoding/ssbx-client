@@ -2590,6 +2590,9 @@ export class PokemonSprite extends Sprite {
 		let doCry = false;
 		let skipAnim = !pokemon.isActive();
 		const scene = this.scene;
+		// SSB X: cambios de forma con animación propia (sin la de megaevolución). Ver SSBXFx.formeReveal.
+		const ssbxReveal = useSpeciesAnim && !skipAnim && SSBXFx.ownFormeAnim(pokemon, speciesid);
+		if (ssbxReveal) skipAnim = true;
 		if (useSpeciesAnim && !skipAnim) {
 			if (speciesid === 'kyogreprimal') {
 				BattleOtherAnims.primalalpha.anim(scene, [this]);
@@ -2631,6 +2634,7 @@ export class PokemonSprite extends Sprite {
 			this.$el = $newEl;
 			if (this.ssbxAura) this.$el.css(this.ssbxAura); // SSB X: auras fijas
 			this.animReset();
+			if (ssbxReveal) SSBXFx.formeReveal(scene, this, speciesid);
 		} else {
 			this.$el.animate(this.scene.pos({
 				x: this.x,

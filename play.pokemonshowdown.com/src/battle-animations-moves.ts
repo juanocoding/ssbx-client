@@ -39301,14 +39301,29 @@ export const SSBXFx = {
 			const poke = battle.getPokemon(args[1]);
 			if (poke) poke.ssbxAntiheroe = true;
 		}
+		// It's Dark and Hell Is Hot: Moltres / Moltres-Galar siguen con la habilidad al cambiar de forma.
+		if (args[0] === '-activate' && toID(args[2]) === 'abilityitsdarkandhellishot') {
+			const poke = battle.getPokemon(args[1]);
+			if (poke) poke.ssbxHellHot = true;
+		}
 		if (args[0] === 'detailschange') {
 			const poke = battle.getPokemon(args[1]);
 			if (poke?.ssbxAntiheroe) poke.ability = poke.baseAbility = 'Antiheroe';
+			if (poke?.ssbxHellHot) poke.ability = poke.baseAbility = "It's Dark and Hell Is Hot";
 		}
 		for (const side of battle.sides) {
 			for (const p of side.active) ssbxApplyAura(p);
 		}
 		SSBXFx.updateField(battle);
+	},
+	/** Cambios de forma con animación propia: el "-activate" de antes esconde el sprite y formeReveal lo enseña. */
+	ownFormeAnim(pokemon: any, speciesid: string) {
+		return !!pokemon?.ssbxHellHot && (speciesid === 'moltres' || speciesid === 'moltresgalar');
+	},
+	/** Ya con el sprite nuevo (escondido): la bola de fuego / la esfera oscura estalla y aparece la nueva forma. */
+	formeReveal(scene: SSBXScene, poke: SSBXSprite, speciesid: string) {
+		ssbxEnsureStyle();
+		ssbxHellHotReveal(scene, poke, speciesid === 'moltres');
 	},
 	updateField(battle: any) {
 		const scene = battle.scene;
@@ -40880,4 +40895,271 @@ SSBX_ABILITY_FX['antiheroe'] = (scene, poke, foe, { args, kwArgs, battle }) => {
 		ssbxShake(target, 0, 8);
 		scene.showEffect('shine', at(950, { y: poke.y + 30, scale: 0.2, opacity: 1 }), { scale: 0.8, opacity: 0, time: 1200 }, 'decel');
 	}
+};
+
+// GhiteOff - It's Dark and Hell Is Hot. Moltres-Galar con Fiery Dance: una bola de fuego lo envuelve y desaparece
+// dentro; al estallar sale Moltres. Moltres con Fiery Wrath: una esfera negra se lo traga y al estallar vuelve
+// Moltres-Galar. Lo primero va con el "-activate"; la explosión, con el "detailschange" (SSBXFx.formeReveal).
+const SSBX_FIRE_SPHERE = ssbxImg(SVG_HEAD + 'viewBox="0 0 100 100"><defs><radialGradient id="g" cx=".5" cy=".5" r=".5">' +
+	'<stop offset="0" stop-color="#fff6c8"/><stop offset=".35" stop-color="#ffc21a"/><stop offset=".75" stop-color="#ff5a00"/>' +
+	'<stop offset="1" stop-color="#c81e00" stop-opacity=".85"/></radialGradient></defs>' +
+	'<circle cx="50" cy="50" r="47" fill="url(#g)"/></svg>', 100, 100);
+const SSBX_DARK_SPHERE = ssbxImg(SVG_HEAD + 'viewBox="0 0 100 100"><defs><radialGradient id="g" cx=".45" cy=".4" r=".62">' +
+	'<stop offset="0" stop-color="#3a1452"/><stop offset=".6" stop-color="#12001c"/><stop offset="1" stop-color="#000"/>' +
+	'</radialGradient></defs><circle cx="50" cy="50" r="46" fill="url(#g)" stroke="#7b2cbf" stroke-width="3" ' +
+	'stroke-opacity=".8"/><ellipse cx="36" cy="32" rx="12" ry="7" fill="#c77dff" fill-opacity=".25" ' +
+	'transform="rotate(-25 36 32)"/></svg>', 100, 100);
+const ssbxHellHotAt = (poke: SSBXSprite, t: number, extra: { [k: string]: number } = {}) =>
+	({ x: poke.x, y: poke.y, z: poke.behind(-5), time: t, ...extra });
+SSBX_ABILITY_FX['itsdarkandhellishot'] = (scene, poke, foe, { args, kwArgs }) => {
+	if (!scene.animating || args[0] !== '-activate') return;
+	const fire = String(toID(kwArgs.ssbxmsg)) === 'tomoltres';
+	scene.backgroundEffect(fire ? '#4a0e00' : '#0a0010', 1000, 0.45);
+	// llamas (o sombras) que giran hacia él...
+	for (let i = 0; i < 12; i++) {
+		const a = (i / 12) * 2 * Math.PI;
+		scene.showEffect(fire ? (i % 2 ? 'fireball' : 'flareball') : (i % 2 ? 'blackwisp' : 'shadowball'), {
+			x: poke.x + Math.cos(a) * 110, y: poke.y + Math.sin(a) * 70, z: poke.z, scale: 0.5, opacity: 0, time: i * 35,
+		}, {
+			x: poke.x + Math.cos(a + 1.6) * 10, y: poke.y + Math.sin(a + 1.6) * 8, scale: 0.2, opacity: 1, time: 380 + i * 35,
+		}, 'decel', 'fade');
+	}
+	// ...y la bola lo envuelve mientras él desaparece dentro.
+	scene.showEffect(fire ? SSBX_AURA_FIRE : SSBX_AURA_DARK, ssbxHellHotAt(poke, 250, { scale: 1, opacity: 0 }),
+		ssbxHellHotAt(poke, 750, { scale: 2.3, opacity: 0.8 }), 'decel', 'fade');
+	scene.showEffect(fire ? SSBX_FIRE_SPHERE : SSBX_DARK_SPHERE, ssbxHellHotAt(poke, 250, { scale: 0.2, opacity: 0 }),
+		ssbxHellHotAt(poke, 750, { scale: 1, opacity: 1 }), 'decel');
+	poke.delay(350).anim({ opacity: 0, scale: 0.6, time: 400 }, 'accel');
+};
+function ssbxHellHotReveal(scene: SSBXScene, poke: SSBXSprite, fire: boolean) {
+	if (!scene.animating) return;
+	const sphere = fire ? SSBX_FIRE_SPHERE : SSBX_DARK_SPHERE;
+	const BOOM = 260;
+	// la bola tiembla, se hincha y revienta
+	const $s = scene.showEffect(sphere, ssbxHellHotAt(poke, 0, { scale: 1, opacity: 1 }),
+		ssbxHellHotAt(poke, BOOM - 120, { x: poke.x + 4, scale: 1.05, opacity: 1 }), 'swing');
+	ssbxThen(scene, $s, sphere, ssbxHellHotAt(poke, 0, { x: poke.x + 4, scale: 1.05, opacity: 1 }),
+		{ x: poke.x, scale: 1.2, time: 120 }, 'swing');
+	ssbxThen(scene, $s, sphere, ssbxHellHotAt(poke, 0, { scale: 1.2, opacity: 1 }), { scale: 2.4, opacity: 0, time: 260 }, 'decel');
+	scene.showEffect(fire ? SSBX_AURA_FIRE : SSBX_AURA_DARK, ssbxHellHotAt(poke, BOOM, { scale: 1, opacity: 1 }),
+		{ scale: 3.4, opacity: 0, time: BOOM + 500 }, 'decel');
+	scene.showEffect('shine', ssbxHellHotAt(poke, BOOM, { scale: 0.5, opacity: 1 }), { scale: 2.4, opacity: 0, time: BOOM + 400 }, 'decel');
+	for (let i = 0; i < 14; i++) {
+		const a = (i / 14) * 2 * Math.PI;
+		scene.showEffect(fire ? (i % 2 ? 'fireball' : 'flareball') : (i % 2 ? 'blackwisp' : 'purplewisp'), {
+			x: poke.x, y: poke.y, z: poke.z, scale: 0.35, opacity: 1, time: BOOM + i * 10,
+		}, {
+			x: poke.x + Math.cos(a) * 140, y: poke.y + Math.sin(a) * 85, scale: 0.7, opacity: 0, time: BOOM + 480 + i * 10,
+		}, 'decel');
+	}
+	scene.backgroundEffect(fire ? '#ffb347' : '#2a0a3d', 450, fire ? 0.45 : 0.6, BOOM);
+	// la nueva forma sale de la explosión
+	poke.$el.css('opacity', 0);
+	poke.delay(scene.timeOffset + BOOM).anim({ opacity: 1, scale: 1.15, time: 200 }, 'decel').anim({ time: 200 }, 'accel');
+}
+
+// Low - Sweep Up: las lanzas de Escavalier barren el suelo (piedras, púas, telarañas...) y lanzan la basura al rival.
+const SSBX_LANCE = ssbxImg(SVG_HEAD + 'viewBox="0 0 160 40"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1">' +
+	'<stop offset="0" stop-color="#f4f7fb"/><stop offset=".45" stop-color="#aab3c0"/><stop offset="1" stop-color="#5d6674"/>' +
+	'</linearGradient></defs><rect x="0" y="15" width="34" height="10" rx="3" fill="#7a4a2a" stroke="#3d2412" stroke-width="2"/>' +
+	'<ellipse cx="38" cy="20" rx="6" ry="18" fill="url(#g)" stroke="#3b414b" stroke-width="2"/>' +
+	'<path d="M40 4 L158 20 L40 36 Z" fill="url(#g)" stroke="#3b414b" stroke-width="2" stroke-linejoin="round"/>' +
+	'<path d="M60 9 L150 20" stroke="#fff" stroke-opacity=".7" stroke-width="2"/>' +
+	'<path d="M70 9.5 V30.5" stroke="#b3122b" stroke-width="5"/></svg>', 160, 40);
+BattleMoveAnims['sweepup'] = {
+	anim(scene, [attacker, defender]) {
+		const gy = attacker.y - 42;
+		const gz = attacker.behind(-25);
+		const junk = ['rock1', 'caltrop', 'poisoncaltrop', 'rock2', 'web', 'rock3', 'caltrop', 'rock1'];
+		const PILE = 620;
+		const THROW = 760;
+		// la basura que había en el suelo...
+		const pieces = junk.map((fx, i) => {
+			const from = { x: attacker.x + (i - 3.5) * 26 + ssbxRand(-6, 6), y: gy + ssbxRand(-6, 6), z: gz };
+			const scale = fx === 'web' ? 0.35 : 0.22;
+			const $p = scene.showEffect(fx, { ...from, scale, opacity: 0, time: 0 }, { opacity: 1, time: 150 }, 'linear');
+			return { $p, fx, from, scale };
+		});
+		// ...las dos lanzas la barren hacia el centro, levantando polvo...
+		const lanceAt = { y: gy + 6, z: gz, scale: 0.55, opacity: 1 };
+		scene.showEffect(SSBX_LANCE, { ...lanceAt, x: attacker.x - 120, opacity: 0, time: 120 }, {
+			x: attacker.x - 25, opacity: 1, time: PILE,
+		}, 'swing', 'fade', { transform: 'rotate(10deg)' });
+		scene.showEffect(SSBX_LANCE, { ...lanceAt, x: attacker.x + 120, opacity: 0, time: 120 }, {
+			x: attacker.x + 25, opacity: 1, time: PILE,
+		}, 'swing', 'fade', { transform: 'scaleX(-1) rotate(10deg)' });
+		for (let i = 0; i < 6; i++) {
+			const side = i % 2 ? 1 : -1;
+			scene.showEffect('mudwisp', {
+				x: attacker.x + side * (100 - i * 12), y: gy, z: gz, scale: 0.25, opacity: 0.6, time: 200 + i * 60,
+			}, {
+				x: attacker.x + side * (70 - i * 12), y: gy + 25, scale: 0.6, opacity: 0, time: 600 + i * 60,
+			}, 'decel');
+		}
+		pieces.forEach(({ $p, fx, from, scale }) => {
+			const pile = { x: attacker.x + ssbxRand(-12, 12), y: gy + ssbxRand(0, 10), z: gz, scale, opacity: 1 };
+			ssbxThen(scene, $p, fx, { ...from, scale, opacity: 1 }, { ...pile, time: PILE - 150 }, 'accel');
+		});
+		// ...y la lanzan al rival de un golpe.
+		attacker.delay(PILE).anim({ y: attacker.y + 14, time: 120 }, 'decel').anim({ time: 150 }, 'accel');
+		pieces.forEach(({ $p, fx, scale }, i) => {
+			const dest = {
+				x: defender.x + ssbxRand(-30, 30), y: defender.y + ssbxRand(-20, 25), z: defender.behind(-5), scale: scale * 1.3,
+			};
+			ssbxThen(scene, $p, fx, { x: attacker.x, y: gy + 5, z: gz, scale, opacity: 1 }, { time: THROW - PILE + i * 35 }, 'linear');
+			ssbxThen(scene, $p, fx, { x: attacker.x, y: gy + 5, z: gz, scale, opacity: 1 }, { ...dest, time: 340 }, 'ballistic', 'fade');
+		});
+		const HIT = THROW + 340;
+		for (let i = 0; i < 3; i++) {
+			scene.showEffect('impact', {
+				x: defender.x + (i - 1) * 25, y: defender.y + ssbxRand(-10, 15), z: defender.z, scale: 0.5, opacity: 0.8, time: HIT + i * 90,
+			}, {
+				scale: 1, opacity: 0, time: HIT + i * 90 + 250,
+			}, 'decel');
+		}
+		ssbxShake(defender, HIT, 8);
+	},
+};
+
+// JereRetorno - Nuh-Huh: un tornado con niebla recorre todo el campo y se lo lleva todo.
+const SSBX_NUH_TORNADO = ssbxImg(SVG_HEAD + 'viewBox="0 0 120 200"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="0">' +
+	'<stop offset="0" stop-color="#c9d3df" stop-opacity=".35"/><stop offset=".5" stop-color="#f2f6fb" stop-opacity=".9"/>' +
+	'<stop offset="1" stop-color="#9fadbd" stop-opacity=".4"/></linearGradient></defs>' +
+	'<path d="M4 8 Q60 -6 116 8 Q96 70 74 120 Q66 160 62 198 Q56 198 54 198 Q50 160 44 120 Q24 70 4 8 Z" fill="url(#g)"/>' +
+	'<g fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="3" stroke-linecap="round">' +
+	'<path d="M10 16 Q60 30 110 14"/><path d="M20 46 Q60 60 100 42"/><path d="M30 78 Q60 90 88 74"/>' +
+	'<path d="M40 110 Q60 120 78 106"/><path d="M48 142 Q60 150 70 140"/><path d="M54 172 Q60 178 66 170"/></g></svg>', 120, 200);
+const SSBX_FOG_PUFF = ssbxImg(SVG_HEAD + 'viewBox="0 0 100 100"><defs><radialGradient id="g">' +
+	'<stop offset="0" stop-color="#f4f7fa" stop-opacity=".95"/><stop offset=".55" stop-color="#dde4ec" stop-opacity=".6"/>' +
+	'<stop offset="1" stop-color="#c9d3df" stop-opacity="0"/></radialGradient></defs><circle cx="50" cy="50" r="50" fill="url(#g)"/></svg>', 100, 100);
+BattleMoveAnims['nuhhuh'] = {
+	anim(scene, [attacker]) {
+		ssbxEnsureStyle();
+		const poke = ssbxPokemonOf(scene, attacker);
+		const foe = poke?.side?.foe?.active?.find((p: any) => p && !p.fainted)?.sprite || null;
+		const a = { x: attacker.x, y: attacker.y, z: attacker.z };
+		const b = foe ? { x: foe.x, y: foe.y, z: foe.z } : { x: -attacker.x, y: attacker.y + 50, z: 200 };
+		const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2 };
+		scene.backgroundEffect('#cfd8e3', 1700, 0.45);
+		// niebla que cubre todo el campo
+		for (let i = 0; i < 10; i++) {
+			const t = i / 9;
+			const at = { x: a.x + (b.x - a.x) * t + ssbxRand(-40, 40), y: a.y + (b.y - a.y) * t - 20, z: a.z + (b.z - a.z) * t };
+			scene.showEffect(SSBX_FOG_PUFF, { ...at, scale: 0.8, opacity: 0, time: i * 50 }, {
+				x: at.x + ssbxRand(-60, 60), scale: 1.8, opacity: 0.8, time: 600 + i * 50,
+			}, 'decel', 'fade');
+		}
+		// el tornado: sale del usuario, cruza al lado rival y vuelve al centro (gira con el CSS)
+		const tw = { scale: 0.9, opacity: 0.95 };
+		const spin = { animation: 'ssbx-tornado .22s linear infinite' };
+		const style = 'ssbx-tornado-style';
+		if (!document.getElementById(style)) {
+			const el = document.createElement('style');
+			el.id = style;
+			el.textContent = '@keyframes ssbx-tornado{0%{transform:scaleX(1) skewX(0)}25%{transform:scaleX(.55) skewX(6deg)}' +
+				'50%{transform:scaleX(-1) skewX(0)}75%{transform:scaleX(-.55) skewX(-6deg)}100%{transform:scaleX(1) skewX(0)}}';
+			document.head.appendChild(el);
+		}
+		const $t = scene.showEffect(SSBX_NUH_TORNADO, { ...a, y: a.y + 30, scale: 0.2, opacity: 0, time: 100 }, {
+			...a, y: a.y + 30, ...tw, time: 400,
+		}, 'decel', undefined, spin);
+		ssbxThen(scene, $t, SSBX_NUH_TORNADO, { ...a, y: a.y + 30, ...tw }, { ...b, y: b.y + 30, time: 450 }, 'swing');
+		ssbxThen(scene, $t, SSBX_NUH_TORNADO, { ...b, y: b.y + 30, ...tw }, { ...mid, y: mid.y + 30, scale: 1.2, time: 400 }, 'swing');
+		ssbxThen(scene, $t, SSBX_NUH_TORNADO, { ...mid, y: mid.y + 30, ...tw, scale: 1.2 }, { scale: 1.6, opacity: 0, time: 350 }, 'decel');
+		// remolinos de viento alrededor del tornado
+		for (let i = 0; i < 12; i++) {
+			const t = 200 + i * 80;
+			const k = Math.min(1, i / 6);
+			const cx = i < 6 ? a.x + (b.x - a.x) * k : b.x + (mid.x - b.x) * (i - 6) / 6;
+			const cz = i < 6 ? a.z + (b.z - a.z) * k : b.z + (mid.z - b.z) * (i - 6) / 6;
+			const cy = i < 6 ? a.y + (b.y - a.y) * k : b.y + (mid.y - b.y) * (i - 6) / 6;
+			scene.showEffect('wisp', { x: cx - 50, y: cy, z: cz, scale: 0.6, opacity: 0.7, time: t }, {
+				x: cx + 50, y: cy + 60, scale: 0.2, opacity: 0, time: t + 300,
+			}, 'swing');
+		}
+		// los dos Pokémon se tambalean con el viento
+		ssbxShake(attacker, 300, 6);
+		if (foe) ssbxShake(foe, 650, 6);
+	},
+};
+
+// Corazones - Espada del Lago: Excalibur sale del lago envuelta en un aura, sube brillando y vuela contra el rival
+// con un corte en cruz.
+const SSBX_EXCALIBUR = ssbxImg(SVG_HEAD + 'viewBox="0 0 60 220"><defs><linearGradient id="b" x1="0" x2="1">' +
+	'<stop offset="0" stop-color="#cfe9ff"/><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#8fb3d9"/></linearGradient>' +
+	'<linearGradient id="h" x1="0" x2="1"><stop offset="0" stop-color="#b8860b"/><stop offset=".5" stop-color="#ffe27a"/>' +
+	'<stop offset="1" stop-color="#b8860b"/></linearGradient></defs>' +
+	'<path d="M30 2 L38 20 V150 H22 V20 Z" fill="url(#b)" stroke="#5b7ea6" stroke-width="1.5" stroke-linejoin="round"/>' +
+	'<path d="M30 12 V146" stroke="#9cc4ec" stroke-width="1.5"/>' +
+	'<path d="M4 150 Q30 142 56 150 V158 Q30 152 4 158 Z" fill="url(#h)" stroke="#7a5a10" stroke-width="1.5"/>' +
+	'<circle cx="30" cy="154" r="5" fill="#2f6bff" stroke="#bfe0ff" stroke-width="1.5"/>' +
+	'<rect x="25" y="158" width="10" height="44" rx="3" fill="#3a2a6e" stroke="#1d1440"/>' +
+	'<path d="M25 168 L35 164 M25 178 L35 174 M25 188 L35 184 M25 198 L35 194" stroke="#ffd24a" stroke-width="1.5"/>' +
+	'<circle cx="30" cy="208" r="8" fill="url(#h)" stroke="#7a5a10" stroke-width="1.5"/></svg>', 60, 220);
+const SSBX_AURA_LAKE = ssbxAura('#5fc8ff');
+const SSBX_GOLD_SLASH = ssbxImg(SVG_HEAD + 'viewBox="0 0 40 200"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1">' +
+	'<stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fffbe6"/>' +
+	'<stop offset="1" stop-color="#8fd3ff" stop-opacity="0"/></linearGradient></defs>' +
+	'<path d="M20 0 C36 60 36 140 20 200 C28 140 28 60 20 0 Z" fill="url(#g)" stroke="#ffd84a" stroke-width="2"/></svg>', 40, 200);
+BattleMoveAnims['espadadellago'] = {
+	anim(scene, [attacker, defender]) {
+		const glow = { filter: 'drop-shadow(0 0 5px #bfe8ff) drop-shadow(0 0 14px #ffd84a)' };
+		const RISE = 650;
+		const LAUNCH = 1000;
+		const HIT = LAUNCH + 260;
+		scene.backgroundEffect('#06122e', HIT + 300, 0.5);
+		// el lago a los pies del usuario
+		const feet = { x: attacker.x, y: attacker.y - 40, z: attacker.behind(-20) };
+		for (let i = 0; i < 3; i++) {
+			scene.showEffect('waterwisp', { ...feet, scale: 0.4, opacity: 0.8, time: i * 120 }, {
+				scale: 1.6 + i * 0.3, yscale: 0.4, opacity: 0, time: 500 + i * 120,
+			}, 'decel');
+		}
+		// la espada sale del agua y sube con su aura...
+		const sword = { x: attacker.x, z: attacker.behind(-20), scale: 0.6, opacity: 1 };
+		const $sw = scene.showEffect(SSBX_EXCALIBUR, { ...sword, y: attacker.y - 70, opacity: 0, time: 150 }, {
+			...sword, y: attacker.y + 70, time: RISE,
+		}, 'decel', undefined, glow);
+		ssbxThen(scene, $sw, SSBX_EXCALIBUR, { ...sword, y: attacker.y + 70 }, { y: attacker.y + 80, time: LAUNCH - RISE }, 'swing');
+		ssbxThen(scene, $sw, SSBX_EXCALIBUR, { ...sword, y: attacker.y + 80 }, { opacity: 0, time: 80 }, 'linear');
+		scene.showEffect(SSBX_BEAM, { x: attacker.x, y: attacker.y + 90, z: attacker.behind(-10), scale: 0.8, opacity: 0, time: 200 }, {
+			opacity: 0.9, time: RISE,
+		}, 'linear', 'fade');
+		for (let i = 0; i < 3; i++) {
+			scene.showEffect(i % 2 ? SSBX_AURA_GOLD : SSBX_AURA_LAKE, {
+				x: attacker.x, y: attacker.y + 40, z: attacker.behind(-15), scale: 0.6, opacity: 0.9, time: RISE - 100 + i * 120,
+			}, {
+				scale: 2.4, opacity: 0, time: RISE + 350 + i * 120,
+			}, 'decel');
+		}
+		for (let i = 0; i < 8; i++) {
+			const a = (i / 8) * 2 * Math.PI;
+			scene.showEffect(i % 2 ? 'shine' : 'waterwisp', {
+				x: attacker.x + Math.cos(a) * 15, y: attacker.y + 70 + Math.sin(a) * 15, z: attacker.z, scale: 0.15, opacity: 1, time: RISE + i * 25,
+			}, {
+				x: attacker.x + Math.cos(a) * 85, y: attacker.y + 70 + Math.sin(a) * 60, scale: 0.4, opacity: 0, time: RISE + 400 + i * 25,
+			}, 'decel');
+		}
+		// ...y vuela de punta contra el rival
+		const angle = ssbxAngle(scene, { x: attacker.x, y: attacker.y + 80, z: attacker.z }, defender);
+		scene.showEffect(SSBX_EXCALIBUR, { ...sword, y: attacker.y + 80, time: LAUNCH }, {
+			x: defender.x, y: defender.y, z: defender.behind(-10), scale: 0.6, time: HIT,
+		}, 'accel', 'fade', { ...glow, transform: `rotate(${(angle + 90).toFixed(1)}deg)` });
+		// corte en cruz, destello y aura dorada en el rival
+		for (const rot of [-40, 40]) {
+			scene.showEffect(SSBX_GOLD_SLASH, {
+				x: defender.x, y: defender.y + 10, z: defender.behind(-15), scale: 1, yscale: 0.2, opacity: 0, time: HIT,
+			}, {
+				yscale: 1.1, opacity: 1, time: HIT + 160,
+			}, 'accel', 'fade', { transform: `rotate(${rot}deg)` });
+		}
+		scene.showEffect(SSBX_AURA_GOLD, { x: defender.x, y: defender.y, z: defender.behind(-5), scale: 0.6, opacity: 1, time: HIT + 80 }, {
+			scale: 2.8, opacity: 0, time: HIT + 550,
+		}, 'decel');
+		scene.showEffect('shine', { x: defender.x, y: defender.y + 10, z: defender.z, scale: 0.4, opacity: 1, time: HIT + 80 }, {
+			scale: 2.2, opacity: 0, time: HIT + 450,
+		}, 'decel');
+		scene.backgroundEffect('#ffffff', 150, 0.6, HIT + 60);
+		ssbxShake(defender, HIT + 60, 12);
+	},
 };

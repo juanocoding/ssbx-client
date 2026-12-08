@@ -37,7 +37,7 @@ const SSBX_ACTIVATE_TEXT: { [id: string]: string } = {
 	refrigerate: "{MOVE} became Ice-type and was powered up!",
 	block: "{POKEMON} is unaffected by {EFFECT}!",
 	endure: "{POKEMON} endured the hit!",
-	stickyweb: "{POKEMON} isn't caught by the sticky web!",
+	stickyweb: "{POKEMON} glitched through the sticky web!",
 	toxicspikes: "{POKEMON} isn't poisoned by the toxic spikes!",
 	charge: "{POKEMON} became fully charged instantly!",
 	training: "{POKEMON}'s stats were reshaped by its training arc!",
@@ -58,6 +58,8 @@ const SSBX_ACTIVATE_TEXT: { [id: string]: string } = {
 	antiheroe: "{POKEMON} rises as an antihero!",
 	noescape: "{TARGET} tried to escape, but {POKEMON} dragged it back!",
 	eddie: "\"eres un perdedor, Eddie\"",
+	tomoltres: "{POKEMON} was engulfed in a fireball and reborn as Moltres!",
+	tomoltresgalar: "{POKEMON} was swallowed by darkness and returned as Galarian Moltres!",
 };
 /** SSB X: al empezar, en cada turno y al acabar los climas y campos custom. */
 const SSBX_FIELD_TEXT: { [id: string]: { [field: string]: string } } = {
