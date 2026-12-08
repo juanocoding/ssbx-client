@@ -39389,18 +39389,22 @@ function ssbxApplyAura(pokemon: any) {
 	const sprite = pokemon?.sprite;
 	if (!sprite || !pokemon.ssbxAura) return;
 	// Propiedades "front:..." / "back:...": solo si el sprite se ve de frente (el rival) o de espaldas (el tuyo).
+	// "%SPRITE%" = la imagen actual del sprite.
 	const front = !!sprite.isFrontSprite;
-	if (!sprite.ssbxAuraFrom || sprite.ssbxAuraFrom.raw !== pokemon.ssbxAura || sprite.ssbxAuraFrom.front !== front) {
+	const url = sprite.sp?.url || '';
+	const from = sprite.ssbxAuraFrom;
+	if (!from || from.raw !== pokemon.ssbxAura || from.front !== front || from.url !== url) {
 		const css: { [k: string]: string } = {};
 		for (const k in pokemon.ssbxAura) {
+			const value = String(pokemon.ssbxAura[k]).replace('%SPRITE%', url);
 			if (k.startsWith('front:') || k.startsWith('back:')) {
-				if (k.startsWith('front:') === front) css[k.slice(k.indexOf(':') + 1)] = pokemon.ssbxAura[k];
+				if (k.startsWith('front:') === front) css[k.slice(k.indexOf(':') + 1)] = value;
 			} else {
-				css[k] = pokemon.ssbxAura[k];
+				css[k] = value;
 			}
 		}
 		sprite.ssbxAura = css;
-		sprite.ssbxAuraFrom = { raw: pokemon.ssbxAura, front };
+		sprite.ssbxAuraFrom = { raw: pokemon.ssbxAura, front, url };
 	}
 	const $el: JQuery | null = sprite.$el;
 	if (!$el || !$el[0] || ($el[0] as any).ssbxAura === sprite.ssbxAura) return;
@@ -40752,30 +40756,29 @@ SSBX_ABILITY_FX['battlebond'] = (scene, poke, foe, { args, pokemon }) => {
 	poke.anim({ y: poke.y, time: 150 }, 'accel');
 };
 
-// Luna - Toma Jeito Vagabunda: al megaevolucionar con la Sablenite, Wigglytuff lleva la gema gigante de
-// Mega Sableye sin taparse: de espaldas (tu Pokémon) la sostiene delante, hacia el rival, y asoma alrededor de él;
-// de frente (el rival) la sujeta a un lado. Va como fondo del sprite (debajo del dibujo), así se mueve con él.
+// Luna - Toma Jeito Vagabunda: al megaevolucionar con la Sablenite, Wigglytuff lleva delante la gema gigante de
+// Mega Sableye, translúcida para que se le siga viendo bien. Gema y Wigglytuff van como fondos del sprite (la gema
+// encima), así se mueven con él; la imagen original se aparta fuera de su caja.
 const SSBX_SABLE_GEM = ssbxImg(SVG_HEAD + 'viewBox="0 0 120 110"><defs><radialGradient id="g" cx=".42" cy=".38" r=".7">' +
 	'<stop offset="0" stop-color="#ff9fb4"/><stop offset=".35" stop-color="#ef2652"/><stop offset=".8" stop-color="#9c0028"/>' +
 	'<stop offset="1" stop-color="#5c0016"/></radialGradient></defs>' +
-	'<path d="M30 4 H90 L116 30 V72 L90 106 H30 L4 72 V30 Z" fill="url(#g)" fill-opacity=".93" stroke="#4a0010" ' +
-	'stroke-width="3" stroke-linejoin="round"/>' +
-	'<path d="M44 26 H76 L92 42 V64 L76 82 H44 L28 64 V42 Z" fill="#ff5a7a" fill-opacity=".45" stroke="#ffc2cf" ' +
-	'stroke-opacity=".8" stroke-width="2" stroke-linejoin="round"/>' +
+	'<path d="M30 4 H90 L116 30 V72 L90 106 H30 L4 72 V30 Z" fill="url(#g)" fill-opacity=".34" stroke="#9c0028" ' +
+	'stroke-opacity=".75" stroke-width="3" stroke-linejoin="round"/>' +
+	'<path d="M44 26 H76 L92 42 V64 L76 82 H44 L28 64 V42 Z" fill="#ff5a7a" fill-opacity=".14" stroke="#ffc2cf" ' +
+	'stroke-opacity=".7" stroke-width="2" stroke-linejoin="round"/>' +
 	'<path d="M30 4 L44 26 M90 4 L76 26 M116 30 L92 42 M116 72 L92 64 M90 106 L76 82 M30 106 L44 82 M4 72 L28 64 ' +
 	'M4 30 L28 42" stroke="#ffb3c3" stroke-opacity=".6" stroke-width="2"/>' +
-	'<ellipse cx="48" cy="36" rx="12" ry="6" fill="#fff" fill-opacity=".55" transform="rotate(-20 48 36)"/>' +
+	'<ellipse cx="48" cy="36" rx="12" ry="6" fill="#fff" fill-opacity=".45" transform="rotate(-20 48 36)"/>' +
 	'<ellipse cx="86" cy="88" rx="5" ry="3" fill="#fff" fill-opacity=".35"/></svg>', 120, 110);
 function ssbxSableShield(pokemon: any) {
 	ssbxSetAura(pokemon, {
-		'background': `url("${SSBX_SABLE_GEM.url}") no-repeat`,
-		// el relleno (con margen negativo) agranda la caja sin mover el sprite, para que la gema quepa
-		'padding': '28px',
-		'margin': '-28px',
-		'back:background-position': 'center 38%',
-		'back:background-size': '78% auto',
-		'front:background-position': '4% 72%',
-		'front:background-size': '46% auto',
-		'filter': 'drop-shadow(0 0 3px rgba(239,38,82,.5))',
+		'background-image': `url("${SSBX_SABLE_GEM.url}"), url("%SPRITE%")`,
+		'background-repeat': 'no-repeat, no-repeat',
+		'back:background-position': 'center 92%, center',
+		'back:background-size': '62% auto, 100% 100%',
+		'front:background-position': 'center 88%, center',
+		'front:background-size': '58% auto, 100% 100%',
+		'object-position': '-9999px -9999px',
+		'filter': 'drop-shadow(0 0 3px rgba(239,38,82,.45))',
 	});
 }
