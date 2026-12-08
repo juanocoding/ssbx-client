@@ -40756,8 +40756,8 @@ SSBX_ABILITY_FX['battlebond'] = (scene, poke, foe, { args, pokemon }) => {
 	poke.anim({ y: poke.y, time: 150 }, 'accel');
 };
 
-// Luna - Toma Jeito Vagabunda: al megaevolucionar con la Sablenite, Wigglytuff lleva delante la gema gigante de
-// Mega Sableye, translúcida para que se le siga viendo bien. Gema y Wigglytuff van como fondos del sprite (la gema
+// Luna - Toma Jeito Vagabunda: al megaevolucionar con la Sablenite, Wigglytuff queda metido dentro de la gema
+// gigante de Mega Sableye, cerrada y translúcida para que se le siga viendo bien. Gema y Wigglytuff van como fondos del sprite (la gema
 // encima), así se mueven con él; la imagen original se aparta fuera de su caja.
 const SSBX_SABLE_GEM = ssbxImg(SVG_HEAD + 'viewBox="0 0 120 110"><defs><radialGradient id="g" cx=".42" cy=".38" r=".7">' +
 	'<stop offset="0" stop-color="#ff9fb4"/><stop offset=".35" stop-color="#ef2652"/><stop offset=".8" stop-color="#9c0028"/>' +
@@ -40771,14 +40771,19 @@ const SSBX_SABLE_GEM = ssbxImg(SVG_HEAD + 'viewBox="0 0 120 110"><defs><radialGr
 	'<ellipse cx="48" cy="36" rx="12" ry="6" fill="#fff" fill-opacity=".45" transform="rotate(-20 48 36)"/>' +
 	'<ellipse cx="86" cy="88" rx="5" ry="3" fill="#fff" fill-opacity=".35"/></svg>', 120, 110);
 function ssbxSableShield(pokemon: any) {
+	// El relleno (con margen negativo) agranda la caja sin mover el sprite: la gema ocupa toda la caja agrandada
+	// y Wigglytuff, en su tamaño normal, queda dentro.
 	ssbxSetAura(pokemon, {
 		'background-image': `url("${SSBX_SABLE_GEM.url}"), url("%SPRITE%")`,
 		'background-repeat': 'no-repeat, no-repeat',
-		'back:background-position': 'center 92%, center',
-		'back:background-size': '62% auto, 100% 100%',
-		'front:background-position': 'center 88%, center',
-		'front:background-size': '58% auto, 100% 100%',
+		'background-origin': 'padding-box, content-box',
+		'background-position': 'center, center',
+		'background-size': '100% 100%, 100% 100%',
+		'back:padding': '26px 30px',
+		'back:margin': '-26px -30px',
+		'front:padding': '18px 22px',
+		'front:margin': '-18px -22px',
 		'object-position': '-9999px -9999px',
-		'filter': 'drop-shadow(0 0 3px rgba(239,38,82,.45))',
+		'filter': 'drop-shadow(0 0 4px rgba(239,38,82,.5))',
 	});
 }
