@@ -54,6 +54,10 @@ const SSBX_ACTIVATE_TEXT: { [id: string]: string } = {
 	tesispp: "{POKEMON} finished its thesis! Its moves no longer use PP!",
 	angelsong: "An angelic song healed {POKEMON}'s team!",
 	blessing: "{POKEMON} is blessed by the weather!",
+	antiheroehalve: "{POKEMON} stood firm against the super effective hit! It took only half the damage!",
+	antiheroe: "{POKEMON} rises as an antihero!",
+	noescape: "{TARGET} tried to escape, but {POKEMON} dragged it back!",
+	eddie: "\"eres un perdedor, Eddie\"",
 };
 /** SSB X: al empezar, en cada turno y al acabar los climas y campos custom. */
 const SSBX_FIELD_TEXT: { [id: string]: { [field: string]: string } } = {

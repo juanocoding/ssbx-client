@@ -39296,6 +39296,15 @@ export const SSBXFx = {
 			const poke = battle.getPokemon(args[1]);
 			if (poke && toID(poke.speciesForme).startsWith('wigglytuff')) ssbxSableShield(poke);
 		}
+		// Antiheroe: Mega Tyranitar sigue con Antiheroe (el cliente le pondría Sand Stream al cambiar de forma).
+		if (args[0] === '-activate' && toID(args[2]) === 'abilityantiheroe') {
+			const poke = battle.getPokemon(args[1]);
+			if (poke) poke.ssbxAntiheroe = true;
+		}
+		if (args[0] === 'detailschange') {
+			const poke = battle.getPokemon(args[1]);
+			if (poke?.ssbxAntiheroe) poke.ability = poke.baseAbility = 'Antiheroe';
+		}
 		for (const side of battle.sides) {
 			for (const p of side.active) ssbxApplyAura(p);
 		}
@@ -40787,3 +40796,88 @@ function ssbxSableShield(pokemon: any) {
 		'filter': 'drop-shadow(0 0 4px rgba(239,38,82,.5))',
 	});
 }
+
+// Caspell - Antiheroe. Al aguantar el golpe supereficaz sale un escudo dorado; justo antes de megaevolucionar, un
+// aura oscura lo envuelve y estalla en destellos dorados. Ya Mega, si un rival intenta irse con un pivoteo, se aleja
+// medio desvanecido y unas sombras lo devuelven al campo de un tirón.
+const SSBX_AURA_GOLD = ssbxAura('#ffc21a');
+const SSBX_AURA_DARK = ssbxAura('#2a0a3d');
+SSBX_ABILITY_FX['antiheroe'] = (scene, poke, foe, { args, kwArgs, battle }) => {
+	if (!scene.animating || args[0] !== '-activate') return;
+	const msgs: string[] = String(kwArgs.ssbxmsg || '').split(',').map(s => String(toID(s)));
+	const at = (t: number, extra: { [k: string]: number } = {}) => ({ x: poke.x, y: poke.y, z: poke.behind(-5), time: t, ...extra });
+	if (msgs.includes('antiheroehalve')) {
+		scene.showEffect(SSBX_AURA_GOLD, at(0, { scale: 0.6, opacity: 0.9 }), { scale: 1.8, opacity: 0, time: 450 }, 'decel');
+		scene.showEffect('shine', at(0, { y: poke.y + 10, scale: 0.4, opacity: 1 }), { scale: 1.4, opacity: 0, time: 400 }, 'decel');
+		return;
+	}
+	if (msgs.includes('antiheroe')) {
+		// el sprite se oscurece y luego brilla en dorado
+		const $el: JQuery | null = poke.$el;
+		if ($el?.[0]) {
+			if (!document.getElementById('ssbx-antihero-style')) {
+				const style = document.createElement('style');
+				style.id = 'ssbx-antihero-style';
+				style.textContent = '@keyframes ssbx-antihero{0%{filter:none}35%{filter:drop-shadow(0 0 6px #2a0a3d) ' +
+					'drop-shadow(0 0 16px #12001c) brightness(.6)}70%{filter:drop-shadow(0 0 6px #ffd84a) ' +
+					'drop-shadow(0 0 18px #ffb300) brightness(1.45)}100%{filter:none}}';
+				document.head.appendChild(style);
+			}
+			$el.css('animation', 'none');
+			void ($el[0] as HTMLElement).offsetWidth;
+			$el.css('animation', `ssbx-antihero 1500ms ease-out ${Math.max(0, scene.timeOffset)}ms both`);
+		}
+		scene.backgroundEffect('#12001c', 650, 0.45);
+		// el aura oscura se cierra sobre él
+		for (let i = 0; i < 3; i++) {
+			scene.showEffect(SSBX_AURA_DARK, at(i * 160, { scale: 3, opacity: 0 }), { scale: 1.3, opacity: 1, time: i * 160 + 450 }, 'decel', 'fade');
+		}
+		// sombras que suben a su alrededor
+		for (let i = 0; i < 8; i++) {
+			const dx = (i - 3.5) * 16;
+			scene.showEffect('blackwisp', {
+				x: poke.x + dx, y: poke.y - 40, z: poke.z, scale: 0.5, opacity: 0.8, time: 100 + i * 45,
+			}, {
+				x: poke.x + dx * 0.6, y: poke.y + 50, scale: 0.9, opacity: 0, time: 650 + i * 45,
+			}, 'decel');
+		}
+		// y estalla en destellos dorados
+		scene.showEffect(SSBX_AURA_GOLD, at(700, { scale: 0.8, opacity: 1 }), { scale: 2.6, opacity: 0, time: 1150 }, 'decel');
+		scene.showEffect('shine', at(700, { y: poke.y + 15, scale: 0.4, opacity: 1 }), { scale: 2.4, opacity: 0, time: 1150 }, 'decel');
+		for (let i = 0; i < 6; i++) {
+			const a = (i / 6) * 2 * Math.PI;
+			scene.showEffect('shine', {
+				x: poke.x, y: poke.y + 10, z: poke.z, scale: 0.15, opacity: 1, time: 760 + i * 30,
+			}, {
+				x: poke.x + Math.cos(a) * 80, y: poke.y + 10 + Math.sin(a) * 55, scale: 0.45, opacity: 0, time: 1200 + i * 30,
+			}, 'decel');
+		}
+		scene.backgroundEffect('#ffd54a', 450, 0.3, 700);
+		poke.delay(700).anim({ y: poke.y + 12, time: 150 }, 'decel').anim({ y: poke.y, time: 150 }, 'accel');
+		return;
+	}
+	if (msgs.includes('noescape')) {
+		const target = (kwArgs.of && battle.getPokemon(kwArgs.of)?.sprite) || foe;
+		if (!target) return;
+		// el rival se aleja hacia su lado, medio desvanecido, como si se fuera a cambiar...
+		const away = target.isFrontSprite ? 1 : -1;
+		const gone = { x: target.x + away * 70, y: target.y + 10, z: target.z };
+		target.anim({ ...gone, opacity: 0.35, time: 380 }, 'decel');
+		// ...las sombras de Tyranitar lo atrapan...
+		for (let i = 0; i < 6; i++) {
+			scene.showEffect('blackwisp', {
+				x: poke.x, y: poke.y, z: poke.z, scale: 0.6, opacity: 0.9, time: 200 + i * 40,
+			}, {
+				...gone, scale: 0.9, opacity: 0.4, time: 480 + i * 40,
+			}, 'linear', 'fade');
+		}
+		poke.delay(200).anim({ x: poke.leftof(-25), time: 200 }, 'decel').anim({ time: 250 }, 'accel');
+		// ...y lo devuelven al campo de un tirón.
+		target.delay(320).anim({ x: target.x, y: target.y, z: target.z, opacity: 1, time: 170 }, 'accel');
+		scene.showEffect('impact', { x: target.x, y: target.y, z: target.z, scale: 0.6, opacity: 1, time: 870 }, {
+			scale: 1.4, opacity: 0, time: 1100,
+		}, 'decel');
+		ssbxShake(target, 0, 8);
+		scene.showEffect('shine', at(950, { y: poke.y + 30, scale: 0.2, opacity: 1 }), { scale: 0.8, opacity: 0, time: 1200 }, 'decel');
+	}
+};
