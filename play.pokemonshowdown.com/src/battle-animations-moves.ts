@@ -39273,8 +39273,6 @@ type SSBXAbilityFx = (scene: SSBXScene, poke: SSBXSprite, foe: SSBXSprite | null
 }) => void;
 
 export const SSBXFx = {
-	/** Huecos de cada tipo de roca en el suelo (ver ssbxRockSlots). */
-	rockSlots: ssbxRockSlots,
 	/** Llamado por Battle al activarse una habilidad (aviso de habilidad o "[from] ability:"). */
 	ability(battle: any, pokemon: any, abilityName: string) {
 		const fx = SSBX_ABILITY_FX[toID(abilityName)];
@@ -39374,7 +39372,10 @@ export const SSBXFx = {
 		scene: SSBXScene, x: number, y: number, side: any, $container: JQuery, instant?: boolean, kind?: 'electric'
 	) {
 		ssbxEnsureStyle();
-		const spots = ssbxRockSlots(kind === 'electric' ? 'electricrocks' : 'burningrocks');
+		// Como las de Stealth Rock (4 rocas desordenadas), pero en los huecos que quedan entre ellas: las tres trampas se
+		// mezclan en el mismo sitio sin pisarse.
+		const spots = kind === 'electric' ? [[-3, -56], [52, -8], [36, -46], [-60, -30]] :
+			[[-8, -14], [16, -58], [-40, -46], [-22, -66]];
 		const rocks = spots.map(([dx, dy], i) => {
 			const rock = new Sprite(kind === 'electric' ? SSBX_ELECTRIC_ROCK : SSBX_BURNING_ROCK, {
 				display: 'block', x: x + side.leftof(dx), y: y + dy, z: side.z, opacity: instant ? 0.85 : 0, scale: 0.3,
@@ -39389,20 +39390,6 @@ export const SSBXFx = {
 	},
 };
 
-/**
- * Huecos de las rocas en el suelo: Stealth Rock, Rocas Ardientes y Rocas Eléctricas se mezclan en la misma zona, en
- * una cuadrícula de 2 filas x 6 (cada tipo tiene sus 4 huecos, alternados), así se ven las tres a la vez sin pisarse.
- */
-function ssbxRockSlots(id: 'stealthrock' | 'burningrocks' | 'electricrocks'): [number, number][] {
-	const cols = [-60, -36, -12, 12, 36, 60];
-	const rows: string[][] = [
-		['stealthrock', 'burningrocks', 'electricrocks', 'stealthrock', 'burningrocks', 'electricrocks'],
-		['electricrocks', 'stealthrock', 'burningrocks', 'electricrocks', 'stealthrock', 'burningrocks'],
-	];
-	const out: [number, number][] = [];
-	rows.forEach((row, r) => row.forEach((kind, c) => { if (kind === id) out.push([cols[c], r ? -58 : -30]); }));
-	return out;
-}
 function ssbxRemoveLayer($old: JQuery, animate: boolean) {
 	if (!animate) return void $old.remove();
 	$old.stop(true).animate({ opacity: 0 }, 600, () => $old.remove());
