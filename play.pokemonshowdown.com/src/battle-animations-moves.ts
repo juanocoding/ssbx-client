@@ -39372,10 +39372,9 @@ export const SSBXFx = {
 		scene: SSBXScene, x: number, y: number, side: any, $container: JQuery, instant?: boolean, kind?: 'electric'
 	) {
 		ssbxEnsureStyle();
-		// Como las de Stealth Rock (4 rocas desordenadas), pero en los huecos que quedan entre ellas: las tres trampas se
-		// mezclan en el mismo sitio sin pisarse.
-		const spots = kind === 'electric' ? [[-3, -56], [52, -8], [36, -46], [-60, -30]] :
-			[[-8, -14], [16, -58], [-40, -46], [-22, -66]];
+		// Las Eléctricas van en otros huecos de la misma zona que las Ardientes, para que con las dos puestas se vean ambas.
+		const spots = kind === 'electric' ? [[-22, -20], [12, -12], [44, -34], [-38, -34]] :
+			[[-40, -10], [-15, -38], [28, -20], [8, -32]];
 		const rocks = spots.map(([dx, dy], i) => {
 			const rock = new Sprite(kind === 'electric' ? SSBX_ELECTRIC_ROCK : SSBX_BURNING_ROCK, {
 				display: 'block', x: x + side.leftof(dx), y: y + dy, z: side.z, opacity: instant ? 0.85 : 0, scale: 0.3,
