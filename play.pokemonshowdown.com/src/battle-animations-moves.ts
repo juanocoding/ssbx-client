@@ -39273,6 +39273,8 @@ type SSBXAbilityFx = (scene: SSBXScene, poke: SSBXSprite, foe: SSBXSprite | null
 }) => void;
 
 export const SSBXFx = {
+	/** Huecos de cada tipo de roca en el suelo (ver ssbxRockSlots). */
+	rockSlots: ssbxRockSlots,
 	/** Llamado por Battle al activarse una habilidad (aviso de habilidad o "[from] ability:"). */
 	ability(battle: any, pokemon: any, abilityName: string) {
 		const fx = SSBX_ABILITY_FX[toID(abilityName)];
@@ -39372,7 +39374,7 @@ export const SSBXFx = {
 		scene: SSBXScene, x: number, y: number, side: any, $container: JQuery, instant?: boolean, kind?: 'electric'
 	) {
 		ssbxEnsureStyle();
-		const spots = [[-40, -10], [-15, -38], [28, -20], [8, -32]];
+		const spots = ssbxRockSlots(kind === 'electric' ? 'electricrocks' : 'burningrocks');
 		const rocks = spots.map(([dx, dy], i) => {
 			const rock = new Sprite(kind === 'electric' ? SSBX_ELECTRIC_ROCK : SSBX_BURNING_ROCK, {
 				display: 'block', x: x + side.leftof(dx), y: y + dy, z: side.z, opacity: instant ? 0.85 : 0, scale: 0.3,
@@ -39387,6 +39389,20 @@ export const SSBXFx = {
 	},
 };
 
+/**
+ * Huecos de las rocas en el suelo: Stealth Rock, Rocas Ardientes y Rocas Eléctricas se mezclan en la misma zona, en
+ * una cuadrícula de 2 filas x 6 (cada tipo tiene sus 4 huecos, alternados), así se ven las tres a la vez sin pisarse.
+ */
+function ssbxRockSlots(id: 'stealthrock' | 'burningrocks' | 'electricrocks'): [number, number][] {
+	const cols = [-60, -36, -12, 12, 36, 60];
+	const rows: string[][] = [
+		['stealthrock', 'burningrocks', 'electricrocks', 'stealthrock', 'burningrocks', 'electricrocks'],
+		['electricrocks', 'stealthrock', 'burningrocks', 'electricrocks', 'stealthrock', 'burningrocks'],
+	];
+	const out: [number, number][] = [];
+	rows.forEach((row, r) => row.forEach((kind, c) => { if (kind === id) out.push([cols[c], r ? -58 : -30]); }));
+	return out;
+}
 function ssbxRemoveLayer($old: JQuery, animate: boolean) {
 	if (!animate) return void $old.remove();
 	$old.stop(true).animate({ opacity: 0 }, 600, () => $old.remove());
@@ -41161,5 +41177,148 @@ BattleMoveAnims['espadadellago'] = {
 		}, 'decel');
 		scene.backgroundEffect('#ffffff', 150, 0.6, HIT + 60);
 		ssbxShake(defender, HIT + 60, 12);
+	},
+};
+
+// TrollYui - Moonstare. La primera vez (la maldición): el campo se oscurece, sale una luna y encima de Lunala se dibuja
+// la silueta de un murciélago de ojos rojos que grita; desaparece al irse la luna. Después es un ataque normal y el
+// servidor manda "[anim] Psychic".
+const SSBX_FULL_MOON = ssbxImg(SVG_HEAD + 'viewBox="0 0 100 100"><defs><radialGradient id="m" cx=".42" cy=".38" r=".65">' +
+	'<stop offset="0" stop-color="#fffdf0"/><stop offset=".6" stop-color="#efe6c0"/><stop offset="1" stop-color="#c9bd8e"/>' +
+	'</radialGradient></defs><circle cx="50" cy="50" r="46" fill="url(#m)"/>' +
+	'<g fill="#b8ab7c" fill-opacity=".55"><circle cx="34" cy="38" r="9"/><circle cx="62" cy="30" r="5"/>' +
+	'<circle cx="60" cy="62" r="11"/><circle cx="32" cy="66" r="5"/><circle cx="74" cy="48" r="4"/></g></svg>', 100, 100);
+const SSBX_BAT = ssbxImg(SVG_HEAD + 'viewBox="0 0 200 120">' +
+	'<path d="M100 38 C92 38 86 44 84 52 C70 40 52 30 30 30 C38 38 40 46 36 54 C26 50 14 52 4 60 C18 62 26 70 28 82 ' +
+	'C40 72 56 70 70 76 C76 84 86 92 100 96 C114 92 124 84 130 76 C144 70 160 72 172 82 C174 70 182 62 196 60 ' +
+	'C186 52 174 50 164 54 C160 46 162 38 170 30 C148 30 130 40 116 52 C114 44 108 38 100 38 Z" fill="#07060c" ' +
+	'stroke="#6a2fa0" stroke-width="2" stroke-linejoin="round"/>' +
+	'<path d="M88 44 L83 24 L97 40 Z M112 44 L117 24 L103 40 Z" fill="#07060c" stroke="#6a2fa0" stroke-width="2" ' +
+	'stroke-linejoin="round"/><ellipse cx="92" cy="55" rx="5.5" ry="3.5" fill="#ff1a1a"/>' +
+	'<ellipse cx="108" cy="55" rx="5.5" ry="3.5" fill="#ff1a1a"/><circle cx="93" cy="54.5" r="1.3" fill="#fff"/>' +
+	'<circle cx="109" cy="54.5" r="1.3" fill="#fff"/><path d="M90 66 Q100 86 110 66 Q100 71 90 66 Z" fill="#3a000c" ' +
+	'stroke="#ff4d4d" stroke-width="1.2"/><path d="M93 67 L95.5 74 L98 68.5 M102 68.5 L104.5 74 L107 67" fill="#fff"/></svg>',
+200, 120);
+const SSBX_SCREAM_RING = ssbxImg(SVG_HEAD + 'viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" ' +
+	'stroke="#ff3355" stroke-width="4" stroke-opacity=".85"/><circle cx="50" cy="50" r="35" fill="none" stroke="#b266ff" ' +
+	'stroke-width="2.5" stroke-opacity=".6"/></svg>', 100, 100);
+BattleMoveAnims['moonstare'] = {
+	anim(scene, [attacker, defender]) {
+		const UP = 550;
+		const SCREAM = 800;
+		const LEAVE = 1350;
+		const OUT = 400;
+		scene.backgroundEffect('#05030f', LEAVE + OUT, 0.82);
+		// la luna sale por detrás de Lunala...
+		const moon = { x: attacker.x, z: attacker.behind(-60), scale: 1.1 };
+		const moonGlow = { filter: 'drop-shadow(0 0 10px #fff6c0) drop-shadow(0 0 28px #c9b6ff)' };
+		const $m = scene.showEffect(SSBX_FULL_MOON, { ...moon, y: attacker.y + 10, opacity: 0, time: 0 }, {
+			...moon, y: attacker.y + 128, opacity: 1, time: UP,
+		}, 'decel', undefined, moonGlow);
+		ssbxThen(scene, $m, SSBX_FULL_MOON, { ...moon, y: attacker.y + 128, opacity: 1 }, { y: attacker.y + 132, time: LEAVE - UP }, 'linear');
+		ssbxThen(scene, $m, SSBX_FULL_MOON, { ...moon, y: attacker.y + 132, opacity: 1 }, {
+			y: attacker.y + 40, opacity: 0, time: OUT,
+		}, 'accel');
+		// ...el murciélago aparece encima y grita...
+		const bat = { x: attacker.x, y: attacker.y + 92, z: attacker.behind(-30) };
+		const eyes = { filter: 'drop-shadow(0 0 3px #ff0000) drop-shadow(0 0 12px #8a00ff)' };
+		const $b = scene.showEffect(SSBX_BAT, { ...bat, scale: 0.2, opacity: 0, time: UP - 200 }, {
+			...bat, scale: 0.75, opacity: 1, time: SCREAM,
+		}, 'decel', undefined, eyes);
+		const shakes: [number, number][] = [[0, 0.92], [-6, 0.82], [6, 0.9], [-4, 0.83], [4, 0.88]];
+		let prev = { ...bat, scale: 0.75, opacity: 1 };
+		for (const [dx, scale] of shakes) {
+			const next = { ...bat, x: bat.x + dx, scale, opacity: 1 };
+			ssbxThen(scene, $b, SSBX_BAT, prev, { x: next.x, scale, time: 80 }, 'swing');
+			prev = next;
+		}
+		ssbxThen(scene, $b, SSBX_BAT, prev, { x: bat.x, scale: 0.85, time: LEAVE - SCREAM - shakes.length * 80 }, 'swing');
+		// ...y se desvanece con la luna
+		ssbxThen(scene, $b, SSBX_BAT, { ...bat, scale: 0.85, opacity: 1 }, { y: bat.y + 25, scale: 0.6, opacity: 0, time: OUT }, 'accel');
+		// las ondas del grito llevan la maldición al rival
+		for (let i = 0; i < 4; i++) {
+			scene.showEffect(SSBX_SCREAM_RING, { ...bat, y: bat.y - 15, scale: 0.15, opacity: 0.95, time: SCREAM + i * 110 }, {
+				x: defender.x, y: defender.y + 10, z: defender.z, scale: 1.2, opacity: 0, time: SCREAM + 480 + i * 110,
+			}, 'linear');
+		}
+		const HIT = SCREAM + 420;
+		scene.showEffect(SSBX_AURA_BLACK, { x: defender.x, y: defender.y, z: defender.behind(-5), scale: 0.5, opacity: 1, time: HIT }, {
+			scale: 2.3, opacity: 0, time: HIT + 550,
+		}, 'decel');
+		for (let i = 0; i < 6; i++) {
+			const a = (i / 6) * 2 * Math.PI;
+			scene.showEffect(i % 2 ? 'blackwisp' : 'purplewisp', {
+				x: defender.x + Math.cos(a) * 60, y: defender.y + Math.sin(a) * 40, z: defender.z, scale: 0.5, opacity: 0, time: HIT + i * 30,
+			}, {
+				x: defender.x, y: defender.y, scale: 0.2, opacity: 0.9, time: HIT + 380 + i * 30,
+			}, 'decel', 'fade');
+		}
+		ssbxShake(defender, HIT, 8);
+	},
+};
+
+// Pecharunt - Schizophrenic Paranoia: el campo se queda a oscuras y solo se ve una silueta distorsionada de Pecharunt,
+// que se envuelve en un aura rosa y suelta un destello morado; después todo vuelve a la normalidad.
+const SSBX_AURA_VIOLET = ssbxAura('#a020f0');
+function ssbxGlitchStyle() {
+	const id = 'ssbx-glitch-style';
+	if (typeof document === 'undefined' || document.getElementById(id)) return;
+	const el = document.createElement('style');
+	el.id = id;
+	el.textContent = '@keyframes ssbx-glitch{0%{transform:translate(0,0) skewX(0)}20%{transform:translate(-4px,1px) skewX(9deg)}' +
+		'40%{transform:translate(4px,-2px) skewX(-7deg) scaleY(1.05)}60%{transform:translate(-2px,2px) skewX(4deg) scaleX(.95)}' +
+		'80%{transform:translate(3px,0) skewX(-11deg) scaleX(1.04)}100%{transform:translate(0,0) skewX(0)}}';
+	document.head.appendChild(el);
+}
+BattleMoveAnims['schizophrenicparanoia'] = {
+	anim(scene, [attacker, defender]) {
+		const AURA = 700;
+		const FLASH = 1250;
+		scene.backgroundEffect('#000000', FLASH + 60, 1);
+		// los dos Pokémon desaparecen en la oscuridad y vuelven con el destello
+		for (const poke of [attacker, defender]) {
+			poke.anim({ opacity: 0, time: 200 }).delay(FLASH - 200).anim({ opacity: 1, time: 300 });
+		}
+		// (y las trampas del suelo también)
+		for (const conditions of scene.sideConditions) {
+			for (const id in conditions) {
+				for (const sprite of conditions[id] || []) {
+					const $el = sprite.$el;
+					if (!$el) continue;
+					const opacity = $el.css('opacity');
+					$el.animate({ opacity: 0 }, 200).delay(FLASH - 200).animate({ opacity }, 300);
+				}
+			}
+		}
+		// la silueta: una copia blanca temblando y dos fantasmas de color desplazados (como una imagen rota)
+		const at = { x: attacker.x, y: attacker.y + 10, z: attacker.z };
+		if (attacker.sp.url) {
+			ssbxGlitchStyle();
+			const sp = { url: attacker.sp.url, w: attacker.sp.w, h: attacker.sp.h };
+			const white = 'brightness(0) invert(1)';
+			const layers: [number, string, string, number][] = [
+				[-5, `${white} sepia(1) saturate(60) hue-rotate(275deg)`, 'ssbx-glitch .19s steps(2,end) infinite', 0.6],
+				[5, `${white} sepia(1) saturate(60) hue-rotate(130deg)`, 'ssbx-glitch .23s steps(2,end) infinite reverse', 0.5],
+				[0, 'brightness(0) invert(.85)', 'ssbx-glitch .31s steps(3,end) infinite', 0.95],
+			];
+			for (const [dx, filter, animation, opacity] of layers) {
+				const pos = { ...at, x: at.x + dx, scale: 1.25 };
+				const $s = scene.showEffect(sp, { ...pos, opacity: 0, time: 150 }, { ...pos, opacity, time: 400 }, 'linear',
+					undefined, { filter, animation });
+				ssbxThen(scene, $s, sp, { ...pos, opacity }, { scale: 1.32, time: FLASH - 400 }, 'linear');
+				ssbxThen(scene, $s, sp, { ...pos, scale: 1.32, opacity }, { scale: 1.5, opacity: 0, time: 180 }, 'decel');
+			}
+		}
+		// el aura rosa la envuelve...
+		for (let i = 0; i < 3; i++) {
+			scene.showEffect(SSBX_AURA_PINK, { ...at, scale: 0.6, opacity: 0, time: AURA - 250 + i * 140 }, {
+				...at, scale: 2.1, opacity: 0.85, time: AURA + 200 + i * 140,
+			}, 'decel', 'fade');
+		}
+		// ...y estalla en un destello morado
+		scene.showEffect(SSBX_AURA_VIOLET, { ...at, scale: 0.8, opacity: 1, time: FLASH }, { ...at, scale: 4, opacity: 0, time: FLASH + 500 },
+			'decel');
+		scene.showEffect('shine', { ...at, scale: 0.6, opacity: 1, time: FLASH }, { ...at, scale: 3, opacity: 0, time: FLASH + 400 }, 'decel');
+		scene.backgroundEffect('#b026ff', 300, 0.85, FLASH);
 	},
 };

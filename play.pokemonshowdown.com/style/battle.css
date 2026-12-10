@@ -288,6 +288,20 @@ License: GPLv2
 .result.hemresult {
 	color: #8B0A1A;
 }
+/* SSB X: Maldito (Moonstare), en negro como HEM. */
+.statbar span.mal {
+	padding: 1px 2px;
+	border: 0;
+	border-radius: 3px;
+	background: #111111;
+	color: #FFFFFF;
+}
+.status.mal {
+	background: #111111;
+}
+.result.malresult {
+	color: #333333;
+}
 .statbar span.bad {
 	background: #FFE5E0;
 	color: #FF4400;

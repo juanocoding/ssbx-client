@@ -2274,6 +2274,9 @@ export class Battle {
 			case 'hem':
 				this.scene.resultAnim(poke, 'Bleeding', 'hem');
 				break;
+			case 'mal':
+				this.scene.resultAnim(poke, 'Cursed', 'mal');
+				break;
 			default:
 				this.scene.updateStatbar(poke);
 				break;
@@ -2320,6 +2323,9 @@ export class Battle {
 					break;
 				case 'hem':
 					this.scene.resultAnim(poke, 'Bleeding stopped', 'good');
+					break;
+				case 'mal':
+					this.scene.resultAnim(poke, 'Curse lifted', 'good');
 					break;
 				default:
 					poke.removeVolatile('confusion' as ID);

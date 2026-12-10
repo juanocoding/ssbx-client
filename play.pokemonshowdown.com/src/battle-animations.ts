@@ -1267,49 +1267,23 @@ export class BattleScene implements BattleSceneStub {
 				time: instant ? 0 : 300,
 			});
 			break;
-		case 'stealthrock':
-			const rock1 = new Sprite(BattleEffects.rock1, {
-				display: 'block',
-				x: x + side.leftof(-40),
-				y: y - 10,
-				z: side.z,
-				opacity: 0.5,
-				scale: 0.2,
-			}, this);
-
-			const rock2 = new Sprite(BattleEffects.rock2, {
-				display: 'block',
-				x: x + side.leftof(-20),
-				y: y - 40,
-				z: side.z,
-				opacity: 0.5,
-				scale: 0.2,
-			}, this);
-
-			const rock3 = new Sprite(BattleEffects.rock1, {
-				display: 'block',
-				x: x + side.leftof(30),
-				y: y - 20,
-				z: side.z,
-				opacity: 0.5,
-				scale: 0.2,
-			}, this);
-
-			const rock4 = new Sprite(BattleEffects.rock2, {
-				display: 'block',
-				x: x + side.leftof(10),
-				y: y - 30,
-				z: side.z,
-				opacity: 0.5,
-				scale: 0.2,
-			}, this);
-
-			this.$spritesFront[spriteIndex].append(rock1.$el);
-			this.$spritesFront[spriteIndex].append(rock2.$el);
-			this.$spritesFront[spriteIndex].append(rock3.$el);
-			this.$spritesFront[spriteIndex].append(rock4.$el);
-			this.sideConditions[siden][id] = [rock1, rock2, rock3, rock4];
+		case 'stealthrock': {
+			// SSB X: en la misma cuadrícula que las rocas custom (SSBXFx.rockSlots) para que no se pisen.
+			const rocks = SSBXFx.rockSlots('stealthrock').map(([dx, dy], i) => {
+				const rock = new Sprite(i % 2 ? BattleEffects.rock2 : BattleEffects.rock1, {
+					display: 'block',
+					x: x + side.leftof(dx),
+					y: y + dy,
+					z: side.z,
+					opacity: 0.5,
+					scale: 0.2,
+				}, this);
+				this.$spritesFront[spriteIndex].append(rock.$el);
+				return rock;
+			});
+			this.sideConditions[siden][id] = rocks;
 			break;
+		}
 		case 'gmaxsteelsurge':
 			const surge1 = new Sprite(BattleEffects.greenmetal1, {
 				display: 'block',
@@ -2876,6 +2850,8 @@ export class PokemonSprite extends Sprite {
 			status += '<span class="frz">FRZ</span> ';
 		} else if (pokemon.status === 'hem') {
 			status += '<span class="hem">HEM</span> ';
+		} else if (pokemon.status === 'mal') {
+			status += '<span class="mal">MAL</span> ';
 		}
 		if (pokemon.terastallized) {
 			status += `<img src="${Dex.resourcePrefix}sprites/types/${encodeURIComponent(pokemon.terastallized)}.png" alt="${pokemon.terastallized}" class="pixelated" /> `;

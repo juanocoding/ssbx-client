@@ -1242,6 +1242,8 @@ export class BattleTextParser {
 			const line1 = this.maybeAbility(kwArgs.from, kwArgs.of || pokemon);
 			// SSB X: Hemorragia (Cuervopunzada).
 			if (status === 'hem') return line1 + this.render('{POKEMON} is bleeding!', { POKEMON: this.pokemon(pokemon) });
+			// SSB X: Maldito (Moonstare).
+			if (status === 'mal') return line1 + this.render('{POKEMON} was cursed by the moon!', { POKEMON: this.pokemon(pokemon) });
 			if (kwArgs.from?.startsWith('item:')) {
 				const template = this.template('startFromItem', status);
 				return line1 + this.render(template, {
@@ -1263,6 +1265,11 @@ export class BattleTextParser {
 				return this.render(template, { POKEMON: this.pokemon(pokemon) });
 			}
 			const line1 = this.maybeAbility(kwArgs.from, kwArgs.of || pokemon);
+			if (status === 'mal') {
+				if (kwArgs.silent) return line1;
+				return line1 + this.render(kwArgs.from?.startsWith('item:') ? "{POKEMON}'s {ITEM} lifted its curse!" :
+					"{POKEMON}'s curse was lifted!", { POKEMON: this.pokemon(pokemon), ITEM: this.effect(kwArgs.from) });
+			}
 			if (status === 'hem') {
 				if (kwArgs.silent) return line1;
 				return line1 + this.render(kwArgs.from?.startsWith('item:') ? "{POKEMON}'s {ITEM} stopped its bleeding!" :
@@ -1489,6 +1496,8 @@ export class BattleTextParser {
 			let template = this.template('damage', kwArgs.from, 'NODEFAULT');
 			const line1 = this.maybeAbility(kwArgs.from, kwArgs.of || pokemon);
 			const id = BattleTextParser.effectId(kwArgs.from);
+			// SSB X: daño del estado Maldito (Moonstare).
+			if (id === 'mal') return this.render('{POKEMON} is tormented by the curse!', { POKEMON: this.pokemon(pokemon) });
 			if (template) {
 				return line1 + this.render(template, { POKEMON: this.pokemon(pokemon) });
 			}
