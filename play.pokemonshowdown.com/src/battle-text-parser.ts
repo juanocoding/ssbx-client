@@ -60,6 +60,11 @@ const SSBX_ACTIVATE_TEXT: { [id: string]: string } = {
 	eddie: "\"eres un perdedor, Eddie\"",
 	tomoltres: "{POKEMON} was engulfed in a fireball and reborn as Moltres!",
 	tomoltresgalar: "{POKEMON} was swallowed by darkness and returned as Galarian Moltres!",
+	doubletap: "{POKEMON} strikes twice in a row!",
+	potatopass: "{POKEMON} passed the hot potato to {TARGET}!",
+	potatoboom: "The hot potato exploded on {POKEMON}!",
+	transfixwait: "{POKEMON}'s syringes flew past, waiting for the next Pok\u00E9mon!",
+	transfixhit: "The waiting syringes pierced {POKEMON}!",
 };
 /** SSB X: al empezar, en cada turno y al acabar los climas y campos custom. */
 const SSBX_FIELD_TEXT: { [id: string]: { [field: string]: string } } = {
@@ -79,6 +84,13 @@ const SSBX_FIELD_TEXT: { [id: string]: { [field: string]: string } } = {
 		start: "  Burning rocks float in the air around {TEAM}!",
 		end: "  The burning rocks disappeared from around {TEAM}!",
 		damage: "  Burning rocks scorched {POKEMON}!",
+	},
+	switchingjail: {
+		cant: "{POKEMON} is locked in the Switching Jail and can't use {MOVE}!",
+	},
+	papacaliente: {
+		start: "  A burning potato landed on {POKEMON}!",
+		damage: "  {POKEMON} was hurt by the exploding potato!",
 	},
 	electricrocks: {
 		start: "  Electrified rocks float in the air around {TEAM}!",

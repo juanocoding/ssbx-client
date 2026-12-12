@@ -39311,6 +39311,19 @@ export const SSBXFx = {
 			if (poke?.ssbxAntiheroe) poke.ability = poke.baseAbility = 'Antiheroe';
 			if (poke?.ssbxHellHot) poke.ability = poke.baseAbility = "It's Dark and Hell Is Hot";
 		}
+		// Efectos de los movimientos custom que van en su propia línea ("-activate" de un movimiento, o "-start" de
+		// Papa Caliente): misma tabla que las habilidades, con el id del movimiento.
+		const kwArgs = battle.ssbxKwArgs || {};
+		if (!kwArgs.silent && ((args[0] === '-activate' && String(args[2] || '').startsWith('move:')) ||
+			(args[0] === '-start' && toID(args[2]) === 'papacaliente'))) {
+			const poke = battle.getPokemon(args[1]);
+			const name = String(args[2]).replace(/^move:\s*/, '');
+			if (poke?.sprite && battle.scene?.animating && battle.scene.$fx && SSBX_MOVE_FX[toID(name)]) {
+				ssbxEnsureStyle();
+				const foePoke = poke.side?.foe?.active?.find((p: any) => p && !p.fainted) || null;
+				SSBX_MOVE_FX[toID(name)](battle.scene, poke.sprite, foePoke?.sprite || null, { args, kwArgs, battle, pokemon: poke });
+			}
+		}
 		for (const side of battle.sides) {
 			for (const p of side.active) ssbxApplyAura(p);
 		}
@@ -39462,6 +39475,8 @@ const SSBX_SLOT_SYMBOLS = ['7', '🍒', '🔔', '💎', 'BAR'].map(sym => ssbxIm
 /** Movimientos "buenos" de Gambler's Fallacy: salen tres sietes. */
 const SSBX_SLOT_GOOD = ['quiverdance', 'shellsmash', 'nastyplot', 'lightthatburnsthesky', 'courtchange', 'healingwish', 'lunardance'];
 
+/** Efectos de líneas propias de movimientos custom (ver SSBXFx.afterLine). */
+const SSBX_MOVE_FX: { [id: string]: SSBXAbilityFx } = {};
 const SSBX_ABILITY_FX: { [id: string]: SSBXAbilityFx } = {
 	// Gambler's Fallacy: sale una tragaperras encima del usuario, baja la palanca, giran los rodillos y se paran
 	// uno a uno. El resultado depende del movimiento que toca: 7-7-7 y destello dorado si es de los buenos.
@@ -41307,4 +41322,192 @@ BattleMoveAnims['schizophrenicparanoia'] = {
 		scene.showEffect('shine', { ...at, scale: 0.6, opacity: 1, time: FLASH }, { ...at, scale: 3, opacity: 0, time: FLASH + 400 }, 'decel');
 		scene.backgroundEffect('#b026ff', 300, 0.85, FLASH);
 	},
+};
+
+// GabyIsHere2 - Double Tap: cada vez que se activa, dos manos dan dos palmadas rápidas al lado del usuario.
+const SSBX_HAND = ssbxImg(SVG_HEAD + 'viewBox="0 0 60 80"><g fill="#ffd9b8" stroke="#8a5a3a" stroke-width="2.5" ' +
+	'stroke-linejoin="round"><rect x="10" y="34" width="36" height="40" rx="14"/><rect x="12" y="8" width="9" height="34" rx="4.5"/>' +
+	'<rect x="22" y="3" width="9" height="38" rx="4.5"/><rect x="32" y="5" width="9" height="36" rx="4.5"/>' +
+	'<rect x="42" y="12" width="8" height="30" rx="4"/><path d="M12 52 C4 48 0 40 3 34 C6 30 11 34 14 40 Z"/></g>' +
+	'<path d="M20 58 Q28 62 38 58" stroke="#c98a62" stroke-width="2" fill="none"/></svg>', 60, 80);
+/** Una de las dos manos (dir -1 izquierda, 1 derecha): entra, da dos palmadas en el centro y se va. */
+function ssbxClapHand(scene: SSBXScene, poke: SSBXSprite, dir: number) {
+	const y = poke.y + 25;
+	const z = poke.behind(-15);
+	const at = [58, 38, 9, 38, 9, 48].map(dx => ({ x: poke.x + dir * dx, y, z, scale: 0.6, opacity: 1 }));
+	const css = { transform: dir > 0 ? 'scaleX(-1) rotate(8deg)' : 'rotate(8deg)' };
+	const $h = scene.showEffect(SSBX_HAND, { ...at[0], opacity: 0, time: 0 }, { ...at[1], time: 150 }, 'decel', undefined, css);
+	ssbxThen(scene, $h, SSBX_HAND, at[1], { x: at[2].x, time: 90 }, 'accel');
+	ssbxThen(scene, $h, SSBX_HAND, at[2], { x: at[3].x, time: 90 }, 'decel');
+	ssbxThen(scene, $h, SSBX_HAND, at[3], { x: at[4].x, time: 90 }, 'accel');
+	ssbxThen(scene, $h, SSBX_HAND, at[4], { x: at[5].x, opacity: 0, time: 220 }, 'decel');
+}
+SSBX_ABILITY_FX['doubletap'] = (scene, poke) => {
+	if (!scene.animating) return;
+	ssbxClapHand(scene, poke, -1);
+	ssbxClapHand(scene, poke, 1);
+	const base = { y: poke.y + 25 };
+	// destellos en cada palmada
+	for (const t of [240, 420]) {
+		scene.showEffect('shine', { x: poke.x, y: base.y, z: poke.behind(-12), scale: 0.2, opacity: 1, time: t }, {
+			scale: 0.9, opacity: 0, time: t + 200,
+		}, 'decel');
+		for (let i = 0; i < 4; i++) {
+			const a = (i / 4) * 2 * Math.PI + 0.4;
+			scene.showEffect('wisp', { x: poke.x, y: base.y, z: poke.z, scale: 0.12, opacity: 0.9, time: t }, {
+				x: poke.x + Math.cos(a) * 34, y: base.y + Math.sin(a) * 24, scale: 0.25, opacity: 0, time: t + 220,
+			}, 'decel');
+		}
+	}
+	scene.wait(650);
+};
+
+// lanzallamasmou - Fire Gotcha: la animación de Matcha Gotcha, en rojo.
+BattleMoveAnims['firegotcha'] = {
+	anim(scene, targets) {
+		const showEffect = scene.showEffect;
+		const red = { filter: 'hue-rotate(-115deg) saturate(2.2) brightness(1.05)' };
+		scene.showEffect = ((effect: any, start: any, end: any, transition: any, after?: any, css?: any) =>
+			showEffect.call(scene, effect, start, end, transition, after, { ...(css || {}), ...red })) as any;
+		try {
+			BattleMoveAnims['matchagotcha'].anim(scene, targets);
+		} finally {
+			scene.showEffect = showEffect;
+		}
+	},
+};
+
+// AuruINK - Transfixión: jeringuillas con aura psíquica que atraviesan al rival y vuelven. Si lo debilita, se quedan
+// esperando y vuelven (atravesándolo) cuando entra el siguiente Pokémon.
+const SSBX_SYRINGE = ssbxImg(SVG_HEAD + 'viewBox="0 0 120 30"><rect x="4" y="11" width="6" height="8" rx="1" fill="#d9d2ff" ' +
+	'stroke="#5a3d8a" stroke-width="1.5"/><rect x="10" y="13" width="14" height="4" fill="#e9e4ff" stroke="#5a3d8a" ' +
+	'stroke-width="1.2"/><rect x="24" y="7" width="52" height="16" rx="3" fill="#f6f3ff" fill-opacity=".85" stroke="#5a3d8a" ' +
+	'stroke-width="2"/><rect x="40" y="9.5" width="34" height="11" rx="2" fill="#ff5fd8" fill-opacity=".85"/>' +
+	'<path d="M30 7 V12 M38 7 V12 M46 7 V12 M54 7 V12 M62 7 V12" stroke="#5a3d8a" stroke-width="1.2"/>' +
+	'<rect x="76" y="11" width="8" height="8" fill="#cfc7e8" stroke="#5a3d8a" stroke-width="1.5"/>' +
+	'<path d="M84 13.5 L118 15 L84 16.5 Z" fill="#e8e8f0" stroke="#6b6b80" stroke-width="1"/></svg>', 120, 30);
+const SSBX_PSY_GLOW = { filter: 'drop-shadow(0 0 3px #ff5fd8) drop-shadow(0 0 9px #9b4dff)' };
+const SSBX_AURA_PSY = ssbxAura('#c45bff');
+/** Un punto en la recta de a a b (t=1 es b; t>1, más allá de b). */
+function ssbxAlong(a: { x: number, y: number, z: number }, b: { x: number, y: number, z: number }, t: number) {
+	return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t };
+}
+/** Tres jeringuillas de "from" a "to" (pasando por "through" hacia la mitad del camino), apuntando hacia donde van. */
+function ssbxSyringes(scene: SSBXScene, from: any, to: any, delay: number, time: number) {
+	const angle = ssbxAngle(scene, from, to);
+	for (let i = 0; i < 3; i++) {
+		const dy = (i - 1) * 16;
+		const d = delay + i * 70;
+		scene.showEffect(SSBX_SYRINGE, { ...from, y: from.y + dy, scale: 0.85, opacity: 0, time: d }, {
+			...to, y: to.y + dy, scale: 0.85, opacity: 1, time: d + time,
+		}, 'linear', 'fade', { ...ssbxFacing(angle), ...SSBX_PSY_GLOW });
+	}
+}
+function ssbxPierce(scene: SSBXScene, poke: SSBXSprite, t: number) {
+	scene.showEffect(SSBX_AURA_PSY, { x: poke.x, y: poke.y, z: poke.behind(-5), scale: 0.5, opacity: 0.9, time: t }, {
+		scale: 2, opacity: 0, time: t + 450,
+	}, 'decel');
+	scene.showEffect('shine', { x: poke.x, y: poke.y, z: poke.z, scale: 0.3, opacity: 1, time: t }, {
+		scale: 1.3, opacity: 0, time: t + 300,
+	}, 'decel');
+	ssbxShake(poke, t, 9);
+}
+BattleMoveAnims['transfixin'] = {
+	anim(scene, [attacker, defender]) {
+		scene.backgroundEffect('#24063a', 800, 0.35);
+		scene.showEffect(SSBX_AURA_PSY, { x: attacker.x, y: attacker.y, z: attacker.behind(-5), scale: 0.6, opacity: 0, time: 0 }, {
+			scale: 1.6, opacity: 0.8, time: 250,
+		}, 'decel', 'fade');
+		const from = { x: attacker.x, y: attacker.y, z: attacker.z };
+		const past = ssbxAlong(from, defender, 1.9);
+		// salen del usuario y atraviesan al rival de parte a parte
+		ssbxSyringes(scene, from, past, 200, 620);
+		ssbxPierce(scene, defender, 200 + 330);
+	},
+};
+// No lo ha debilitado: vuelven al usuario.
+SSBX_MOVE_FX['transfixin'] = (scene, poke, foe, { kwArgs }) => {
+	const msg = String(toID(kwArgs.ssbxmsg));
+	if (msg === 'transfixreturn' && foe) {
+		const home = { x: poke.x, y: poke.y, z: poke.z };
+		ssbxSyringes(scene, ssbxAlong(home, foe, 1.9), home, 0, 520);
+		scene.wait(700);
+	} else if (msg === 'transfixhit') {
+		// "poke" es el que acaba de entrar: vienen desde detrás de él, lo atraviesan y siguen hacia el otro lado.
+		const other = foe ? { x: foe.x, y: foe.y, z: foe.z } : { x: -poke.x, y: -poke.y, z: 200 - poke.z };
+		const behind = ssbxAlong(other, poke, 1.9);
+		ssbxSyringes(scene, behind, other, 0, 620);
+		ssbxPierce(scene, poke, 300);
+		scene.wait(850);
+	}
+};
+
+// Platanomajoncho - Papa Caliente: lanza al aire una patata ardiendo que cae en uno de los dos; al pasarla vuela de
+// uno a otro y al explotar revienta en llamas.
+const SSBX_POTATO = ssbxImg(SVG_HEAD + 'viewBox="0 0 80 80"><defs><radialGradient id="p" cx=".4" cy=".4" r=".7">' +
+	'<stop offset="0" stop-color="#e0b070"/><stop offset=".7" stop-color="#a8692e"/><stop offset="1" stop-color="#6b3d17"/>' +
+	'</radialGradient><radialGradient id="f" cx=".5" cy=".8" r=".7"><stop offset="0" stop-color="#fff3a0"/>' +
+	'<stop offset=".45" stop-color="#ff9a1a"/><stop offset="1" stop-color="#e2380c" stop-opacity="0"/></radialGradient></defs>' +
+	'<path d="M24 34 C18 20 30 8 36 18 C38 6 50 4 50 18 C58 10 66 22 56 34 Z" fill="url(#f)"/>' +
+	'<path d="M14 50 C12 36 26 28 42 30 C60 32 70 42 66 56 C62 70 44 74 30 70 C18 67 15 60 14 50 Z" fill="url(#p)" ' +
+	'stroke="#5a3210" stroke-width="2"/><g fill="#6b3d17"><circle cx="30" cy="46" r="2"/><circle cx="48" cy="40" r="1.8"/>' +
+	'<circle cx="54" cy="58" r="2.2"/><circle cx="36" cy="62" r="1.6"/></g></svg>', 80, 80);
+const SSBX_POTATO_GLOW = { filter: 'drop-shadow(0 0 4px #ff7a1a) drop-shadow(0 0 10px #ff3a00)', animation: 'ssbx-flicker .5s ease-in-out infinite' };
+BattleMoveAnims['papacaliente'] = {
+	anim(scene, [attacker, defender]) {
+		// sale volando hacia arriba (todavía no se sabe dónde cae)
+		const start = { x: attacker.x, y: attacker.y + 20, z: attacker.z };
+		const top = { x: (attacker.x * 2 + defender.x) / 3, y: attacker.y + 150, z: (attacker.z * 2 + defender.z) / 3 };
+		const $p = scene.showEffect(SSBX_POTATO, { ...start, scale: 0.45, opacity: 1, time: 0 }, {
+			...top, scale: 0.6, opacity: 1, time: 450,
+		}, 'decel', undefined, SSBX_POTATO_GLOW);
+		ssbxThen(scene, $p, SSBX_POTATO, { ...top, scale: 0.6, opacity: 1 }, { y: top.y + 220, opacity: 0, time: 350 }, 'accel');
+		for (let i = 0; i < 5; i++) {
+			scene.showEffect('flareball', { ...start, scale: 0.3, opacity: 0.8, time: i * 60 }, {
+				x: start.x + ssbxRand(-20, 20), y: start.y + 60 + i * 30, scale: 0.1, opacity: 0, time: 300 + i * 60,
+			}, 'decel');
+		}
+	},
+};
+SSBX_MOVE_FX['papacaliente'] = (scene, poke, foe, { args, kwArgs, battle }) => {
+	const msg = String(toID(kwArgs.ssbxmsg));
+	const on = (p: SSBXSprite, dy = 25) => ({ x: p.x, y: p.y + dy, z: p.z });
+	if (args[0] === '-start') {
+		// cae del cielo sobre el que le ha tocado y rebota
+		const $p = scene.showEffect(SSBX_POTATO, { ...on(poke, 220), scale: 0.65, opacity: 1, time: 0 }, {
+			...on(poke), scale: 0.5, opacity: 1, time: 450,
+		}, 'accel', undefined, SSBX_POTATO_GLOW);
+		ssbxThen(scene, $p, SSBX_POTATO, { ...on(poke), scale: 0.5, opacity: 1 }, { y: poke.y + 50, time: 150 }, 'decel');
+		ssbxThen(scene, $p, SSBX_POTATO, { ...on(poke, 50), scale: 0.5, opacity: 1 }, { y: poke.y + 25, opacity: 0, time: 250 }, 'accel');
+		scene.showEffect('flareball', { ...on(poke, 10), scale: 0.4, opacity: 0.9, time: 450 }, { scale: 1.2, opacity: 0, time: 750 }, 'decel');
+		ssbxShake(poke, 450, 5);
+		scene.wait(850);
+	} else if (msg === 'potatopass') {
+		// la misma patata vuela de uno a otro
+		const to = battle.getPokemon(kwArgs.of)?.sprite || foe;
+		if (!to) return;
+		const $p = scene.showEffect(SSBX_POTATO, { ...on(poke), scale: 0.5, opacity: 1, time: 0 }, {
+			...on(to), scale: 0.5, opacity: 1, time: 550,
+		}, 'ballistic', undefined, SSBX_POTATO_GLOW);
+		ssbxThen(scene, $p, SSBX_POTATO, { ...on(to), scale: 0.5, opacity: 1 }, { opacity: 0, time: 200 }, 'linear');
+		ssbxShake(to, 550, 4);
+		scene.wait(750);
+	} else if (msg === 'potatoboom') {
+		const at = on(poke, 15);
+		scene.backgroundEffect('#ff7a1a', 350, 0.4);
+		scene.showEffect(SSBX_POTATO, { ...at, scale: 0.5, opacity: 1, time: 0 }, { ...at, scale: 0.8, opacity: 0, time: 180 }, 'accel',
+			undefined, SSBX_POTATO_GLOW);
+		scene.showEffect(SSBX_AURA_FIRE, { ...at, z: poke.behind(-5), scale: 0.6, opacity: 1, time: 150 }, {
+			scale: 2.8, opacity: 0, time: 650,
+		}, 'decel');
+		scene.showEffect('shine', { ...at, scale: 0.4, opacity: 1, time: 150 }, { scale: 2, opacity: 0, time: 500 }, 'decel');
+		for (let i = 0; i < 10; i++) {
+			const a = (i / 10) * 2 * Math.PI;
+			scene.showEffect(i % 2 ? 'fireball' : 'flareball', { ...at, scale: 0.35, opacity: 1, time: 150 + i * 10 }, {
+				x: at.x + Math.cos(a) * 110, y: at.y + Math.sin(a) * 70, scale: 0.6, opacity: 0, time: 600 + i * 10,
+			}, 'decel');
+		}
+		ssbxShake(poke, 150, 12);
+		scene.wait(650);
+	}
 };
