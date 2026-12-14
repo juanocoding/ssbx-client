@@ -65,6 +65,18 @@ const SSBX_ACTIVATE_TEXT: { [id: string]: string } = {
 	potatoboom: "The hot potato exploded on {POKEMON}!",
 	transfixwait: "{POKEMON}'s syringes flew past, waiting for the next Pok\u00E9mon!",
 	transfixhit: "The waiting syringes pierced {POKEMON}!",
+	foolspikes: "{POKEMON} skipped over the spikes like a fool!",
+	fooltoxicspikes: "{POKEMON} skipped over the toxic spikes like a fool!",
+	foolstickyweb: "{POKEMON} skipped over the sticky web like a fool!",
+	foolhit: "{TARGET} is weak to the ground... The Fool doubles the damage!",
+	purplevoid: "A black hole is swallowing everything on the field!",
+};
+/** SSB X: textos de habilidades custom que no son "-activate" (al entrar, al acabar). */
+const SSBX_ABILITY_TEXT: { [id: string]: { [field: string]: string } } = {
+	chiquitapia: {
+		start: "  The corruption of the Chiqui Tapia filled the area!",
+		end: "  The corruption of the Chiqui Tapia wore off!",
+	},
 };
 /** SSB X: al empezar, en cada turno y al acabar los climas y campos custom. */
 const SSBX_FIELD_TEXT: { [id: string]: { [field: string]: string } } = {
@@ -91,6 +103,19 @@ const SSBX_FIELD_TEXT: { [id: string]: { [field: string]: string } } = {
 	papacaliente: {
 		start: "  A burning potato landed on {POKEMON}!",
 		damage: "  {POKEMON} was hurt by the exploding potato!",
+	},
+	darkforce: {
+		start: "  A dark mist covered the battlefield! Healing now hurts, and wounds now heal!",
+		end: "  The dark mist faded away.",
+		damage: "  The Dark Force turned the healing against {POKEMON}!",
+		heal: "  The Dark Force turned {POKEMON}'s wounds into healing!",
+	},
+	purplevoid: {
+		start: "  The battlefield fell into the void! Nothing can be placed on the field!",
+		end: "  The void faded, and the battlefield returned to normal.",
+	},
+	imaginarytechniquepurple: {
+		removeItem: "  {POKEMON}'s {ITEM} was swallowed by the void!",
 	},
 	electricrocks: {
 		start: "  Electrified rocks float in the air around {TEAM}!",
@@ -343,6 +368,7 @@ export class BattleTextParser {
 		}
 		// SSB X: textos de los climas y campos custom (no están en los datos de texto del cliente).
 		if (!value && table === 'Moves') value = SSBX_FIELD_TEXT[id]?.[field];
+		if (!value && table === 'Abilities') value = SSBX_ABILITY_TEXT[id]?.[field];
 		return typeof value === 'string' ? value : '';
 	}
 

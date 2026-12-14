@@ -3237,6 +3237,8 @@ export class Battle {
 				if (this.gen > 6) maxTimeLeft = 8;
 			}
 			if (kwArgs.persistent) minTimeLeft += 2;
+			// SSB X: Dark Force y el Trick Room de Happy Day duran mientras su Pokémon siga en el campo (sin cuenta de turnos).
+			if (effect.id === 'darkforce' || (effect.id === 'trickroom' && toID(poke?.ability) === 'happyday')) minTimeLeft = 0;
 			this.addPseudoWeather(effect.name, minTimeLeft, maxTimeLeft);
 
 			switch (effect.id) {

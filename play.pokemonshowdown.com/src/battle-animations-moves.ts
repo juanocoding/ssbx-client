@@ -39201,6 +39201,15 @@ filter:invert(1) hue-rotate(45deg) saturate(1.6) contrast(2.4) brightness(.75);o
 .ssbx-crystal{position:absolute;width:7px;height:7px;background:#e9fbff;border:1px solid #8fd8ff;
 box-shadow:0 0 6px #bff0ff;animation:ssbx-twinkle ease-in-out infinite}
 .ssbx-spin{animation:ssbx-spin .28s linear infinite}
+.ssbx-spin-slow{animation:ssbx-spin .7s linear infinite}
+.weather.ssbx-darkfield{color:#eadcff}
+.ssbx-spin-galaxy{animation:ssbx-spin 2.4s linear infinite reverse}
+@keyframes ssbx-murk{0%,100%{transform:translateX(-40px);opacity:.75}50%{transform:translateX(40px);opacity:1}}
+.ssbx-murk{position:absolute;width:420px;height:190px;border-radius:50%;animation:ssbx-murk ease-in-out infinite}
+@keyframes ssbx-star{0%,100%{opacity:.25}50%{opacity:1}}
+.ssbx-star{position:absolute;border-radius:50%;background:#fff;animation:ssbx-star ease-in-out infinite}
+.ssbx-space{position:absolute;inset:0;background:radial-gradient(ellipse at 30% 35%,rgba(120,40,190,.55),rgba(0,0,0,0) 45%),
+radial-gradient(ellipse at 75% 70%,rgba(40,70,200,.45),rgba(0,0,0,0) 50%),linear-gradient(#05030d,#0b0620 60%,#120830);opacity:.92}
 .ssbx-flicker{animation:ssbx-flicker .9s ease-in-out infinite}
 `;
 	document.head.appendChild(style);
@@ -39238,6 +39247,24 @@ function ssbxBuildLayer(id: string) {
 			html += `<div class="ssbx-p" style="left:${ssbxRand(0, 100).toFixed(1)}%;width:${size.toFixed(1)}px;` +
 				`height:${size.toFixed(1)}px;border-radius:50%;background:#c78bff;box-shadow:0 0 8px 2px rgba(180,90,255,.8);` +
 				`animation:ssbx-sink ${ssbxRand(5, 9).toFixed(1)}s linear -${ssbxRand(0, 9).toFixed(1)}s infinite"></div>`;
+		}
+		break;
+	case 'darkfog': // Dark Force: niebla oscura suave, a ras de suelo, sin tapar a los Pokémon
+		html += '<div style="position:absolute;inset:0;background:linear-gradient(rgba(20,6,30,.12),rgba(25,8,40,.4))"></div>';
+		for (let i = 0; i < 8; i++) {
+			html += `<div class="ssbx-murk" style="left:${(i % 4 * 200 - 140 + ssbxRand(-30, 30)).toFixed(0)}px;` +
+				`top:${(150 + Math.floor(i / 4) * 90 + ssbxRand(-20, 20)).toFixed(0)}px;background:radial-gradient(ellipse at center,` +
+				`rgba(30,8,48,.6),rgba(30,8,48,0) 70%);animation-duration:${ssbxRand(9, 14).toFixed(1)}s;` +
+				`animation-delay:-${ssbxRand(0, 9).toFixed(1)}s"></div>`;
+		}
+		break;
+	case 'space': // Vacío Púrpura (Imaginary Technique: Purple): el campo se queda en el espacio
+		html += '<div class="ssbx-space"></div>';
+		for (let i = 0; i < 70; i++) {
+			const size = ssbxRand(1, 3.2).toFixed(1);
+			html += `<div class="ssbx-star" style="left:${ssbxRand(0, 100).toFixed(1)}%;top:${ssbxRand(0, 100).toFixed(1)}%;` +
+				`width:${size}px;height:${size}px;animation-duration:${ssbxRand(1.5, 4).toFixed(2)}s;` +
+				`animation-delay:-${ssbxRand(0, 4).toFixed(2)}s"></div>`;
 		}
 		break;
 	case 'greenfog': // Bosque Brumoso: niebla verde por todo el campo
@@ -39350,6 +39377,10 @@ export const SSBXFx = {
 		if (weather === 'primordialsea') add('leaves');
 		if (weather === 'iceage') add('snow');
 		if (pseudo.includes('eclipseterrain')) add('eclipse');
+		if (pseudo.includes('darkforce')) add('darkfog');
+		if (pseudo.includes('purplevoid')) add('space');
+		// Sobre el fondo del espacio, el texto de climas y campos en claro para que se lea.
+		scene.$weather.toggleClass('ssbx-darkfield', want.includes('space'));
 		if (pseudo.includes('wonderroom') && battle.ssbxState.icyWonder) add('icyfog');
 		for (const side of battle.sides) {
 			for (const p of side.active) {
@@ -39374,7 +39405,8 @@ export const SSBXFx = {
 			const $layer = ssbxBuildLayer(id);
 			layers[id] = $layer;
 			$field.append($layer);
-			if (scene.animating) $layer.css('opacity', 0).delay(id === 'eclipse' ? 900 : 0).animate({ opacity: 1 }, 700);
+			const delay = id === 'eclipse' ? 900 : id === 'space' ? 300 : 0;
+			if (scene.animating) $layer.css('opacity', 0).delay(delay).animate({ opacity: 1 }, 700);
 		}
 	},
 	/**
@@ -41510,4 +41542,256 @@ SSBX_MOVE_FX['papacaliente'] = (scene, poke, foe, { args, kwArgs, battle }) => {
 		ssbxShake(poke, 150, 12);
 		scene.wait(650);
 	}
+};
+
+// Dids - Dids Party (antes Diddy Party): la misma animación.
+BattleMoveAnims['didsparty'] = BattleMoveAnims['diddyparty'];
+
+// #faku - Chiqui Tapia (habilidad: Neutralizing Gas + Mountaineer): al entrar aparece la cara del Chiqui Tapia, que
+// empieza a girar haciéndose cada vez más grande hasta desaparecer, entre el gas.
+SSBX_ABILITY_FX['chiquitapia'] = (scene, poke, foe, { args }) => {
+	if (!scene.animating || args[0] !== '-ability') return;
+	const at = { x: poke.x, y: poke.y + 35, z: poke.behind(-25) };
+	scene.backgroundEffect('#2a1236', 1300, 0.35);
+	for (let i = 0; i < 6; i++) {
+		const a = (i / 6) * 2 * Math.PI;
+		scene.showEffect('purplewisp', { ...at, y: at.y - 20, scale: 0.4, opacity: 0.5, time: i * 60 }, {
+			x: at.x + Math.cos(a) * 120, y: at.y - 10 + Math.sin(a) * 50, scale: 1.4, opacity: 0, time: 900 + i * 60,
+		}, 'decel');
+	}
+	const $face = scene.showEffect(SSBX_CHIQUI_FACE, { ...at, scale: 0.12, opacity: 0, time: 0 }, {
+		...at, scale: 0.4, opacity: 1, time: 350,
+	}, 'decel');
+	$face.addClass('ssbx-spin-slow');
+	ssbxThen(scene, $face, SSBX_CHIQUI_FACE, { ...at, scale: 0.4, opacity: 1 }, { scale: 0.75, time: 400 }, 'linear');
+	ssbxThen(scene, $face, SSBX_CHIQUI_FACE, { ...at, scale: 0.75, opacity: 1 }, {
+		y: at.y + 25, scale: 1.7, opacity: 0, time: 550,
+	}, 'accel');
+	scene.wait(1300);
+};
+
+// LunaSnow - 1000 Goles (Stored Power de Acero): aparecen CR7 haciendo el "siuuu" (1 hasta 40 de potencia, 2 desde 60,
+// 3 desde 100 y 4 a 160) y luego un balón de acero sale disparado al rival.
+const SSBX_CR7 = ssbxImg(SVG_HEAD + 'viewBox="0 0 120 160">' +
+	'<g stroke-linecap="round" stroke-linejoin="round">' +
+	// piernas abiertas (piel), medias rojas y botas
+	'<path d="M52 96 L30 138 M68 96 L90 138" stroke="#c98a5e" stroke-width="10" fill="none"/>' +
+	'<path d="M33 126 L28 140 M87 126 L92 140" stroke="#d0021b" stroke-width="11" fill="none"/>' +
+	'<ellipse cx="25" cy="144" rx="11" ry="5" fill="#111"/><ellipse cx="95" cy="144" rx="11" ry="5" fill="#111"/>' +
+	// pantalón
+	'<path d="M45 80 H75 L78 100 H63 L60 92 L57 100 H42 Z" fill="#0b5d2a"/>' +
+	// brazos abiertos hacia abajo
+	'<path d="M42 44 L10 78 M78 44 L110 78" stroke="#c98a5e" stroke-width="9" fill="none"/>' +
+	'<path d="M43 43 L31 56 M77 43 L89 56" stroke="#d0021b" stroke-width="12" fill="none"/></g>' +
+	// camiseta con el 7
+	'<path d="M40 38 Q60 32 80 38 L77 82 H43 Z" fill="#d0021b" stroke="#8c0012" stroke-width="2"/>' +
+	'<path d="M52 37 Q60 44 68 37" fill="none" stroke="#0b5d2a" stroke-width="3"/>' +
+	'<text x="60" y="71" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" ' +
+	'font-size="24" fill="#fff">7</text>' +
+	// cabeza, mirando arriba
+	'<rect x="55" y="25" width="10" height="9" fill="#c98a5e"/><circle cx="60" cy="19" r="11" fill="#c98a5e"/>' +
+	'<path d="M49 16 Q50 5 61 5 Q72 5 71 15 Q66 10 60 11 Q54 10 49 16 Z" fill="#1c1410"/>' +
+	'<path d="M55 24 Q60 28 65 24" fill="none" stroke="#5a2a1a" stroke-width="2"/></svg>', 120, 160);
+const SSBX_SIU = ssbxImg(SVG_HEAD + 'viewBox="0 0 220 70"><text x="110" y="52" text-anchor="middle" ' +
+	'font-family="Impact,Arial Black,Arial,sans-serif" font-weight="900" font-size="50" fill="#fff" stroke="#d0021b" ' +
+	'stroke-width="5" paint-order="stroke">SIUUU!</text></svg>', 220, 70);
+const SSBX_STEEL_BALL = ssbxImg(SVG_HEAD + 'viewBox="0 0 60 60"><defs><radialGradient id="g" cx=".35" cy=".3">' +
+	'<stop offset="0" stop-color="#ffffff"/><stop offset=".45" stop-color="#c9d2dc"/><stop offset="1" stop-color="#5d6773"/>' +
+	'</radialGradient></defs><circle cx="30" cy="30" r="27" fill="url(#g)" stroke="#3d444d" stroke-width="2"/>' +
+	'<path d="M30 19 L40 26 L36 38 H24 L20 26 Z" fill="#2b3036"/><g stroke="#2b3036" stroke-width="2.5">' +
+	'<path d="M30 19 V5 M40 26 L54 21 M36 38 L45 51 M24 38 L15 51 M20 26 L6 21"/></g></svg>', 60, 60);
+/** Cuántos CR7 salen según la potencia de 1000 Goles (20 + 20 por cada subida de stats, máximo 160). */
+function ssbxGolesCount(scene: SSBXScene, attacker: SSBXSprite) {
+	const poke: any = ssbxPokemonOf(scene, attacker);
+	let ups = 0;
+	if (poke?.boosts) {
+		for (const stat in poke.boosts) if (poke.boosts[stat] > 0) ups += poke.boosts[stat];
+	}
+	const bp = Math.min(160, 20 + 20 * ups);
+	return bp >= 160 ? 4 : bp >= 100 ? 3 : bp >= 60 ? 2 : 1;
+}
+/** Un CR7: sube de un salto girando en el aire, cae con los brazos abiertos y suelta el "SIUUU!". */
+function ssbxCr7(scene: SSBXScene, attacker: SSBXSprite, dx: number, start: number) {
+	const ground = { x: attacker.x + dx, y: attacker.y + 5, z: attacker.behind(20) };
+	const sc = 0.42;
+	const up = { ...ground, y: ground.y + 75 };
+	let $c = scene.showEffect(SSBX_CR7, { ...ground, scale: sc, opacity: 0, time: start }, {
+		...up, scale: sc, xscale: 0.05, opacity: 1, time: start + 220,
+	}, 'decel');
+	$c = ssbxThen(scene, $c, SSBX_CR7, { ...up, scale: sc, xscale: 0.05, opacity: 1 }, { xscale: sc, time: 160 }, 'linear');
+	$c = ssbxThen(scene, $c, SSBX_CR7, { ...up, scale: sc, opacity: 1 }, { y: ground.y, time: 200 }, 'accel');
+	// al caer: se agacha un poco y se queda en la pose
+	$c = ssbxThen(scene, $c, SSBX_CR7, { ...ground, scale: sc, opacity: 1 }, { yscale: sc * 0.85, time: 90 }, 'decel');
+	$c = ssbxThen(scene, $c, SSBX_CR7, { ...ground, scale: sc, yscale: sc * 0.85, opacity: 1 }, { yscale: sc, time: 120 }, 'decel');
+	ssbxThen(scene, $c, SSBX_CR7, { ...ground, scale: sc, opacity: 1 }, { opacity: 0, time: 900 }, 'accel');
+	const land = start + 580;
+	scene.showEffect('shine', { ...ground, y: ground.y - 30, scale: 0.2, opacity: 0.9, time: land }, {
+		scale: 0.9, opacity: 0, time: land + 260,
+	}, 'decel');
+	scene.showEffect(SSBX_SIU, { ...ground, y: ground.y + 70, z: attacker.behind(-5), scale: 0.15, opacity: 0, time: land }, {
+		y: ground.y + 90, scale: 0.42, opacity: 1, time: land + 180,
+	}, 'decel', 'fade');
+}
+BattleMoveAnims['1000goles'] = {
+	anim(scene, [attacker, defender]) {
+		const n = ssbxGolesCount(scene, attacker);
+		// repartidos alrededor del usuario, un poco hacia el centro del campo para que no se salgan por el borde
+		const shift = attacker.isFrontSprite ? -30 : 30;
+		for (let i = 0; i < n; i++) ssbxCr7(scene, attacker, shift + (i - (n - 1) / 2) * 58, i * 90);
+		// el balón de acero
+		const KICK = 820 + n * 90;
+		const from = { x: attacker.x, y: attacker.y - 10, z: attacker.z };
+		scene.showEffect(SSBX_STEEL_BALL, { ...from, scale: 0.5, opacity: 1, time: KICK }, {
+			x: defender.x, y: defender.y, z: defender.z, scale: 0.6, opacity: 1, time: KICK + 280,
+		}, 'accel', 'explode');
+		scene.showEffect('impact', { x: defender.x, y: defender.y, z: defender.z, scale: 0.5, opacity: 1, time: KICK + 280 }, {
+			scale: 1.4, opacity: 0, time: KICK + 560,
+		}, 'decel');
+		scene.showEffect('gear', { x: defender.x, y: defender.y, z: defender.z, scale: 0.4, opacity: 0.8, time: KICK + 280 }, {
+			scale: 1.2, opacity: 0, time: KICK + 600,
+		}, 'decel');
+		ssbxShake(defender, KICK + 280, 10);
+	},
+};
+
+// Roren - Infinity: una vía láctea aparece encima del rival girando, crece y le cae encima.
+const SSBX_GALAXY = ssbxImg(SVG_HEAD + 'viewBox="0 0 200 200"><defs><radialGradient id="c">' +
+	'<stop offset="0" stop-color="#fff"/><stop offset=".18" stop-color="#fff2c4"/><stop offset=".45" stop-color="#a07cff" ' +
+	'stop-opacity=".55"/><stop offset="1" stop-color="#2a1260" stop-opacity="0"/></radialGradient></defs>' +
+	'<circle cx="100" cy="100" r="96" fill="url(#c)"/>' +
+	'<g fill="none" stroke-linecap="round">' +
+	'<path d="M100 100 C132 78 168 100 158 138 C148 176 92 188 54 164" stroke="#8f6bff" stroke-width="16" opacity=".45"/>' +
+	'<path d="M100 100 C68 122 32 100 42 62 C52 24 108 12 146 36" stroke="#8f6bff" stroke-width="16" opacity=".45"/>' +
+	'<path d="M100 100 C132 78 168 100 158 138 C148 176 92 188 54 164" stroke="#e3d8ff" stroke-width="5" opacity=".9"/>' +
+	'<path d="M100 100 C68 122 32 100 42 62 C52 24 108 12 146 36" stroke="#e3d8ff" stroke-width="5" opacity=".9"/></g>' +
+	'<g fill="#fff">' + [[150, 120, 2.4], [128, 160, 2], [80, 172, 2.6], [60, 150, 1.6], [50, 80, 2.4], [70, 40, 2], [118, 30, 2.6],
+	[138, 54, 1.6], [168, 92, 1.8], [30, 110, 1.6], [96, 140, 1.4], [108, 64, 1.4]]
+		.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join('') + '</g>' +
+	'<circle cx="100" cy="100" r="13" fill="#fff"/></svg>', 200, 200);
+BattleMoveAnims['infinity'] = {
+	anim(scene, [attacker, defender]) {
+		scene.backgroundEffect('#07051a', 1500, 0.7);
+		const over = { x: defender.x, y: defender.y + 55, z: defender.behind(-10) };
+		scene.showEffect('blackwisp', { x: attacker.x, y: attacker.y, z: attacker.z, scale: 0.4, opacity: 0.6, time: 0 }, {
+			x: over.x, y: over.y, z: over.z, scale: 0.8, opacity: 0, time: 380,
+		}, 'decel');
+		const $g = scene.showEffect(SSBX_GALAXY, { ...over, scale: 0.15, opacity: 0, time: 250 }, {
+			...over, scale: 0.75, opacity: 1, time: 650,
+		}, 'decel');
+		$g.addClass('ssbx-spin-galaxy');
+		ssbxThen(scene, $g, SSBX_GALAXY, { ...over, scale: 0.75, opacity: 1 }, { scale: 0.9, time: 500 }, 'linear');
+		ssbxThen(scene, $g, SSBX_GALAXY, { ...over, scale: 0.9, opacity: 1 }, {
+			y: defender.y + 5, z: defender.z, scale: 1.4, opacity: 0, time: 300,
+		}, 'accel');
+		for (let i = 0; i < 6; i++) {
+			const a = (i / 6) * 2 * Math.PI;
+			scene.showEffect('shine', {
+				x: over.x + Math.cos(a) * 60, y: over.y + Math.sin(a) * 40, z: over.z, scale: 0.1, opacity: 1, time: 400 + i * 80,
+			}, { scale: 0.45, opacity: 0, time: 650 + i * 80 }, 'decel');
+		}
+		scene.showEffect('shadowball', { x: defender.x, y: defender.y, z: defender.z, scale: 0.4, opacity: 0.9, time: 1400 }, {
+			scale: 1.8, opacity: 0, time: 1750,
+		}, 'decel');
+		ssbxShake(defender, 1400, 10);
+	},
+};
+
+// Roren - Imaginary Technique: Purple (Z de Infinity): una esfera roja y una azul se juntan en una morada gigante que
+// sale disparada contra el rival. Después (ver SSBX_MOVE_FX) un agujero negro se traga todo el campo menos a Darkrai.
+const ssbxOrb = (inner: string, outer: string) => ssbxImg(SVG_HEAD + 'viewBox="0 0 100 100"><defs><radialGradient id="o">' +
+	`<stop offset="0" stop-color="#fff"/><stop offset=".3" stop-color="${inner}"/><stop offset=".7" stop-color="${outer}" ` +
+	`stop-opacity=".7"/><stop offset="1" stop-color="${outer}" stop-opacity="0"/></radialGradient></defs>` +
+	'<circle cx="50" cy="50" r="50" fill="url(#o)"/></svg>', 100, 100);
+const SSBX_ORB_RED = ssbxOrb('#ff4040', '#b00000');
+const SSBX_ORB_BLUE = ssbxOrb('#4aa0ff', '#0030b0');
+const SSBX_ORB_PURPLE = ssbxOrb('#c25cff', '#5a00a8');
+const SSBX_BLACK_HOLE = ssbxImg(SVG_HEAD + 'viewBox="0 0 200 200"><defs><radialGradient id="h">' +
+	'<stop offset="0" stop-color="#000"/><stop offset=".42" stop-color="#000"/><stop offset=".5" stop-color="#ffd6ff"/>' +
+	'<stop offset=".58" stop-color="#b03cff"/><stop offset=".8" stop-color="#4b0b8a" stop-opacity=".6"/>' +
+	'<stop offset="1" stop-color="#1a0030" stop-opacity="0"/></radialGradient></defs>' +
+	'<circle cx="100" cy="100" r="100" fill="url(#h)"/>' +
+	'<g fill="none" stroke="#e9b8ff" stroke-width="3" stroke-linecap="round" opacity=".8">' +
+	'<path d="M100 38 A62 62 0 0 1 162 100"/><path d="M100 162 A62 62 0 0 1 38 100"/>' +
+	'<path d="M150 60 A70 70 0 0 1 150 140" opacity=".5"/><path d="M50 140 A70 70 0 0 1 50 60" opacity=".5"/></g></svg>', 200, 200);
+/** Una de las dos esferas (roja o azul) de Imaginary Technique: Purple: gira hacia el centro hasta juntarse con la otra. */
+function ssbxPurpleOrb(scene: SSBXScene, orb: any, phase: number, center: { x: number, y: number, z: number }) {
+	const STEPS = 8;
+	const at = (i: number) => {
+		const t = i / STEPS;
+		const a = phase + t * 2 * Math.PI;
+		const r = 80 * (1 - t);
+		return { x: center.x + Math.cos(a) * r, y: center.y + Math.sin(a) * r * 0.35, z: center.z, scale: 0.45, opacity: 1 };
+	};
+	let $o = scene.showEffect(orb, { ...at(0), opacity: 0, time: 0 }, { ...at(1), time: 100 }, 'linear');
+	for (let i = 1; i < STEPS; i++) $o = ssbxThen(scene, $o, orb, at(i), { ...at(i + 1), time: 80 }, 'linear');
+	ssbxThen(scene, $o, orb, at(STEPS), { opacity: 0, time: 120 }, 'linear');
+}
+BattleMoveAnims['imaginarytechniquepurple'] = {
+	anim(scene, [attacker, defender]) {
+		scene.backgroundEffect('#000000', 1900, 0.85);
+		const center = { x: attacker.x, y: attacker.y + 70, z: attacker.behind(-15) };
+		// la roja por la izquierda y la azul por la derecha, girando la una alrededor de la otra hasta juntarse
+		ssbxPurpleOrb(scene, SSBX_ORB_RED, Math.PI, center);
+		ssbxPurpleOrb(scene, SSBX_ORB_BLUE, 0, center);
+		// la esfera morada crece y sale disparada
+		const $p = scene.showEffect(SSBX_ORB_PURPLE, { ...center, scale: 0.4, opacity: 0, time: 700 }, {
+			...center, scale: 1.3, opacity: 1, time: 1000,
+		}, 'decel');
+		ssbxThen(scene, $p, SSBX_ORB_PURPLE, { ...center, scale: 1.3, opacity: 1 }, {
+			x: defender.x, y: defender.y, z: defender.z, scale: 1.6, time: 260,
+		}, 'accel');
+		ssbxThen(scene, $p, SSBX_ORB_PURPLE, { x: defender.x, y: defender.y, z: defender.z, scale: 1.6, opacity: 1 }, {
+			scale: 3.2, opacity: 0, time: 450,
+		}, 'decel');
+		scene.backgroundEffect('#b03cff', 300, 0.6, 1250);
+		for (let i = 0; i < 10; i++) {
+			const a = (i / 10) * 2 * Math.PI;
+			scene.showEffect(i % 2 ? 'purplewisp' : 'shadowball', {
+				x: defender.x, y: defender.y, z: defender.z, scale: 0.4, opacity: 0.9, time: 1270,
+			}, {
+				x: defender.x + Math.cos(a) * 130, y: defender.y + Math.sin(a) * 80, scale: 0.9, opacity: 0, time: 1750,
+			}, 'decel');
+		}
+		ssbxShake(defender, 1270, 16);
+	},
+};
+/** El agujero negro: se traga las trampas, las pantallas y todo lo del campo, y tira del rival (Darkrai no se mueve). */
+SSBX_MOVE_FX['imaginarytechniquepurple'] = (scene, poke, foe, { kwArgs }) => {
+	if (String(toID(kwArgs.ssbxmsg)) !== 'purplevoid') return;
+	// Más cerca del rival que de Darkrai, que se queda fuera.
+	const hole = foe ? {
+		x: poke.x + (foe.x - poke.x) * 0.62, y: poke.y + (foe.y - poke.y) * 0.62 + 30, z: poke.z + (foe.z - poke.z) * 0.62,
+	} : { x: 0, y: 40, z: 100 };
+	scene.backgroundEffect('#000000', 2100, 0.75);
+	const $h = scene.showEffect(SSBX_BLACK_HOLE, { ...hole, scale: 0.05, opacity: 0, time: 0 }, {
+		...hole, scale: 0.8, opacity: 1, time: 450,
+	}, 'decel');
+	$h.addClass('ssbx-spin-slow');
+	ssbxThen(scene, $h, SSBX_BLACK_HOLE, { ...hole, scale: 0.8, opacity: 1 }, { scale: 0.95, time: 1150 }, 'linear');
+	ssbxThen(scene, $h, SSBX_BLACK_HOLE, { ...hole, scale: 0.95, opacity: 1 }, { scale: 0.02, opacity: 0, time: 350 }, 'accel');
+	// remolinos que caen dentro desde todos lados
+	for (let i = 0; i < 14; i++) {
+		const a = (i / 14) * 2 * Math.PI;
+		const t = 150 + i * 70;
+		scene.showEffect(i % 2 ? 'purplewisp' : 'blackwisp', {
+			x: hole.x + Math.cos(a) * 230, y: hole.y + Math.sin(a) * 120, z: hole.z, scale: 0.9, opacity: 0.7, time: t,
+		}, { ...hole, scale: 0.1, opacity: 0, time: t + 650 }, 'accel');
+	}
+	// trampas, pantallas y demás dibujos del campo de los dos lados: al agujero
+	for (const conds of scene.sideConditions) {
+		for (const id in conds) {
+			for (const sprite of conds[id] || []) {
+				if (!sprite?.$el) continue;
+				sprite.$el.delay(300).animate(scene.posT({ ...hole, scale: 0.02, opacity: 0 }, sprite.sp, 'accel', sprite), 900);
+			}
+		}
+	}
+	// el rival se ve arrastrado hacia el agujero y vuelve a su sitio cuando se cierra
+	if (foe) {
+		const pull = { x: foe.x + (hole.x - foe.x) * 0.35, y: foe.y + (hole.y - foe.y) * 0.35, z: foe.z + (hole.z - foe.z) * 0.35 };
+		foe.delay(350);
+		foe.anim({ ...pull, opacity: 0.55, time: 900 }, 'accel');
+		foe.anim({ x: foe.x, y: foe.y, z: foe.z, opacity: 1, time: 350 }, 'decel');
+	}
+	scene.wait(2000);
 };
