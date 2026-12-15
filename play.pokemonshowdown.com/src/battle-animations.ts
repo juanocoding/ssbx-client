@@ -1841,6 +1841,7 @@ export class PokemonSprite extends Sprite {
 		throatchop: ['Throat Chop', 'bad'],
 		switchingjail: ['Switching Jail', 'bad'], // SSB X
 		papacaliente: ['Hot Potato', 'bad'], // SSB X
+		soullink: ['Soul Linked', 'bad'], // SSB X
 		confusion: ['Confused', 'bad'],
 		healblock: ['Heal Block', 'bad'],
 		yawn: ['Drowsy', 'bad'],

@@ -70,12 +70,17 @@ const SSBX_ACTIVATE_TEXT: { [id: string]: string } = {
 	foolstickyweb: "{POKEMON} skipped over the sticky web like a fool!",
 	foolhit: "{TARGET} is weak to the ground... The Fool doubles the damage!",
 	purplevoid: "A black hole is swallowing everything on the field!",
+	soulfoe: "{POKEMON}'s pain was passed on to {TARGET} through the chains!",
+	soulself: "{TARGET}'s pain was passed back to {POKEMON} through the chains!",
 };
 /** SSB X: textos de habilidades custom que no son "-activate" (al entrar, al acabar). */
 const SSBX_ABILITY_TEXT: { [id: string]: { [field: string]: string } } = {
 	chiquitapia: {
 		start: "  The corruption of the Chiqui Tapia filled the area!",
 		end: "  The corruption of the Chiqui Tapia wore off!",
+	},
+	soullinker: {
+		start: "  {POKEMON}'s soul was chained to {SOURCE}! They will share the damage they deal to each other!",
 	},
 };
 /** SSB X: al empezar, en cada turno y al acabar los climas y campos custom. */
@@ -87,6 +92,11 @@ const SSBX_FIELD_TEXT: { [id: string]: { [field: string]: string } } = {
 		start: "  The battlefield froze over in an ice age!",
 		upkeep: "  The ice age keeps the battlefield frozen.",
 		end: "  The ice age thawed!",
+	},
+	extremehumidity: {
+		start: "  An extreme humidity soaked the battlefield!",
+		upkeep: "  The air is thick with humidity.",
+		end: "  The humidity cleared up.",
 	},
 	eclipseterrain: {
 		start: "  An eclipse darkened the battlefield!",
@@ -399,7 +409,7 @@ export class BattleTextParser {
 		parser.language = language;
 		const id = BattleTextParser.effectId(weather);
 		// Climas de SSB X que no están en los textos de Showdown.
-		const custom: { [id: string]: string } = { iceage: 'Ice Age' };
+		const custom: { [id: string]: string } = { iceage: 'Ice Age', extremehumidity: 'Extreme Humidity' };
 		return parser.textField('Default', id, 'weatherName') || custom[id] || weather;
 	}
 

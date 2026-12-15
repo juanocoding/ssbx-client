@@ -39210,6 +39210,24 @@ box-shadow:0 0 6px #bff0ff;animation:ssbx-twinkle ease-in-out infinite}
 .ssbx-star{position:absolute;border-radius:50%;background:#fff;animation:ssbx-star ease-in-out infinite}
 .ssbx-space{position:absolute;inset:0;background:radial-gradient(ellipse at 30% 35%,rgba(120,40,190,.55),rgba(0,0,0,0) 45%),
 radial-gradient(ellipse at 75% 70%,rgba(40,70,200,.45),rgba(0,0,0,0) 50%),linear-gradient(#05030d,#0b0620 60%,#120830);opacity:.92}
+.extremehumidityweather{background:linear-gradient(#0c2a26,#1c4a30 60%,#12301c);color:#dfffe6}
+.ssbx-swamp{position:absolute;inset:0;background:radial-gradient(ellipse at 68% 18%,rgba(150,235,190,.3),rgba(0,0,0,0) 42%),
+linear-gradient(rgba(4,30,34,.62),rgba(16,66,40,.45) 55%,rgba(8,40,20,.62))}
+@keyframes ssbx-rain{from{transform:translate(0,0)}to{transform:translate(-60px,440px)}}
+.ssbx-drop{position:absolute;top:-40px;width:1.5px;background:linear-gradient(rgba(190,255,215,0),rgba(200,255,225,.8));
+animation:ssbx-rain linear infinite}
+.ssbx-moonbeam{position:absolute;top:-30px;height:340px;transform:skewX(-18deg);
+background:linear-gradient(rgba(170,255,205,.32),rgba(120,230,160,0));animation:ssbx-star ease-in-out infinite}
+@keyframes ssbx-steam{0%{transform:translate(0,40px) scale(.7);opacity:0}35%{opacity:.85}100%{transform:translate(30px,-90px) scale(1.5);opacity:0}}
+.ssbx-steam{position:absolute;width:170px;height:80px;border-radius:50%;animation:ssbx-steam ease-in-out infinite}
+@keyframes ssbx-firefly{0%,100%{transform:translate(0,0);opacity:0}25%{opacity:1}50%{transform:translate(22px,-26px);opacity:.35}
+75%{transform:translate(-8px,-48px);opacity:1}}
+.ssbx-firefly{position:absolute;border-radius:50%;background:#e4ff9a;box-shadow:0 0 8px 3px rgba(170,255,110,.65);
+animation:ssbx-firefly ease-in-out infinite}
+@keyframes ssbx-link{from{opacity:0;transform:scale(1.9)}60%{opacity:1;transform:scale(.9)}to{opacity:1;transform:scale(1)}}
+.ssbx-link{animation:ssbx-link .22s ease-out both}
+@keyframes ssbx-chains{0%,100%{filter:drop-shadow(0 0 2px #ff1a1a)}50%{filter:drop-shadow(0 0 6px #ff2a2a) brightness(1.25)}}
+.ssbx-chains{position:absolute;left:0;top:0;animation:ssbx-chains 2.2s ease-in-out infinite}
 .ssbx-flicker{animation:ssbx-flicker .9s ease-in-out infinite}
 `;
 	document.head.appendChild(style);
@@ -39258,6 +39276,36 @@ function ssbxBuildLayer(id: string) {
 				`animation-delay:-${ssbxRand(0, 9).toFixed(1)}s"></div>`;
 		}
 		break;
+	case 'swamp': // Extreme Humidity: pantano encantado (luz de luna verde, bruma densa, vapor, llovizna y luciérnagas)
+		html += '<div class="ssbx-swamp"></div>';
+		for (let i = 0; i < 3; i++) {
+			html += `<div class="ssbx-moonbeam" style="left:${300 + i * 105}px;width:${[46, 70, 34][i]}px;` +
+				`animation-duration:${[6, 8, 7][i]}s;animation-delay:-${i * 2}s"></div>`;
+		}
+		for (let i = 0; i < 10; i++) {
+			html += `<div class="ssbx-fog" style="left:${(i % 5 * 155 - 150 + ssbxRand(-30, 30)).toFixed(0)}px;` +
+				`top:${(i < 5 ? 70 : 205 + ssbxRand(-15, 25)).toFixed(0)}px;background:radial-gradient(ellipse at center,` +
+				`rgba(${i % 2 ? '120,200,140' : '70,150,120'},${i < 5 ? 0.42 : 0.68}),rgba(70,150,110,0) 70%);` +
+				`animation-duration:${ssbxRand(9, 15).toFixed(1)}s;animation-delay:-${ssbxRand(0, 9).toFixed(1)}s"></div>`;
+		}
+		for (let i = 0; i < 9; i++) {
+			html += `<div class="ssbx-steam" style="left:${(i * 72 - 60 + ssbxRand(-20, 20)).toFixed(0)}px;` +
+				`top:${ssbxRand(180, 300).toFixed(0)}px;background:radial-gradient(ellipse at center,rgba(205,245,215,.5),` +
+				`rgba(205,245,215,0) 70%);animation-duration:${ssbxRand(5, 8).toFixed(1)}s;` +
+				`animation-delay:-${ssbxRand(0, 8).toFixed(1)}s"></div>`;
+		}
+		for (let i = 0; i < 70; i++) {
+			html += `<div class="ssbx-drop" style="left:${ssbxRand(0, 110).toFixed(1)}%;height:${ssbxRand(10, 24).toFixed(0)}px;` +
+				`opacity:${ssbxRand(0.35, 0.85).toFixed(2)};animation-duration:${ssbxRand(0.8, 1.5).toFixed(2)}s;` +
+				`animation-delay:-${ssbxRand(0, 1.5).toFixed(2)}s"></div>`;
+		}
+		for (let i = 0; i < 16; i++) {
+			const size = ssbxRand(2, 4.5).toFixed(1);
+			html += `<div class="ssbx-firefly" style="left:${ssbxRand(3, 97).toFixed(1)}%;top:${ssbxRand(30, 92).toFixed(1)}%;` +
+				`width:${size}px;height:${size}px;animation-duration:${ssbxRand(4, 8).toFixed(1)}s;` +
+				`animation-delay:-${ssbxRand(0, 8).toFixed(1)}s"></div>`;
+		}
+		break;
 	case 'space': // Vacío Púrpura (Imaginary Technique: Purple): el campo se queda en el espacio
 		html += '<div class="ssbx-space"></div>';
 		for (let i = 0; i < 70; i++) {
@@ -39292,6 +39340,65 @@ function ssbxBuildLayer(id: string) {
 	}
 	$layer.html(html);
 	return $layer;
+}
+
+/** Lo que tardan las cadenas de Soul Linker en llegar al rival y rodearlo (ms). */
+const SSBX_CHAIN_TIME = 1000;
+const SSBX_CHAIN_RING = 350;
+/** Un eslabón en (x, y): alterna de frente y de canto. `delay` es cuándo aparece (-1 = ya puesto). */
+function ssbxChainLink(x: number, y: number, angle: number, size: number, i: number, delay: number) {
+	const shape = i % 2 ?
+		'<path d="M-7 0 H7" stroke="#4a0006" stroke-width="5.4"/><path d="M-7 0 H7" stroke="#ff3b3b" stroke-width="2.8"/>' :
+		'<rect x="-9" y="-5" width="18" height="10" rx="5" fill="none" stroke="#4a0006" stroke-width="5"/>' +
+		'<rect x="-9" y="-5" width="18" height="10" rx="5" fill="none" stroke="#e0101c" stroke-width="2.8"/>' +
+		'<path d="M-5 -5.6 H4" stroke="#ffb0a8" stroke-width="1"/>';
+	// Aplastado en vertical: está tumbado en el suelo.
+	return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${size.toFixed(2)} ${(size * 0.75).toFixed(2)}) ` +
+		`rotate(${angle.toFixed(1)})"><g${delay < 0 ? '' : ` class="ssbx-link" style="animation-delay:${delay.toFixed(0)}ms"`} ` +
+		`stroke-linecap="round">${shape}</g></g>`;
+}
+/** Soul Linker: cadenas rojas por el suelo desde el usuario hasta el rival, que acaban rodeándole los pies. */
+function ssbxBuildChains(scene: SSBXScene, from: SSBXSprite, to: SSBXSprite, animate: boolean) {
+	const ground = (s: SSBXSprite) => {
+		const p = scene.pos({ x: s.x, y: -40, z: s.isFrontSprite ? 200 : 0 }, { w: 0, h: 0, url: '' } as any);
+		return { x: p.left, y: p.top, size: s.isFrontSprite ? 0.85 : 1.25 };
+	};
+	const a = ground(from);
+	const b = ground(to);
+	const rx = 52 * b.size;
+	const ry = 15 * b.size;
+	// La cadena termina en el borde del aro que rodea al rival.
+	const dir = Math.atan2((a.y - b.y) / ry, (a.x - b.x) / rx);
+	const end = { x: b.x + Math.cos(dir) * rx, y: b.y + Math.sin(dir) * ry };
+	// Puntos de una curva suave en S por el suelo.
+	const at = (t: number) => {
+		const bend = Math.sin(t * 2 * Math.PI) * 13;
+		const dx = end.x - a.x;
+		const dy = end.y - a.y;
+		const len = Math.sqrt(dx * dx + dy * dy) || 1;
+		return { x: a.x + dx * t - dy / len * bend, y: a.y + dy * t + dx / len * bend };
+	};
+	const COUNT = 19;
+	// Empieza cuando sale el aviso de la habilidad (después de que termine de entrar el Pokémon).
+	const start: number = (scene as any).ssbxChainStart || 0;
+	let html = '';
+	for (let i = 0; i <= COUNT; i++) {
+		const t = i / COUNT;
+		const p = at(t);
+		const q = at(t + 0.01);
+		html += ssbxChainLink(p.x, p.y, Math.atan2(q.y - p.y, q.x - p.x) * 180 / Math.PI, a.size + (b.size - a.size) * t, i,
+			animate ? start + t * SSBX_CHAIN_TIME : -1);
+	}
+	const RING = 2 * Math.round(7 * b.size / 0.85);
+	for (let i = 0; i < RING; i++) {
+		// Se cierra por los dos lados a la vez desde donde llega la cadena.
+		const step = (i % 2 ? -1 : 1) * Math.ceil(i / 2);
+		const ang = dir + step / RING * 2 * Math.PI;
+		html += ssbxChainLink(b.x + Math.cos(ang) * rx, b.y + Math.sin(ang) * ry,
+			Math.atan2(Math.cos(ang) * ry, -Math.sin(ang) * rx) * 180 / Math.PI, b.size, Math.abs(step),
+			animate ? start + SSBX_CHAIN_TIME + i / RING * SSBX_CHAIN_RING : -1);
+	}
+	return $(`<div class="ssbx-layer"><svg class="ssbx-chains" width="640" height="360" viewBox="0 0 640 360">${html}</svg></div>`);
 }
 
 // Llamadas desde las animaciones de habilidades.
@@ -39376,15 +39483,24 @@ export const SSBXFx = {
 		const pseudo: string[] = battle.pseudoWeather.map((pw: any) => toID(pw[0]));
 		if (weather === 'primordialsea') add('leaves');
 		if (weather === 'iceage') add('snow');
+		if (weather === 'extremehumidity') add('swamp');
 		if (pseudo.includes('eclipseterrain')) add('eclipse');
 		if (pseudo.includes('darkforce')) add('darkfog');
 		if (pseudo.includes('purplevoid')) add('space');
 		// Sobre el fondo del espacio, el texto de climas y campos en claro para que se lea.
 		scene.$weather.toggleClass('ssbx-darkfield', want.includes('space'));
+		// Soul Linker: una cadena por cada Pokémon encadenado (se va cuando él o el de la habilidad salen del campo).
+		const chains: { [id: string]: any } = {};
 		if (pseudo.includes('wonderroom') && battle.ssbxState.icyWonder) add('icyfog');
 		for (const side of battle.sides) {
 			for (const p of side.active) {
 				if (p && !p.fainted && p.volatiles.mist && p.volatiles.luckychant) add('greenfog');
+				const linker = side.foe?.active?.[0];
+				if (p && !p.fainted && p.volatiles.soullink && linker && !linker.fainted) {
+					const id = `chains${side.n}`;
+					chains[id] = [linker.sprite, p.sprite];
+					add(id);
+				}
 			}
 		}
 		let $field: JQuery = scene.ssbxField;
@@ -39402,11 +39518,11 @@ export const SSBXFx = {
 		}
 		for (const id of want) {
 			if (layers[id]) continue;
-			const $layer = ssbxBuildLayer(id);
+			const $layer = chains[id] ? ssbxBuildChains(scene, chains[id][0], chains[id][1], scene.animating) : ssbxBuildLayer(id);
 			layers[id] = $layer;
 			$field.append($layer);
 			const delay = id === 'eclipse' ? 900 : id === 'space' ? 300 : 0;
-			if (scene.animating) $layer.css('opacity', 0).delay(delay).animate({ opacity: 1 }, 700);
+			if (scene.animating && !chains[id]) $layer.css('opacity', 0).delay(delay).animate({ opacity: 1 }, 700);
 		}
 	},
 	/**
@@ -41568,6 +41684,71 @@ SSBX_ABILITY_FX['chiquitapia'] = (scene, poke, foe, { args }) => {
 		y: at.y + 25, scale: 1.7, opacity: 0, time: 550,
 	}, 'accel');
 	scene.wait(1300);
+};
+
+// Rayitto - Vaporizacion: sale vapor verde a borbotones del Pokémon y se extiende (el pantano se queda con el clima).
+const SSBX_VAPOR = ssbxImg(SVG_HEAD + 'viewBox="0 0 160 110"><defs><radialGradient id="v">' +
+	'<stop offset="0" stop-color="#e2ffe9" stop-opacity=".85"/><stop offset=".55" stop-color="#8fd9a6" stop-opacity=".5"/>' +
+	'<stop offset="1" stop-color="#3f9a63" stop-opacity="0"/></radialGradient></defs><ellipse cx="55" cy="62" rx="52" ry="38" ' +
+	'fill="url(#v)"/><ellipse cx="105" cy="58" rx="50" ry="36" fill="url(#v)"/><ellipse cx="80" cy="40" rx="44" ry="36" ' +
+	'fill="url(#v)"/></svg>', 160, 110);
+SSBX_ABILITY_FX['vaporizacion'] = (scene, poke) => {
+	if (!scene.animating) return;
+	scene.backgroundEffect('#0f3d2a', 1500, 0.45);
+	for (let i = 0; i < 18; i++) {
+		const a = i * 2.4;
+		const start = i * 45;
+		scene.showEffect(SSBX_VAPOR, {
+			x: poke.x + Math.cos(a) * 20, y: poke.y - 25, z: poke.z, scale: 0.25, opacity: 0.2, time: start,
+		}, {
+			x: poke.x + Math.cos(a) * 190, y: poke.y + 20 + Math.sin(a) * 70, z: poke.z, scale: 1.5, opacity: 0.75, time: start + 650,
+		}, 'decel', 'fade');
+	}
+	for (let i = 0; i < 12; i++) {
+		scene.showEffect('waterwisp', {
+			x: poke.x + ssbxRand(-50, 50), y: poke.y - 30, z: poke.z, scale: 0.2, opacity: 0.9, time: i * 60,
+		}, {
+			x: poke.x + ssbxRand(-80, 80), y: poke.y + ssbxRand(70, 130), scale: 0.1, opacity: 0, time: 600 + i * 60,
+		}, 'decel');
+	}
+	scene.wait(900);
+};
+
+// ~lmena - Soul Linker: al encadenar, las cadenas (updateField) avanzan hacia el rival; con cada golpe, el dolor viaja por
+// ellas en forma de almas rojas hasta el que recibe el daño reflejado.
+const SSBX_RED_SOUL = ssbxImg(SVG_HEAD + 'viewBox="0 0 60 60"><defs><radialGradient id="s" cx=".5" cy=".55">' +
+	'<stop offset="0" stop-color="#fff0ea"/><stop offset=".35" stop-color="#ff4a3d"/><stop offset="1" stop-color="#a00010" ' +
+	'stop-opacity="0"/></radialGradient></defs><circle cx="30" cy="32" r="27" fill="url(#s)"/>' +
+	'<path d="M30 4 Q44 22 42 36 Q40 50 30 50 Q20 50 18 36 Q16 26 24 18 Q25 26 29 24 Q33 16 30 4 Z" fill="#ff2d2d" ' +
+	'fill-opacity=".85"/><circle cx="25" cy="36" r="3" fill="#3a0006"/><circle cx="35" cy="36" r="3" fill="#3a0006"/></svg>', 60, 60);
+SSBX_ABILITY_FX['soullinker'] = (scene, poke, foe, { args, kwArgs }) => {
+	if (!scene.animating || !foe) return;
+	if (args[0] === '-start') {
+		(scene as any).ssbxChainStart = scene.timeOffset;
+		scene.backgroundEffect('#2a0006', SSBX_CHAIN_TIME + 500, 0.35);
+		for (let i = 0; i < 6; i++) {
+			const a = i / 6 * 2 * Math.PI;
+			scene.showEffect(SSBX_RED_SOUL, {
+				x: poke.x + Math.cos(a) * 60, y: poke.y - 20 + Math.sin(a) * 20, z: poke.z, scale: 0.5, opacity: 0, time: i * 50,
+			}, {
+				x: poke.x + Math.cos(a) * 25, y: poke.y + 60, scale: 0.8, opacity: 0.8, time: 600 + i * 50,
+			}, 'decel', 'fade');
+		}
+		scene.wait(SSBX_CHAIN_TIME + SSBX_CHAIN_RING);
+		return;
+	}
+	const toSelf = toID(kwArgs.ssbxmsg) === 'soulself';
+	const from = toSelf ? foe : poke;
+	const to = toSelf ? poke : foe;
+	for (let i = 0; i < 4; i++) {
+		scene.showEffect(SSBX_RED_SOUL, {
+			x: from.x, y: from.y - 35, z: from.z, scale: 0.6, opacity: 0.2, time: i * 70,
+		}, {
+			x: to.x, y: to.y - 20, z: to.z, scale: 1, opacity: 1, time: 380 + i * 70,
+		}, 'linear', 'explode');
+	}
+	ssbxShake(to, 380, 8);
+	scene.wait(450);
 };
 
 // LunaSnow - 1000 Goles (Stored Power de Acero): aparecen CR7 haciendo el "siuuu" (1 hasta 40 de potencia, 2 desde 60,

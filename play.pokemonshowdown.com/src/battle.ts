@@ -1492,6 +1492,11 @@ export class Battle {
 				this.weatherTimeLeft = (this.gen <= 3 ? 5 : 8);
 				this.weatherMinTimeLeft = (this.gen <= 3 ? 0 : 5);
 			}
+			// SSB X: la humedad extrema de Vaporizacion dura siempre 5 turnos (ningún objeto la alarga).
+			if (this.ssbx && weather === 'extremehumidity') {
+				this.weatherTimeLeft = 5;
+				this.weatherMinTimeLeft = 0;
+			}
 		}
 		this.weather = weather;
 		this.scene.updateWeather();

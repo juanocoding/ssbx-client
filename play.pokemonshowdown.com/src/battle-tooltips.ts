@@ -1424,6 +1424,17 @@ export class BattleTooltips {
 			}
 		}
 
+		// SSB X: Weather Blessing (cualquier clima) y la Defensa de los Hielo con Ice Age.
+		if (this.battle.ssbx && weather) {
+			if (ability === 'weatherblessing') {
+				stats.def = Math.floor(stats.def * 1.2);
+				stats.spd = Math.floor(stats.spd * 1.2);
+			}
+			if (weather === 'iceage' && this.pokemonHasType(pokemon, 'Ice')) {
+				stats.def = Math.floor(stats.def * 1.5);
+			}
+		}
+
 		// SSB
 		if (this.battle.tier.includes('Super Staff Bros')) {
 			if (pokemon.name === 'Felucia') {
@@ -1822,6 +1833,12 @@ export class BattleTooltips {
 				case 'primordialsea':
 					if (value.tryItem('Utility Umbrella')) break;
 					moveType = 'Water';
+					break;
+				case 'extremehumidity': // SSB X
+					moveType = 'Water';
+					break;
+				case 'iceage': // SSB X
+					moveType = 'Ice';
 					break;
 				case 'sandstorm':
 					moveType = 'Rock';
@@ -2252,6 +2269,10 @@ export class BattleTooltips {
 		if (['hurricane', 'thunder', 'bleakwindstorm', 'wildboltstorm', 'sandsearstorm'].includes(move.id)) {
 			value.weatherModify(0, 'Rain Dance');
 			value.weatherModify(0, 'Primordial Sea');
+		}
+		// SSB X: con Extreme Humidity, Thunder y Hurricane tienen un 90% de precisión.
+		if (this.battle.ssbx && this.battle.weather === 'extremehumidity' && ['hurricane', 'thunder'].includes(move.id)) {
+			value.set(90, 'Extreme Humidity');
 		}
 		value.abilityModify(0, 'No Guard');
 		if (!value.value) return value;
