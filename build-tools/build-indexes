@@ -1325,6 +1325,7 @@ process.stdout.write("Building `data/teambuilder-tables.js`... ");
 		require('../caches/pokemon-showdown/dist/data/mods/gen9ssbx/timemachine-sets.js').timeMachineSets.map(s => ({
 			name: s.name, species: s.species, item: s.items.join(' / '), ability: s.abilities[0], abilities: s.abilities,
 			moves: s.moves, nature: s.natures.join(' / '), evs: s.evs[0],
+			items: s.items, natures: s.natures, evsOptions: s.evs, ivs: s.ivs,
 		}));
 	for (const s of BattleTeambuilderTable['gen9ssbx'].sets) {
 		BattleTeambuilderTable['gen9ssbx'].overrideTier[Dex.toID(s.species)] = s.tier ? `SSB X ${s.tier}` : 'SSB X';

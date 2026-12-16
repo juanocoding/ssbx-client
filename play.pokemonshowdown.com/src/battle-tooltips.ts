@@ -1014,6 +1014,12 @@ export class BattleTooltips {
 			text += '</p>';
 		}
 
+		// SSB X: Time Machine: del rival se enseña su set entero en vez de lo que se ha visto.
+		if (clientPokemon && !serverPokemon && !illusionIndex) {
+			const setText = this.ssbxTimeMachineSet(clientPokemon);
+			if (setText) return text + setText;
+		}
+
 		const supportsAbilities = this.battle.gen > 2 && !this.battle.tier.includes("Let's Go");
 
 		let abilityText = '';
@@ -1117,6 +1123,78 @@ export class BattleTooltips {
 			text += `</p>`;
 		}
 		return text;
+	}
+
+	/**
+	 * SSB X: Time Machine: el set de un Pokémon (los de SSB anteriores son conocidos), con sus variantes separadas por "/".
+	 * Lo que ya se ha visto en el combate sale en negrita. Vacío si no es un combate de Time Machine o no se encuentra.
+	 */
+	ssbxTimeMachineSet(pokemon: Pokemon): string {
+		if (!this.battle.tier.includes('Time Machine')) return '';
+		const all: any[] = window.BattleTeambuilderTable?.gen9ssbx?.timeMachineSets || [];
+		const dex = this.battle.dex;
+		const baseOf = (species: string) => toID(dex.species.get(species).baseSpecies);
+		const base = baseOf(pokemon.speciesForme);
+		const sameBase = all.filter(set => baseOf(set.species) === base);
+		// Por mote; en la vista previa no se sabe, así que salen todos los de esa forma.
+		let sets = sameBase.filter(set => set.name === pokemon.name);
+		if (!sets.length) sets = sameBase.filter(set => toID(set.species) === toID(pokemon.speciesForme));
+		if (!sets.length) sets = sameBase;
+		if (!sets.length) return '';
+
+		const esc = BattleLog.escapeHTML;
+		const statNames = { hp: 'HP', atk: 'Atk', def: 'Def', spa: 'SpA', spd: 'SpD', spe: 'Spe' };
+		const spread = (stats: any, skip: number) => Object.keys(statNames).filter(stat => (stats?.[stat] ?? skip) !== skip)
+			.map(stat => `${stats[stat]} ${statNames[stat as 'hp']}`).join(' / ');
+		const join = (options: string[], seen?: string) => options.map(name => (
+			options.length > 1 && seen && toID(name) === toID(seen) ? `<strong>${esc(name)}</strong>` : esc(name)
+		)).join(' / ');
+		const has = (options: string[], name: string) => options.some(option => toID(option) === toID(name));
+
+		// (Con map y no for...of: el build del cliente no admite funciones dentro de esos bucles.)
+		return sets.map(set => {
+			let text = `<p class="tooltip-section">`;
+			if (sets.length > 1) text += `<strong>${esc(set.name)}</strong><br />`;
+
+			text += `<small>${TL.label(TL`Ability`)}</small>${join(set.abilities, pokemon.baseAbility || pokemon.ability)}`;
+			// Habilidad cambiada en combate (Skill Swap, Worry Seed, megaevolución...).
+			if (pokemon.ability && !has(set.abilities, pokemon.ability)) text += ` <small>(→ ${esc(pokemon.ability)})</small>`;
+			text += `<br />`;
+
+			text += `<small>${TL.label(TL`Item`)}</small>${join(set.items, pokemon.item || pokemon.prevItem) || 'None'}`;
+			if (pokemon.item && !has(set.items, pokemon.item)) {
+				text += ` <small>(→ ${esc(dex.items.get(pokemon.item).name)})</small>`;
+			} else if (!pokemon.item && pokemon.prevItem) {
+				text += ` <small>(${esc(pokemon.prevItemEffect || 'used')})</small>`;
+			}
+			text += `<br />`;
+
+			text += `<small>${TL.label(TL`Nature`)}</small>${join(set.natures)}<br />`;
+			const evs: string[] = set.evsOptions.map((stats: any) => spread(stats, 0)).filter(Boolean);
+			if (evs.length) text += `<small>EVs:</small> ${evs.join('<br /><small>EVs:</small> ')}<br />`;
+			const ivs = spread(set.ivs, 31);
+			if (ivs) text += `<small>IVs:</small> ${ivs}<br />`;
+			text += `</p><p class="tooltip-section">`;
+
+			const shown: string[] = [];
+			text += (set.moves as string[][]).map(options => {
+				const names = options.map(name => {
+					const row = pokemon.moveTrack.find(([moveName]) => toID(moveName) === toID(name));
+					if (!row) return esc(name);
+					shown.push(row[0]);
+					// Ya usado: en negrita y con los PP que le quedan.
+					return `<strong>${this.getPPUseText(row).replace('&#8226; ', '')}</strong>`;
+				});
+				return `&#8226; ${names.join(' / ')}<br />`;
+			}).join('');
+			// Ataques que ha usado y no son de su set (copiados, llamados por otro...).
+			if (sets.length === 1) {
+				for (const row of pokemon.moveTrack) {
+					if (!shown.includes(row[0])) text += `${this.getPPUseText(row)}<br />`;
+				}
+			}
+			return `${text}</p>`;
+		}).join('');
 	}
 
 	showFieldTooltip() {
