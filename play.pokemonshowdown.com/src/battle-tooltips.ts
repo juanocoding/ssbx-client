@@ -1685,6 +1685,7 @@ export class BattleTooltips {
 			const withoutHp = base.atk + base.def + base.spa + base.spd + base.spe;
 			base.spe = Math.min(255, Math.max(1, Math.floor(base.spe * (600 - base.hp) / withoutHp)));
 		}
+		base.spe += 10 * ((pokemon as any).ssbxSnowball || 0); // Snowball: +10 por turno en el campo
 		const ev = set.evs?.spe ?? 0;
 		const iv = set.ivs?.spe ?? 31;
 		const nature = BattleNatures[set.nature as Dex.NatureName];
@@ -1725,6 +1726,7 @@ export class BattleTooltips {
 			if (baseSpe < 1) baseSpe = 1;
 			if (baseSpe > 255) baseSpe = 255;
 		}
+		if (!pokemon.volatiles.transform) baseSpe += 10 * ((pokemon as any).ssbxSnowball || 0); // SSB X: Snowball
 		let level = pokemon.volatiles.transform?.[4] || pokemon.level;
 		let tier = this.battle.tier;
 		let gen = this.battle.gen;

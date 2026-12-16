@@ -1237,7 +1237,9 @@
 			var esc = BattleLog.escapeHTML;
 			var side = battle.farSide;
 			var table = window.BattleTeambuilderTable && window.BattleTeambuilderTable.gen9ssbx;
-			var sets = (table && table.sets) || [];
+			// Time Machine no usa los sets de La cocina, sino los de SSB anteriores.
+			var timeMachine = /Time Machine/.test(battle.tier || '');
+			var sets = (table && (timeMachine ? table.timeMachineSets : table.sets)) || [];
 			var dex = battle.dex || Dex;
 			var buf = '<div class="ssbx-sets-head"><strong>Sets de ' + esc(side && side.name || 'el rival') + '</strong>' +
 				'<button class="button" name="toggleSsbxSets" title="Cerrar"><i class="fa fa-times"></i></button></div>';
@@ -1259,7 +1261,7 @@
 				buf += '<div class="ssbx-set">';
 				if (!found.length) {
 					buf += '<span class="picon" style="' + Dex.getPokemonIcon(poke) + '"></span> <span class="ssbx-set-title">' +
-						esc(poke.name) + '</span> <small>(sin set de La cocina)</small></div>';
+						esc(poke.name) + '</span> <small>(' + (timeMachine ? 'sin set conocido' : 'sin set de La cocina') + ')</small></div>';
 					continue;
 				}
 				if (found.length > 1) buf += '<small>' + found.length + ' sets posibles de esta especie:</small>';

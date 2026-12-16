@@ -72,6 +72,8 @@ const SSBX_ACTIVATE_TEXT: { [id: string]: string } = {
 	purplevoid: "A black hole is swallowing everything on the field!",
 	soulfoe: "{POKEMON}'s pain was passed on to {TARGET} through the chains!",
 	soulself: "{TARGET}'s pain was passed back to {POKEMON} through the chains!",
+	tide: "{POKEMON} was wrapped in a bubble and became one with the tide!",
+	snowball: "{POKEMON} keeps growing like a snowball! All of its stats rose!",
 };
 /** SSB X: textos de habilidades custom que no son "-activate" (al entrar, al acabar). */
 const SSBX_ABILITY_TEXT: { [id: string]: { [field: string]: string } } = {

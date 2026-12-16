@@ -1898,6 +1898,11 @@ export class Battle {
 					break;
 				}
 			}
+			// SSB X: al crecer los PS máximos (Snowball) llega un aviso silencioso: se actualiza la barra, sin animación de cura.
+			if (this.ssbx && kwArgs.silent && !kwArgs.from) {
+				this.scene.updateStatbar(poke);
+				break;
+			}
 			this.scene.runOtherAnim('heal' as ID, [poke]);
 			this.scene.healAnim(poke, Pokemon.getFormattedRange(range, 0, ' to '));
 			this.log(args, kwArgs);
@@ -3579,7 +3584,8 @@ export class Battle {
 			if (this.tier.includes('Super Staff Bros')) {
 				this.dex = Dex.mod('gen9ssb' as ID);
 			}
-			if (this.tier.includes('SSB X')) {
+			// (Time Machine son sets de SSB anteriores sin customs: gen 9 normal.)
+			if (this.tier.includes('SSB X') && !this.tier.includes('Time Machine')) {
 				this.dex = Dex.mod('gen9ssbx' as ID);
 				this.ssbx = true;
 			}

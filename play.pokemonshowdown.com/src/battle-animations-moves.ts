@@ -39440,6 +39440,14 @@ export const SSBXFx = {
 			const poke = battle.getPokemon(args[1]);
 			if (poke) poke.ssbxHellHot = true;
 		}
+		// Power of the Tide: al volver a entrar sale con su color, hasta que la burbuja lo vuelve a teñir.
+		if (args[0] === 'switch' || args[0] === 'drag') {
+			const poke = battle.getPokemon(args[1]);
+			if (poke?.ssbxTide) {
+				poke.ssbxTide = false;
+				ssbxSetAura(poke, { filter: 'none', transition: 'none' });
+			}
+		}
 		if (args[0] === 'detailschange') {
 			const poke = battle.getPokemon(args[1]);
 			if (poke?.ssbxAntiheroe) poke.ability = poke.baseAbility = 'Antiheroe';
@@ -41749,6 +41757,216 @@ SSBX_ABILITY_FX['soullinker'] = (scene, poke, foe, { args, kwArgs }) => {
 	}
 	ssbxShake(to, 380, 8);
 	scene.wait(450);
+};
+
+// Desi Chiquito - Power of the Tide: una pompa de agua envuelve a Meltan, explota y lo deja azul (tipo Agua). Cada vez que
+// se cura con el veneno, unas olas pequeñas ruedan hacia él.
+const SSBX_BUBBLE = ssbxImg(SVG_HEAD + 'viewBox="0 0 120 120"><defs><radialGradient id="b" cx=".5" cy=".5" r=".5">' +
+	'<stop offset="0" stop-color="#bff0ff" stop-opacity=".12"/><stop offset=".72" stop-color="#63c8ff" stop-opacity=".34"/>' +
+	'<stop offset=".95" stop-color="#1d8ff0" stop-opacity=".8"/><stop offset="1" stop-color="#d8f7ff" stop-opacity=".95"/>' +
+	'</radialGradient></defs><circle cx="60" cy="60" r="56" fill="url(#b)" stroke="#e9fbff" stroke-width="2"/>' +
+	'<path d="M24 46 Q30 24 52 18" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-opacity=".9"/>' +
+	'<circle cx="21" cy="59" r="3.6" fill="#fff" fill-opacity=".9"/>' +
+	'<path d="M78 101 Q94 94 100 78" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-opacity=".55"/></svg>',
+120, 120);
+const SSBX_WATER_RING = ssbxImg(SVG_HEAD + 'viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="#7fd8ff" ' +
+	'stroke-width="5"/><circle cx="50" cy="50" r="37" fill="none" stroke="#fff" stroke-width="2" stroke-opacity=".8"/></svg>', 100, 100);
+const SSBX_WATER_DROP = ssbxImg(SVG_HEAD + 'viewBox="0 0 20 28"><path d="M10 1 C14 9 19 14 19 19 A9 9 0 0 1 1 19 C1 14 6 9 10 1 Z" ' +
+	'fill="#4bb8ff" stroke="#0f6fc4" stroke-width="1.5"/><path d="M5 18 Q5 23 9 24" fill="none" stroke="#fff" stroke-width="2" ' +
+	'stroke-linecap="round"/></svg>', 20, 28);
+/** Ola pequeña que avanza hacia la derecha (con la cresta rizada y espuma). */
+const SSBX_MINI_WAVE = ssbxImg(SVG_HEAD + 'viewBox="0 0 120 80"><defs><linearGradient id="w" x1="0" y1="0" x2="0" y2="1">' +
+	'<stop offset="0" stop-color="#8fe3ff"/><stop offset=".5" stop-color="#2f9df0"/><stop offset="1" stop-color="#0d4fa8"/>' +
+	'</linearGradient></defs><path d="M2 76 C22 74 34 58 46 36 C56 16 78 4 98 14 C112 21 114 38 102 43 C94 46 87 40 90 33 ' +
+	'C82 33 79 44 84 54 C90 66 104 74 118 76 Z" fill="url(#w)" stroke="#0b3f86" stroke-width="2" stroke-linejoin="round"/>' +
+	'<path d="M46 38 C56 18 78 6 97 15 C110 22 112 36 102 41" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/>' +
+	'<path d="M24 70 C40 62 50 48 58 36 M50 72 C58 64 64 54 68 44" fill="none" stroke="#c9f3ff" stroke-width="2.5" ' +
+	'stroke-linecap="round" stroke-opacity=".8"/><circle cx="106" cy="50" r="3" fill="#fff"/><circle cx="97" cy="53" r="2" ' +
+	'fill="#fff"/></svg>', 120, 80);
+const SSBX_TIDE_BLUE = 'sepia(1) hue-rotate(165deg) saturate(4.2) brightness(.92) drop-shadow(0 0 3px rgba(60,180,255,.7))';
+SSBX_ABILITY_FX['powerofthetide'] = (scene, poke, foe, { args, pokemon }) => {
+	const POP = 1150;
+	if (args[0] === '-activate') {
+		// El color se queda puesto (también si el combate se ve saltando turnos).
+		pokemon.ssbxTide = true;
+		// Espera a que Meltan termine de entrar.
+		if (scene.animating) scene.wait(650);
+		ssbxSetAura(pokemon, {
+			filter: SSBX_TIDE_BLUE,
+			transition: scene.animating ? `filter .25s linear ${Math.round(scene.timeOffset + POP)}ms` : 'none',
+		});
+		if (!scene.animating) return;
+		const at = { x: poke.x, y: poke.y + 2, z: poke.behind(-8) };
+		scene.backgroundEffect('linear-gradient(#0a3f78, #2aa4e0)', POP + 500, 0.4);
+		// Gotas que suben y se juntan para formar la pompa.
+		for (let i = 0; i < 12; i++) {
+			const a = i / 12 * 2 * Math.PI;
+			scene.showEffect(SSBX_WATER_DROP, {
+				x: at.x + Math.cos(a) * 95, y: at.y - 20 + Math.sin(a) * 60, z: at.z, scale: 0.5, opacity: 0, time: i * 22,
+			}, {
+				x: at.x + Math.cos(a) * 30, y: at.y + Math.sin(a) * 28, scale: 0.8, opacity: 1, time: 330 + i * 22,
+			}, 'accel', 'fade');
+		}
+		const $bubble = scene.showEffect(SSBX_BUBBLE, { ...at, scale: 0.15, opacity: 0, time: 200 },
+			{ ...at, scale: 0.95, opacity: 1, time: 620 }, 'decel');
+		const wobble = [[1.04, 0.9], [0.9, 1.04], [1.05, 0.94]];
+		let from = { ...at, xscale: 0.95, yscale: 0.95, opacity: 1 };
+		for (const [xscale, yscale] of wobble) {
+			ssbxThen(scene, $bubble, SSBX_BUBBLE, from, { xscale, yscale, time: 150 }, 'swing');
+			from = { ...from, xscale, yscale };
+		}
+		ssbxThen(scene, $bubble, SSBX_BUBBLE, from, { xscale: 1.6, yscale: 1.6, opacity: 0, time: 130 }, 'accel');
+		// ¡Plop!
+		scene.showEffect(SSBX_WATER_RING, { ...at, scale: 0.8, opacity: 1, time: POP - 50 }, { scale: 2.6, opacity: 0, time: POP + 350 }, 'decel');
+		for (let i = 0; i < 20; i++) {
+			const a = i / 20 * 2 * Math.PI + (i % 2) * 0.15;
+			const r = i % 2 ? 130 : 95;
+			const $drop = scene.showEffect(SSBX_WATER_DROP, {
+				x: at.x + Math.cos(a) * 45, y: at.y + Math.sin(a) * 45, z: at.z, scale: i % 2 ? 0.6 : 0.95, opacity: 1, time: POP - 40,
+			}, {
+				x: at.x + Math.cos(a) * r, y: at.y + 10 + Math.sin(a) * r * 0.75, time: POP + 260,
+			}, 'decel');
+			ssbxThen(scene, $drop, SSBX_WATER_DROP, {
+				x: at.x + Math.cos(a) * r, y: at.y + 10 + Math.sin(a) * r * 0.75, z: at.z, scale: i % 2 ? 0.6 : 0.95, opacity: 1,
+			}, { y: at.y - 45 + Math.sin(a) * r * 0.4, opacity: 0, time: 260 }, 'accel');
+		}
+		scene.showEffect('waterwisp', { ...at, scale: 0.6, opacity: 0.9, time: POP - 40 }, { scale: 2.8, opacity: 0, time: POP + 380 }, 'decel');
+		scene.wait(POP + 420);
+		return;
+	}
+	if (args[0] !== '-heal' || !scene.animating) return;
+	// Curación: olas de los dos lados que rompen en él.
+	const HIT = 520;
+	scene.backgroundEffect('linear-gradient(rgba(10,63,120,0), #1d86d8)', HIT + 400, 0.35);
+	for (let i = 0; i < 6; i++) {
+		const dir = i % 2 ? -1 : 1;
+		const t = Math.floor(i / 2) * 170;
+		const y = poke.y - 34 + Math.floor(i / 2) * 5;
+		const z = poke.behind(i % 4 < 2 ? -12 : 6);
+		const $wave = scene.showEffect(SSBX_MINI_WAVE, {
+			x: poke.x - dir * 135, y: y - 8, z, scale: 0.3, opacity: 0, time: t,
+		}, {
+			x: poke.x - dir * 60, y: y + 6, scale: 0.6, opacity: 0.95, time: t + HIT * 0.6,
+		}, 'linear', undefined, dir > 0 ? undefined : { transform: 'scaleX(-1)' });
+		ssbxThen(scene, $wave, SSBX_MINI_WAVE, { x: poke.x - dir * 60, y: y + 6, z, scale: 0.6, opacity: 0.95 },
+			{ x: poke.x - dir * 8, y: y - 4, scale: 0.45, opacity: 0, time: HIT * 0.5 }, 'accel');
+		for (let k = 0; k < 4; k++) {
+			scene.showEffect(SSBX_WATER_DROP, {
+				x: poke.x - dir * 12, y: y + 10, z, scale: 0.45, opacity: 1, time: t + HIT,
+			}, {
+				x: poke.x + ssbxRand(-55, 55), y: y + ssbxRand(45, 95), scale: 0.3, opacity: 0, time: t + HIT + 380,
+			}, 'decel');
+		}
+	}
+	scene.showEffect('shine', { x: poke.x, y: poke.y + 12, z: poke.behind(-10), scale: 0.3, opacity: 0, time: HIT + 150 },
+		{ scale: 1.6, opacity: 0.8, time: HIT + 500 }, 'decel', 'fade');
+	scene.wait(HIT + 300);
+};
+
+// Luna Snow - Snowball: cada turno se le pega nieve de alrededor, crece y su aura es más fuerte (las dos cosas se quedan).
+const SSBX_SNOW_CLUMP = ssbxImg(SVG_HEAD + 'viewBox="0 0 40 40"><defs><radialGradient id="s" cx=".38" cy=".34" r=".7">' +
+	'<stop offset="0" stop-color="#fff"/><stop offset=".65" stop-color="#e2f2ff"/><stop offset="1" stop-color="#9cc6ea"/>' +
+	'</radialGradient></defs><path d="M20 3 C28 2 37 9 37 19 C38 29 30 37 20 37 C10 38 2 30 3 20 C3 11 11 3 20 3 Z" ' +
+	'fill="url(#s)" stroke="#8db6da" stroke-width="1"/></svg>', 40, 40);
+const SSBX_SNOWFLAKE = ssbxImg(SVG_HEAD + 'viewBox="0 0 40 40" stroke="#fff" stroke-width="2.6" stroke-linecap="round" fill="none">' +
+	[0, 60, 120].map(a => `<g transform="rotate(${a} 20 20)"><path d="M20 3 V37 M15 8 L20 13 L25 8 M15 32 L20 27 L25 32"/></g>`).join('') +
+	'</svg>', 40, 40);
+const SSBX_AURA_SNOW = ssbxAura('#8fdcff');
+SSBX_ABILITY_FX['snowball'] = (scene, poke, foe, { args, kwArgs, pokemon }) => {
+	if (args[0] !== '-activate') return;
+	const level = Math.max(1, Math.min(999, Number(kwArgs.ssbxlevel) || 1));
+	pokemon.ssbxSnowball = level;
+	// Siempre crece un poco más, pero cada vez menos (como mucho x2.5, para no tapar el campo).
+	const size = 1 + 1.5 * (1 - Math.exp(-level / 6));
+	const glow = Math.min(22, 3 + level * 2);
+	const strong = Math.min(1, 0.5 + level * 0.07).toFixed(2);
+	const GROW = 520;
+	const delay = scene.animating ? Math.round(scene.timeOffset + GROW) : 0;
+	ssbxSetAura(pokemon, {
+		transform: `scale(${size.toFixed(3)})`,
+		'transform-origin': '50% 92%',
+		filter: `drop-shadow(0 0 ${(glow / 3).toFixed(1)}px #fff) drop-shadow(0 0 ${(glow / 1.5).toFixed(1)}px rgba(90,195,255,${strong})) ` +
+			`drop-shadow(0 0 ${glow}px rgba(40,140,255,${strong}))`,
+		transition: scene.animating ?
+			`transform .55s cubic-bezier(.3,1.9,.5,1) ${delay}ms, filter .55s linear ${delay}ms` : 'none',
+	});
+	if (!scene.animating) return;
+	const power = Math.min(1, level / 8);
+	scene.backgroundEffect('linear-gradient(#cfe9ff, #ffffff)', 900, 0.2 + 0.2 * power);
+	// Nieve que rueda en espiral hasta pegarse a él.
+	const count = 12 + Math.round(10 * power);
+	for (let i = 0; i < count; i++) {
+		const a = i * 2.4;
+		const r = 150 - i % 3 * 20;
+		const t = i * (300 / count);
+		const mid = { x: poke.x + Math.cos(a + 1) * r * 0.55, y: poke.y + Math.sin(a + 1) * r * 0.35, z: poke.z };
+		const fx = i % 3 ? SSBX_SNOW_CLUMP : SSBX_SNOWFLAKE;
+		const $snow = scene.showEffect(fx, {
+			x: poke.x + Math.cos(a) * r, y: poke.y + Math.sin(a) * r * 0.6, z: poke.z, scale: 0.3, opacity: 0, time: t,
+		}, { ...mid, scale: 0.5, opacity: 1, time: t + 220 }, 'linear');
+		ssbxThen(scene, $snow, fx, { ...mid, scale: 0.5, opacity: 1 }, { x: poke.x, y: poke.y, scale: 0.25, opacity: 0.6, time: 200 },
+			'accel', 'fade');
+	}
+	// Al crecer, el aura se expande (más grande y más intensa con cada subida).
+	for (let i = 0; i < 1 + Math.round(2 * power); i++) {
+		scene.showEffect(SSBX_AURA_SNOW, { x: poke.x, y: poke.y, z: poke.behind(-5), scale: 0.6 * size, opacity: 0.9, time: GROW + i * 110 },
+			{ scale: (1.5 + 0.4 * i) * size, opacity: 0, time: GROW + 480 + i * 110 }, 'decel');
+	}
+	scene.showEffect('shine', { x: poke.x, y: poke.y + 10, z: poke.behind(-8), scale: 0.4 * size, opacity: 0.9, time: GROW },
+		{ scale: 1.3 * size, opacity: 0, time: GROW + 400 }, 'decel');
+	scene.wait(GROW + 450);
+};
+
+// Wamr - Mayonaka Heart Tune: de Meloetta salen corazones hacia todas partes; cuando terminan de expandirse, el campo se
+// vuelve rosa (y entonces sale el campo que haya tocado, con su aviso normal).
+const SSBX_HEARTS = ['#ff4f9a', '#ff86c3', '#ff2f6d', '#ffb3dc'].map(color => ssbxImg(SVG_HEAD + 'viewBox="0 0 60 56">' +
+	'<path d="M30 53 C8 36 2 25 4 15 C6 4 22 1 30 14 C38 1 54 4 56 15 C58 25 52 36 30 53 Z" fill="' + color + '" ' +
+	'stroke="#fff" stroke-width="3" stroke-linejoin="round"/><path d="M13 18 Q14 10 21 10" fill="none" stroke="#fff" ' +
+	'stroke-width="4" stroke-linecap="round" stroke-opacity=".85"/></svg>', 60, 56));
+BattleMoveAnims['mayonakahearttune'] = {
+	anim(scene, [attacker, defender]) {
+		const WAVES = 4;
+		const PER = 14;
+		const FLY = 800;
+		const END = (WAVES - 1) * 170 + FLY;
+		attacker.anim({ y: attacker.y + 12, time: 250 }, 'decel');
+		attacker.anim({ time: 250 }, 'accel');
+		scene.showEffect('shine', { x: attacker.x, y: attacker.y + 10, z: attacker.behind(-5), scale: 0.4, opacity: 0, time: 0 },
+			{ scale: 2, opacity: 0.7, time: 400 }, 'decel', 'fade');
+		for (let w = 0; w < WAVES; w++) {
+			const t = w * 170;
+			scene.showEffect(SSBX_HEARTS[w % 4], { x: attacker.x, y: attacker.y, z: attacker.z, scale: 0.3, opacity: 0.8, time: t },
+				{ scale: 3, opacity: 0, time: t + 450 }, 'decel');
+			for (let i = 0; i < PER; i++) {
+				const a = (i + w * 0.5) / PER * 2 * Math.PI;
+				const heart = SSBX_HEARTS[(i + w) % 4];
+				const size = ssbxRand(0.45, 0.85);
+				const $heart = scene.showEffect(heart, {
+					x: attacker.x, y: attacker.y, z: attacker.z, scale: 0.15, opacity: 0.3, time: t,
+				}, {
+					x: attacker.x + Math.cos(a) * 190, y: attacker.y + Math.sin(a) * 125, z: attacker.z, scale: size, opacity: 1, time: t + FLY * 0.5,
+				}, 'decel');
+				ssbxThen(scene, $heart, heart, {
+					x: attacker.x + Math.cos(a) * 190, y: attacker.y + Math.sin(a) * 125, z: attacker.z, scale: size, opacity: 1,
+				}, { x: attacker.x + Math.cos(a) * 430, y: attacker.y + Math.sin(a) * 280, opacity: 0.2, time: FLY * 0.5 }, 'linear');
+			}
+			// Unos cuantos van directos al rival.
+			scene.showEffect(SSBX_HEARTS[(w + 1) % 4], { x: attacker.x, y: attacker.y, z: attacker.z, scale: 0.4, opacity: 0.8, time: t },
+				{ x: defender.x + ssbxRand(-20, 20), y: defender.y + ssbxRand(-10, 25), z: defender.z, scale: 0.9, opacity: 1, time: t + 420 },
+				'linear', 'explode');
+		}
+		ssbxShake(defender, 420);
+		// Ya expandidos: todo el campo en rosa.
+		scene.backgroundEffect('radial-gradient(circle at 50% 45%, #ffd6ec, #ff6fb5 65%, #e0408f)', 900, 0.85, END);
+		for (let i = 0; i < 10; i++) {
+			scene.showEffect(SSBX_HEARTS[i % 4], {
+				x: ssbxRand(-230, 230), y: ssbxRand(-90, 40), z: ssbxRand(0, 150), scale: 0.2, opacity: 0, time: END + i * 35,
+			}, {
+				y: ssbxRand(80, 190), scale: 0.55, opacity: 0.9, time: END + 600 + i * 35,
+			}, 'decel', 'fade');
+		}
+		scene.wait(END + 750);
+	},
 };
 
 // LunaSnow - 1000 Goles (Stored Power de Acero): aparecen CR7 haciendo el "siuuu" (1 hasta 40 de potencia, 2 desde 60,
