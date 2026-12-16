@@ -1939,6 +1939,8 @@ export class BattleTooltips {
 				moveType = 'Fairy';
 			} else if (this.battle.hasPseudoWeather('Psychic Terrain')) {
 				moveType = 'Psychic';
+			} else if (this.battle.hasPseudoWeather('Eclipse Terrain')) { // SSB X
+				moveType = 'Dark';
 			}
 		}
 		if (move.id === 'terablast' && pokemon.terastallized) {
@@ -2614,7 +2616,8 @@ export class BattleTooltips {
 				this.battle.hasPseudoWeather('Electric Terrain') ||
 				this.battle.hasPseudoWeather('Grassy Terrain') ||
 				this.battle.hasPseudoWeather('Misty Terrain') ||
-				this.battle.hasPseudoWeather('Psychic Terrain')
+				this.battle.hasPseudoWeather('Psychic Terrain') ||
+				this.battle.hasPseudoWeather('Eclipse Terrain') // SSB X
 			) {
 				value.modify(2, 'Terrain Pulse boost');
 			}
