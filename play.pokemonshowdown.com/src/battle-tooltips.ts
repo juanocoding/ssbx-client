@@ -1127,7 +1127,7 @@ export class BattleTooltips {
 
 	/**
 	 * SSB X: Time Machine: el set de un Pokémon (los de SSB anteriores son conocidos), con sus variantes separadas por "/".
-	 * Lo que ya se ha visto en el combate sale en negrita. Vacío si no es un combate de Time Machine o no se encuentra.
+	 * Los ataques usados llevan los PP que les quedan; de la habilidad y el objeto, si ya se saben, solo sale el suyo. Vacío si no es un combate de Time Machine o no se encuentra.
 	 */
 	ssbxTimeMachineSet(pokemon: Pokemon): string {
 		if (!this.battle.tier.includes('Time Machine')) return '';
@@ -1144,12 +1144,26 @@ export class BattleTooltips {
 
 		const esc = BattleLog.escapeHTML;
 		const statNames = { hp: 'HP', atk: 'Atk', def: 'Def', spa: 'SpA', spd: 'SpD', spe: 'Spe' };
-		const spread = (stats: any, skip: number) => Object.keys(statNames).filter(stat => (stats?.[stat] ?? skip) !== skip)
-			.map(stat => `${stats[stat]} ${statNames[stat as 'hp']}`).join(' / ');
-		const join = (options: string[], seen?: string) => options.map(name => (
-			options.length > 1 && seen && toID(name) === toID(seen) ? `<strong>${esc(name)}</strong>` : esc(name)
-		)).join(' / ');
+		// Stats finales (sin subidas ni bajadas) con cada naturaleza y reparto de EVs posibles, también separadas por "/".
+		const species = dex.species.get(pokemon.speciesForme);
+		const statValue = (set: any, stat: Dex.StatName, natureName: string, evs: any) => {
+			const base = (species.exists ? species : dex.species.get(set.species)).baseStats[stat];
+			const points = Math.floor((2 * base + (set.ivs?.[stat] ?? 31) + Math.floor((evs[stat] || 0) / 4)) * pokemon.level / 100);
+			if (stat === 'hp') return base === 1 ? 1 : points + pokemon.level + 10;
+			const nature = BattleNatures[natureName as 'Serious'];
+			const multiplier = nature?.plus === stat ? 110 : nature?.minus === stat ? 90 : 100;
+			return Math.floor((points + 5) * multiplier / 100);
+		};
+		const statText = (set: any) => (Object.keys(statNames) as Dex.StatName[]).map(stat => {
+			const values: number[] = set.natures.flatMap((nature: string) => (
+				set.evsOptions.map((evs: any) => statValue(set, stat, nature, evs))
+			));
+			return `<small>${statNames[stat]}</small>&nbsp;${values.filter((value, i) => values.indexOf(value) === i).join('/')}${stat === 'def' ? '<br />' : ' &nbsp; '}`;
+		}).join('');
 		const has = (options: string[], name: string) => options.some(option => toID(option) === toID(name));
+		const join = (options: string[], seen?: string) => (
+			seen && has(options, seen) ? options.filter(name => toID(name) === toID(seen)) : options
+		).map(name => esc(name)).join(' / ');
 
 		// (Con map y no for...of: el build del cliente no admite funciones dentro de esos bucles.)
 		return sets.map(set => {
@@ -1170,10 +1184,7 @@ export class BattleTooltips {
 			text += `<br />`;
 
 			text += `<small>${TL.label(TL`Nature`)}</small>${join(set.natures)}<br />`;
-			const evs: string[] = set.evsOptions.map((stats: any) => spread(stats, 0)).filter(Boolean);
-			if (evs.length) text += `<small>EVs:</small> ${evs.join('<br /><small>EVs:</small> ')}<br />`;
-			const ivs = spread(set.ivs, 31);
-			if (ivs) text += `<small>IVs:</small> ${ivs}<br />`;
+			text += `${statText(set)}<br />`;
 			text += `</p><p class="tooltip-section">`;
 
 			const shown: string[] = [];
@@ -1182,8 +1193,8 @@ export class BattleTooltips {
 					const row = pokemon.moveTrack.find(([moveName]) => toID(moveName) === toID(name));
 					if (!row) return esc(name);
 					shown.push(row[0]);
-					// Ya usado: en negrita y con los PP que le quedan.
-					return `<strong>${this.getPPUseText(row).replace('&#8226; ', '')}</strong>`;
+					// Ya usado: con los PP que le quedan.
+					return this.getPPUseText(row).replace('&#8226; ', '');
 				});
 				return `&#8226; ${names.join(' / ')}<br />`;
 			}).join('');
