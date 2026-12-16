@@ -39440,8 +39440,9 @@ export const SSBXFx = {
 			const poke = battle.getPokemon(args[1]);
 			if (poke) poke.ssbxHellHot = true;
 		}
-		// Power of the Tide: al volver a entrar sale con su color, hasta que la burbuja lo vuelve a teñir.
-		if (args[0] === 'switch' || args[0] === 'drag') {
+		// Power of the Tide: al volver a entrar, o si pierde la habilidad y deja de ser Agua, recupera su color.
+		if (args[0] === 'switch' || args[0] === 'drag' ||
+			(args[0] === '-start' && args[2] === 'typechange' && args[3] !== 'Water')) {
 			const poke = battle.getPokemon(args[1]);
 			if (poke?.ssbxTide) {
 				poke.ssbxTide = false;
