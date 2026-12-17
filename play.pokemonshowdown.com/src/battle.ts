@@ -531,6 +531,8 @@ export class Pokemon implements PokemonDetails, PokemonHealth {
 		const battle = this.side.battle;
 		if (battle.hasPseudoWeather('Gravity')) {
 			return true;
+		} else if (battle.ssbx && battle.weather === 'primordialsea') { // SSB X: con November Rain nadie flota
+			return true;
 		} else if (this.volatiles['ingrain'] && battle.gen >= 4) {
 			return true;
 		} else if (this.volatiles['smackdown']) {

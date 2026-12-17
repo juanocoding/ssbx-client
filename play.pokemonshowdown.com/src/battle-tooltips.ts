@@ -2223,7 +2223,8 @@ export class BattleTooltips {
 		if (this.battle.hasPseudoWeather('Psychic Terrain') && target.isGrounded() && priority > 0) {
 			otherFactor = 0;
 		}
-		if (this.battle.weather === 'primordialsea' && attackType === 'Fire' && move.category !== 'Status') {
+		// SSB X: con la lluvia de November Rain los ataques de Fuego no fallan (x0.5, como con la lluvia normal)
+		if (this.battle.weather === 'primordialsea' && !this.battle.ssbx && attackType === 'Fire' && move.category !== 'Status') {
 			otherFactor = 0;
 		}
 		if (this.battle.weather === 'desolateland' && attackType === 'Water' && move.category !== 'Status') {
