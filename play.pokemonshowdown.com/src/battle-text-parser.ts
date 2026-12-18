@@ -116,11 +116,11 @@ const SSBX_FIELD_TEXT: { [id: string]: { [field: string]: string } } = {
 		start: "  A burning potato landed on {POKEMON}!",
 		damage: "  {POKEMON} was hurt by the exploding potato!",
 	},
-	darkforce: {
-		start: "  A dark mist covered the battlefield! Healing now hurts, and wounds now heal!",
-		end: "  The dark mist faded away.",
-		damage: "  The Dark Force turned the healing against {POKEMON}!",
-		heal: "  The Dark Force turned {POKEMON}'s wounds into healing!",
+	darkterrain: {
+		start: "  A sinister darkness swallowed the battlefield! Healing now hurts, and wounds now heal!",
+		end: "  The darkness lifted from the battlefield.",
+		damage: "  The darkness turned the healing against {POKEMON}!",
+		heal: "  The darkness turned {POKEMON}'s wounds into healing!",
 	},
 	purplevoid: {
 		start: "  The battlefield fell into the void! Nothing can be placed on the field!",

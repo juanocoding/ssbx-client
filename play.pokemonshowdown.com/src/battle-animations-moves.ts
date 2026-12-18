@@ -39102,6 +39102,10 @@ const SSBX_BURNING_ROCK = ssbxImg(SVG_HEAD + 'viewBox="0 0 50 64"><defs><linearG
 	'fill="url(#r)" stroke="#2a1f1a" stroke-width="2" stroke-linejoin="round"/><path d="M28 2 C34 10 38 14 36 22 ' +
 	'C35 28 30 30 28 30 C24 30 20 27 21 21 C22 16 26 14 25 8 C27 10 28 12 28 14 C30 10 29 6 28 2 Z" fill="#ff7b1c"/>' +
 	'<path d="M28 12 C31 17 32 20 31 24 C30 27 26 27 25 24 C24 21 27 19 28 12 Z" fill="#ffd23f"/></svg>', 50, 64);
+// Dark Surge: onda de oscuridad (anillo morado oscuro).
+const SSBX_DARK_RING = ssbxImg(SVG_HEAD + 'viewBox="0 0 100 40"><ellipse cx="50" cy="20" rx="46" ry="16" fill="none" ' +
+	'stroke="#2a0745" stroke-width="7"/><ellipse cx="50" cy="20" rx="46" ry="16" fill="none" stroke="#b46cff" ' +
+	'stroke-width="2" stroke-opacity=".9"/></svg>', 100, 40);
 // Rocas Eléctricas (Electrodynamics): como las ardientes, pero amarillas y con un rayo en vez de la llama.
 const SSBX_ELECTRIC_ROCK = ssbxImg(SVG_HEAD + 'viewBox="0 0 50 64"><defs><linearGradient id="r" x1="0" y1="0" x2="0" y2="1">' +
 	'<stop offset="0" stop-color="#fff35c"/><stop offset=".38" stop-color="#d9b300"/><stop offset=".66" ' +
@@ -39203,6 +39207,11 @@ box-shadow:0 0 6px #bff0ff;animation:ssbx-twinkle ease-in-out infinite}
 .ssbx-spin{animation:ssbx-spin .28s linear infinite}
 .ssbx-spin-slow{animation:ssbx-spin .7s linear infinite}
 .weather.ssbx-darkfield{color:#eadcff}
+.ssbx-dark-veil{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 115%,rgba(60,10,90,.55),rgba(0,0,0,0) 60%),
+linear-gradient(rgba(4,0,10,.6),rgba(10,2,20,.38) 45%,rgba(18,3,32,.75))}
+@keyframes ssbx-eye{0%,40%,100%{opacity:0;transform:scaleY(.1)}48%,88%{opacity:.95;transform:scaleY(1)}52%{transform:scaleY(.15)}}
+.ssbx-eye{position:absolute;width:6px;height:4px;border-radius:50%;background:#e0b3ff;
+box-shadow:0 0 6px 2px rgba(190,90,255,.85);animation:ssbx-eye ease-in-out infinite}
 .ssbx-spin-galaxy{animation:ssbx-spin 2.4s linear infinite reverse}
 @keyframes ssbx-murk{0%,100%{transform:translateX(-40px);opacity:.75}50%{transform:translateX(40px);opacity:1}}
 .ssbx-murk{position:absolute;width:420px;height:190px;border-radius:50%;animation:ssbx-murk ease-in-out infinite}
@@ -39267,13 +39276,28 @@ function ssbxBuildLayer(id: string) {
 				`animation:ssbx-sink ${ssbxRand(5, 9).toFixed(1)}s linear -${ssbxRand(0, 9).toFixed(1)}s infinite"></div>`;
 		}
 		break;
-	case 'darkfog': // Dark Force: niebla oscura suave, a ras de suelo, sin tapar a los Pokémon
-		html += '<div style="position:absolute;inset:0;background:linear-gradient(rgba(20,6,30,.12),rgba(25,8,40,.4))"></div>';
-		for (let i = 0; i < 8; i++) {
-			html += `<div class="ssbx-murk" style="left:${(i % 4 * 200 - 140 + ssbxRand(-30, 30)).toFixed(0)}px;` +
-				`top:${(150 + Math.floor(i / 4) * 90 + ssbxRand(-20, 20)).toFixed(0)}px;background:radial-gradient(ellipse at center,` +
-				`rgba(30,8,48,.6),rgba(30,8,48,0) 70%);animation-duration:${ssbxRand(9, 14).toFixed(1)}s;` +
+	case 'darkfog': // Campo Oscuro (Dark Surge): tinieblas espesas que suben del suelo, sombras y ojos que acechan
+		// (nada de sol ni de luna, para no confundirlo con el Campo Eclipse).
+		html += '<div class="ssbx-dark-veil"></div>';
+		for (let i = 0; i < 12; i++) {
+			html += `<div class="ssbx-murk" style="left:${(i % 4 * 200 - 160 + ssbxRand(-30, 30)).toFixed(0)}px;` +
+				`top:${(120 + Math.floor(i / 4) * 70 + ssbxRand(-20, 20)).toFixed(0)}px;background:radial-gradient(ellipse at center,` +
+				`rgba(${i % 2 ? '14,2,26' : '40,8,62'},.85),rgba(20,4,36,0) 70%);animation-duration:${ssbxRand(7, 12).toFixed(1)}s;` +
 				`animation-delay:-${ssbxRand(0, 9).toFixed(1)}s"></div>`;
+		}
+		for (let i = 0; i < 10; i++) {
+			html += `<div class="ssbx-steam" style="left:${(i * 66 - 50 + ssbxRand(-20, 20)).toFixed(0)}px;` +
+				`top:${ssbxRand(200, 300).toFixed(0)}px;background:radial-gradient(ellipse at center,rgba(70,20,110,.7),` +
+				`rgba(20,4,36,0) 70%);animation-duration:${ssbxRand(4, 7).toFixed(1)}s;` +
+				`animation-delay:-${ssbxRand(0, 7).toFixed(1)}s"></div>`;
+		}
+		for (let i = 0; i < 5; i++) {
+			const x = ssbxRand(20, 600);
+			const y = ssbxRand(40, 150);
+			const delay = `animation-duration:${ssbxRand(3, 6).toFixed(1)}s;animation-delay:-${ssbxRand(0, 6).toFixed(1)}s`;
+			for (const dx of [0, 9]) {
+				html += `<div class="ssbx-eye" style="left:${(x + dx).toFixed(0)}px;top:${y.toFixed(0)}px;${delay}"></div>`;
+			}
 		}
 		break;
 	case 'swamp': // Extreme Humidity: pantano encantado (luz de luna verde, bruma densa, vapor, llovizna y luciérnagas)
@@ -39494,10 +39518,10 @@ export const SSBXFx = {
 		if (weather === 'iceage') add('snow');
 		if (weather === 'extremehumidity') add('swamp');
 		if (pseudo.includes('eclipseterrain')) add('eclipse');
-		if (pseudo.includes('darkforce')) add('darkfog');
+		if (pseudo.includes('darkterrain')) add('darkfog');
 		if (pseudo.includes('purplevoid')) add('space');
 		// Sobre el fondo del espacio, el texto de climas y campos en claro para que se lea.
-		scene.$weather.toggleClass('ssbx-darkfield', want.includes('space'));
+		scene.$weather.toggleClass('ssbx-darkfield', want.includes('space') || want.includes('darkfog'));
 		// Soul Linker: una cadena por cada Pokémon encadenado (se va cuando él o el de la habilidad salen del campo).
 		const chains: { [id: string]: any } = {};
 		if (pseudo.includes('wonderroom') && battle.ssbxState.icyWonder) add('icyfog');
@@ -39879,6 +39903,40 @@ const SSBX_ABILITY_FX: { [id: string]: SSBXAbilityFx } = {
 			}, {
 				y: cy - ssbxRand(120, 200), scale: 0.3, opacity: 0.9, time: 1500 + i * 50,
 			}, 'linear', 'fade');
+		}
+	},
+	// Dark Surge: la oscuridad brota del suelo bajo Umbreon (sus anillos se encienden) y se traga el campo.
+	darksurge(scene, poke) {
+		if (!scene.animating) return;
+		scene.backgroundEffect('#07010e', 1500, 0.8);
+		poke.anim({ y: poke.y + 10, time: 200 }, 'decel').anim({ y: poke.y, time: 250 }, 'accel');
+		// anillos de Umbreon: dorados y luego morados
+		scene.showEffect(poke.sp, { x: poke.x, y: poke.y, z: poke.behind(-1), opacity: 0, time: 0 }, {
+			opacity: 0.9, time: 250,
+		}, 'linear', 'fade', { filter: 'brightness(0) drop-shadow(0 0 8px #ffd84a) drop-shadow(0 0 16px #b45cff)' });
+		const ground = { x: poke.x, y: poke.y - 42, z: poke.z };
+		for (let i = 0; i < 3; i++) {
+			scene.showEffect(SSBX_DARK_RING, { ...ground, scale: 0.2, opacity: 0.95, time: 200 + i * 220 }, {
+				scale: 3.2 + i, opacity: 0, time: 1100 + i * 220,
+			}, 'decel');
+		}
+		// sombras que salen disparadas por el suelo en todas direcciones
+		for (let i = 0; i < 14; i++) {
+			const a = i / 14 * 2 * Math.PI;
+			scene.showEffect(i % 2 ? 'blackwisp' : 'shadowball', {
+				...ground, scale: 0.25, opacity: 0.9, time: 250 + i * 25,
+			}, {
+				x: ground.x + Math.cos(a) * 230, y: ground.y + ssbxRand(-5, 25), z: ground.z + Math.sin(a) * 120,
+				scale: 0.9, opacity: 0, time: 1050 + i * 25,
+			}, 'decel');
+		}
+		// columnas de oscuridad que se levantan
+		for (let i = 0; i < 8; i++) {
+			scene.showEffect('blackwisp', {
+				x: ssbxRand(-200, 200), y: -60, z: ssbxRand(0, 120), scale: 0.6, opacity: 0, time: 600 + i * 80,
+			}, {
+				y: ssbxRand(60, 140), scale: 1.6, opacity: 0.8, time: 1300 + i * 80,
+			}, 'decel', 'fade');
 		}
 	},
 	// Glitch: fallo visual de Porygon-Z antes de los beneficios.
@@ -42194,4 +42252,85 @@ SSBX_MOVE_FX['imaginarytechniquepurple'] = (scene, poke, foe, { kwArgs }) => {
 		foe.anim({ x: foe.x, y: foe.y, z: foe.z, opacity: 1, time: 350 }, 'decel');
 	}
 	scene.wait(2000);
+};
+
+// Volcan - Volcanic Power: crece un volcán bajo Typhlosion, se funde con él y le lanza magma al rival.
+const SSBX_VOLCANO = ssbxImg(SVG_HEAD + 'viewBox="0 0 200 160"><defs><linearGradient id="v" x1="0" y1="0" x2="0" y2="1">' +
+	'<stop offset="0" stop-color="#6b3a1f"/><stop offset="1" stop-color="#22110a"/></linearGradient>' +
+	'<radialGradient id="l" cx=".5" cy=".5" r=".6"><stop offset="0" stop-color="#fff3a0"/><stop offset=".45" ' +
+	'stop-color="#ff9a1a"/><stop offset="1" stop-color="#c62800"/></radialGradient></defs>' +
+	'<path d="M4 160 L74 34 Q100 22 126 34 L196 160 Z" fill="url(#v)" stroke="#120804" stroke-width="3" stroke-linejoin="round"/>' +
+	'<ellipse cx="100" cy="34" rx="27" ry="8" fill="url(#l)"/>' +
+	'<path d="M86 38 C84 60 92 70 84 96 C80 110 86 120 82 136 L90 136 C94 118 90 106 96 92 C102 72 94 58 97 39 Z" fill="#ff6a00" ' +
+	'fill-opacity=".9"/><path d="M110 39 C114 58 108 74 116 92 C122 106 116 120 122 140 L129 140 C124 120 130 108 124 92 ' +
+	'C118 74 122 58 116 38 Z" fill="#ff8c1a" fill-opacity=".85"/>' +
+	'<path d="M40 120 L60 110 M150 118 L132 108 M70 80 L84 76" stroke="#3a1d0e" stroke-width="3"/></svg>', 200, 160);
+const SSBX_MAGMA = ssbxImg(SVG_HEAD + 'viewBox="0 0 40 40"><defs><radialGradient id="m" cx=".4" cy=".35" r=".7">' +
+	'<stop offset="0" stop-color="#fff6b0"/><stop offset=".35" stop-color="#ffb02a"/><stop offset=".75" stop-color="#ff4a00"/>' +
+	'<stop offset="1" stop-color="#7a1400"/></radialGradient></defs><path d="M20 3 C30 4 37 11 36 21 C37 31 28 37 19 36 ' +
+	'C9 37 3 29 4 19 C4 10 11 3 20 3 Z" fill="url(#m)"/><path d="M12 14 C14 12 17 12 18 14" stroke="#2b0a00" ' +
+	'stroke-width="2" fill="none" stroke-opacity=".6"/></svg>', 40, 40);
+BattleMoveAnims['volcanicpower'] = {
+	anim(scene, [attacker, defender]) {
+		const GROW = 600;
+		const FUSE = 1050;
+		const SIZE = 0.62;
+		// El volcán, delante de Typhlosion; su cráter queda a sus pies.
+		const base = { x: attacker.x, y: attacker.y - 35, z: attacker.behind(-3) };
+		const crater = { x: base.x, y: base.y + 46 * SIZE, z: base.z };
+		scene.backgroundEffect('linear-gradient(#2a0700, #a32400)', 2100, 0.45);
+		// el suelo tiembla y el volcán crece desde abajo
+		const grown = { ...base, xscale: SIZE, yscale: SIZE, opacity: 1 };
+		const volcano = scene.showEffect(SSBX_VOLCANO, {
+			...base, y: base.y - 40, xscale: SIZE * 0.7, yscale: 0.03, opacity: 1, time: 0,
+		}, { ...grown, time: GROW }, 'decel', undefined, { filter: 'drop-shadow(0 0 10px #ff5200)' });
+		ssbxThen(scene, volcano, SSBX_VOLCANO, grown, { time: 1350 }, 'linear');
+		ssbxThen(scene, volcano, SSBX_VOLCANO, grown, { y: base.y - 40, yscale: 0.03, opacity: 0, time: 400 }, 'accel');
+		for (let i = 0; i < 6; i++) {
+			scene.showEffect('blackwisp', {
+				...crater, x: crater.x + ssbxRand(-10, 10), scale: 0.25, opacity: 0, time: GROW + i * 110,
+			}, {
+				x: crater.x + ssbxRand(-60, 60), y: crater.y + 110, scale: 1, opacity: 0.55, time: GROW + 700 + i * 110,
+			}, 'decel', 'fade');
+		}
+		// Typhlosion salta y se zambulle en el cráter: se funde con el volcán y el cráter se pone al rojo
+		attacker.anim({ x: attacker.x - 4, time: 60 }, 'linear').anim({ x: attacker.x + 4, time: 60 }, 'linear')
+			.anim({ x: attacker.x - 3, time: 60 }, 'linear').anim({ x: attacker.x, time: 60 }, 'linear');
+		attacker.delay(GROW - 240);
+		attacker.anim({ y: attacker.y + 35, time: 200 }, 'decel');
+		attacker.anim({ y: crater.y, opacity: 0, time: 250 }, 'accel');
+		scene.showEffect('fireball', { ...crater, scale: 0.3, opacity: 0, time: GROW + 420 }, {
+			scale: 1.4, opacity: 0.9, time: FUSE,
+		}, 'decel', 'fade');
+		scene.showEffect(attacker.sp, {
+			x: crater.x, y: crater.y + 20, z: attacker.behind(-4), scale: 0.5, opacity: 0, time: GROW + 450,
+		}, {
+			scale: 0.75, opacity: 0.8, time: FUSE + 250,
+		}, 'linear', 'fade', { filter: 'brightness(0) drop-shadow(0 0 4px #ffb000) drop-shadow(0 0 12px #ff3c00)' });
+		// erupción: magma hacia el rival
+		for (let i = 0; i < 8; i++) {
+			const t = FUSE + i * 65;
+			scene.showEffect(SSBX_MAGMA, { ...crater, scale: 0.3, opacity: 1, time: t }, {
+				x: defender.x + ssbxRand(-35, 35), y: defender.y + ssbxRand(-20, 25), z: defender.behind(-5),
+				scale: 0.6 + (i % 3) * 0.15, time: t + 420,
+			}, 'ballistic', 'explode', { filter: 'drop-shadow(0 0 6px #ff6a00)' });
+			scene.showEffect('fireball', { ...crater, scale: 0.25, opacity: 0.8, time: t }, {
+				y: crater.y + ssbxRand(30, 70), scale: 0.6, opacity: 0, time: t + 300,
+			}, 'decel');
+		}
+		const HIT = FUSE + 420;
+		for (let i = 0; i < 4; i++) {
+			scene.showEffect('fireball', {
+				x: defender.x + ssbxRand(-25, 25), y: defender.y + ssbxRand(-15, 20), z: defender.z, scale: 0.4, opacity: 0.9,
+				time: HIT + i * 90,
+			}, { scale: 1.3, opacity: 0, time: HIT + i * 90 + 380 }, 'decel');
+		}
+		scene.showEffect('mudwisp', { x: defender.x, y: defender.y - 30, z: defender.z, scale: 0.5, opacity: 0.8, time: HIT + 300 }, {
+			scale: 2, opacity: 0, time: HIT + 900,
+		}, 'decel', undefined, { filter: 'sepia(1) saturate(6) hue-rotate(-20deg)' });
+		ssbxShake(defender, HIT, 12);
+		// Typhlosion vuelve a salir cuando el volcán se hunde
+		attacker.delay(HIT + 500 - GROW - 450);
+		attacker.anim({ y: attacker.y, opacity: 1, time: 300 }, 'decel');
+	},
 };
