@@ -1678,6 +1678,8 @@ export class Battle {
 		}
 
 		let usedMove = kwArgs.anim ? Dex.moves.get(kwArgs.anim) : move;
+		// SSB X: el Leech Seed de Plantera son raíces que crecen hasta el rival.
+		if (this.ssbx && kwArgs.from === 'ability: Plantera') usedMove = { id: 'planteraroots' as ID } as Dex.Move;
 		if (!kwArgs.spread) {
 			this.scene.runMoveAnim(usedMove.id, [pokemon, target]);
 			return;

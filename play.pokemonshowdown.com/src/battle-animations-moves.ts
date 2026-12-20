@@ -39135,6 +39135,225 @@ const ssbxLeaf = (color: string) => 'data:image/svg+xml,' + encodeURIComponent(S
 	`fill="${color}" stroke="#7a2e0e" stroke-width="1"/><path d="M20 12 V38" stroke="#7a2e0e" stroke-width="1.2"/></svg>`);
 const SSBX_LEAF_FX = SSBX_LEAF_COLORS.map(c => ({ url: ssbxLeaf(c), w: 40, h: 40 }));
 
+// GGius - Plantera: raíces (lianas verdes, como las de Plantera en Terraria) de Tsareena. Cada raíz es una curva que se afina hacia la punta, con espinas.
+type SSBXPt = [number, number];
+function ssbxRoot(p: SSBXPt[], w0: number, thorns: number[] = [0.35, 0.6, 0.8]) {
+	const at = (t: number): SSBXPt => {
+		// Bézier de 3 o 4 puntos.
+		const u = 1 - t;
+		if (p.length === 3) return [0, 1].map(i => u * u * p[0][i] + 2 * u * t * p[1][i] + t * t * p[2][i]) as SSBXPt;
+		return [0, 1].map(i => u * u * u * p[0][i] + 3 * u * u * t * p[1][i] + 3 * u * t * t * p[2][i] + t * t * t * p[3][i]) as SSBXPt;
+	};
+	const N = 14;
+	const left: string[] = [];
+	const right: string[] = [];
+	const hl: string[] = [];
+	const normal = (t: number) => {
+		const a = at(Math.max(0, t - 0.01));
+		const b = at(Math.min(1, t + 0.01));
+		const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+		return [-(b[1] - a[1]) / len, (b[0] - a[0]) / len];
+	};
+	const width = (t: number) => w0 * Math.pow(1 - t, 0.85) + 0.5;
+	for (let i = 0; i <= N; i++) {
+		const t = i / N;
+		const [x, y] = at(t);
+		const [nx, ny] = normal(t);
+		const w = width(t) / 2;
+		left.push(`${(x + nx * w).toFixed(1)},${(y + ny * w).toFixed(1)}`);
+		right.unshift(`${(x - nx * w).toFixed(1)},${(y - ny * w).toFixed(1)}`);
+		// Brillo: una franja fina en el lado de arriba.
+		const up = ny < 0 ? 1 : -1;
+		hl.push(`${(x + nx * w * 0.45 * up).toFixed(1)},${(y + ny * w * 0.45 * up).toFixed(1)}`);
+	}
+	let out = `<path d="M${left.join(' L')} L${right.join(' L')} Z" fill="#2f7a22" stroke="#0e2e08" stroke-width="1.6" ` +
+		'stroke-linejoin="round"/>' + `<polyline points="${hl.slice(1, -2).join(' ')}" fill="none" stroke="#8fdc55" ` +
+		`stroke-width="${Math.max(1, w0 * 0.18).toFixed(1)}" stroke-linecap="round" stroke-opacity=".8"/>`;
+	thorns.forEach((t, k) => {
+		const [x, y] = at(t);
+		let [nx, ny] = normal(t);
+		if ((ny > 0) !== (k % 2 === 1)) [nx, ny] = [-nx, -ny];
+		const w = width(t) / 2;
+		const len = 3 + w * 0.9;
+		const [tx, ty] = normal(Math.min(1, t + 0.05)).map((v, i) => i ? -v : v);
+		out += `<path d="M${(x + nx * w - ty * 2).toFixed(1)} ${(y + ny * w + tx * 2).toFixed(1)} ` +
+			`L${(x + nx * (w + len) + ty * 2).toFixed(1)} ${(y + ny * (w + len) - tx * 2).toFixed(1)} ` +
+			`L${(x + nx * w + ty * 2).toFixed(1)} ${(y + ny * w - tx * 2).toFixed(1)} Z" fill="#1f5a14" stroke="#0e2e08" ` +
+			'stroke-width=".6"/>';
+	});
+	return out;
+}
+const ssbxRootLeaf = (x: number, y: number, a: number) => `<path d="M0 0 Q6 -6 13 0 Q6 6 0 0 Z" fill="#4f8f2f" stroke="#1f3d12" ` +
+	`stroke-width=".8" transform="translate(${x} ${y}) rotate(${a})"/>`;
+/** Medidas de las raíces de alrededor de los pies (fondo del sprite): margen alrededor y tamaño del dibujo. */
+const SSBX_PLANTERA_ROOTS = {
+	normal: { pad: [34, 56], size: [170, 70] },
+	big: { pad: [64, 100], size: [260, 140] },
+	// De espaldas el sprite se ve x1.5: las raíces también (y el margen, para que el suelo del dibujo siga en los pies).
+	backNormal: { pad: [51, 84], size: [255, 105] },
+	backBig: { pad: [96, 150], size: [390, 210] },
+};
+/** Raíces que salen del suelo alrededor de los pies: arcos que se hunden en el suelo y, si es grande, tentáculos. */
+function ssbxFeetRoots(big: boolean) {
+	const [W, H] = (big ? SSBX_PLANTERA_ROOTS.big : SSBX_PLANTERA_ROOTS.normal).size;
+	const gy = H - (big ? SSBX_PLANTERA_ROOTS.big : SSBX_PLANTERA_ROOTS.normal).pad[0];
+	const cx = W / 2;
+	const k = big ? 1.55 : 1;
+	let back = '';
+	let front = '';
+	// Ángulos alrededor de los pies, sobre el suelo visto en perspectiva (arriba = detrás).
+	const angles = big ? [-160, -125, -90, -55, -20, 15, 50, 90, 130, 165] : [-150, -100, -40, 10, 60, 120, 170];
+	angles.forEach((deg, i) => {
+		const a = deg * Math.PI / 180;
+		const rx = W * (0.42 + 0.05 * (i % 2));
+		const ry = (H - gy) * 0.9 + 6 * k;
+		const end: SSBXPt = [cx + rx * Math.cos(a), gy + ry * Math.sin(a) * 0.8];
+		const start: SSBXPt = [cx + Math.cos(a) * 6 * k, gy + 2];
+		const lift = (14 + 8 * (i % 3)) * k;
+		const mid: SSBXPt = [(start[0] + end[0]) / 2, Math.min(start[1], end[1]) - lift];
+		const root = ssbxRoot([start, mid, end], (7 + 2 * (i % 2)) * k);
+		if (Math.sin(a) < 0) back += root; else front += root;
+	});
+	if (big) {
+		// Tentáculos que se levantan detrás, con la punta enroscada.
+		for (const [x0, dx, h] of [[cx - 34, -1, 0.95], [cx + 30, 1, 0.85], [cx - 6, 1, 0.7]] as [number, number, number][]) {
+			back = ssbxRoot([[x0, gy], [x0 - dx * 30, gy - H * h * 0.45], [x0 + dx * 26, gy - H * h * 0.75], [x0 - dx * 4, gy - H * h * 0.98]],
+				11, [0.25, 0.45, 0.62, 0.8]) + back;
+		}
+	}
+	const leaves = ssbxRootLeaf(cx - W * 0.3, gy - 6 * k, -30) + ssbxRootLeaf(cx + W * 0.27, gy - 4 * k, 200);
+	return SVG_HEAD + `viewBox="0 0 ${W} ${H}">` + back + front + leaves + '</svg>';
+}
+const SSBX_FEET_ROOTS = { normal: ssbxFeetRoots(false), big: ssbxFeetRoots(true) };
+/** Trozo de liana (horizontal: se gira hacia donde va). */
+const SSBX_VINE = ssbxImg(SVG_HEAD + 'viewBox="0 0 40 14"><path d="M0 7 Q10 2 20 7 T40 7" fill="none" stroke="#0e2e08" ' +
+	'stroke-width="7" stroke-linecap="round"/><path d="M0 7 Q10 2 20 7 T40 7" fill="none" stroke="#3f9a2a" stroke-width="4.4" ' +
+	'stroke-linecap="round"/><path d="M2 6 Q10 2.5 18 5.5" fill="none" stroke="#a6ef6a" stroke-width="1.3" stroke-linecap="round"/></svg>', 40, 14);
+const SSBX_VINE_LEAF = ssbxImg(SVG_HEAD + 'viewBox="0 0 40 14"><path d="M0 7 Q10 2 20 7 T40 7" fill="none" stroke="#0e2e08" ' +
+	'stroke-width="7" stroke-linecap="round"/><path d="M0 7 Q10 2 20 7 T40 7" fill="none" stroke="#3f9a2a" stroke-width="4.4" ' +
+	'stroke-linecap="round"/><path d="M20 6 Q26 -3 34 1 Q28 8 20 6 Z" fill="#5cc23a" stroke="#0e2e08" stroke-width="1"/>' +
+	'<path d="M14 8 L12 13 L17 9 Z" fill="#1f5a14"/></svg>', 40, 14);
+/** Gancho de la punta (mira a la derecha), como los de Plantera. */
+const SSBX_VINE_HOOK = ssbxImg(SVG_HEAD + 'viewBox="0 0 50 40" stroke-linejoin="round"><g stroke="#0e2e08" stroke-width="2">' +
+	'<path d="M4 20 Q18 4 38 6 Q48 8 46 16 Q40 10 30 12 Q22 15 18 20 Z" fill="#4fb52f"/>' +
+	'<path d="M4 20 Q18 36 38 34 Q48 32 46 24 Q40 30 30 28 Q22 25 18 20 Z" fill="#3c9424"/>' +
+	'<path d="M2 20 Q14 16 30 19 Q42 20 48 20 Q40 23 30 22 Q16 24 2 20 Z" fill="#7bd84a"/></g>' +
+	'<circle cx="10" cy="20" r="5" fill="#2f7a22" stroke="#0e2e08" stroke-width="2"/></svg>', 50, 40);
+const SSBX_LEECH_SEED = ssbxImg(SVG_HEAD + 'viewBox="0 0 20 24"><ellipse cx="10" cy="14" rx="7" ry="8.5" fill="#8a6a2e" ' +
+	'stroke="#3d2a0c" stroke-width="1.4"/><path d="M10 6 Q6 0 1 2 Q5 7 10 6 Q14 0 19 2 Q15 7 10 6" fill="#5bbf3a" stroke="#255c16" ' +
+	'stroke-width="1"/><ellipse cx="7.5" cy="12" rx="2" ry="3" fill="#c9a764"/></svg>', 20, 24);
+function ssbxPlanteraAura(low: boolean) {
+	const r = low ? SSBX_PLANTERA_ROOTS.big : SSBX_PLANTERA_ROOTS.normal;
+	const b = low ? SSBX_PLANTERA_ROOTS.backBig : SSBX_PLANTERA_ROOTS.backNormal;
+	const roots = 'data:image/svg+xml,' + encodeURIComponent(low ? SSBX_FEET_ROOTS.big : SSBX_FEET_ROOTS.normal);
+	// El relleno (con margen negativo) agranda la caja de la imagen sin mover el sprite: así caben Plantera detrás y
+	// las raíces alrededor de los pies. Todo va pegado abajo, para poder crecer desde el suelo.
+	return {
+		'background': `url("${roots}") no-repeat center bottom, url(/fx/ssbx-plantera-aura.png) no-repeat center bottom`,
+		'front:background-size': `${r.size[0]}px ${r.size[1]}px, auto 100%`,
+		'front:padding': `${r.pad[0]}px ${r.pad[1]}px`,
+		'front:margin': `-${r.pad[0]}px -${r.pad[1]}px`,
+		'back:background-size': `${b.size[0]}px ${b.size[1]}px, auto 100%`,
+		'back:padding': `${b.pad[0]}px ${b.pad[1]}px`,
+		'back:margin': `-${b.pad[0]}px -${b.pad[1]}px`,
+		'filter': low ? 'drop-shadow(0 0 6px rgba(255,30,30,.7))' : 'drop-shadow(0 0 5px rgba(120,220,90,.6))',
+		// Bajo el 50%: ojos rojos con el delineado (solo se le ven de frente).
+		'content': '%PLANTERA%',
+	};
+}
+/** La misma imagen de Tsareena con los ojos rojos; '' si es otro sprite (o de espaldas). */
+function ssbxPlanteraEyes(url: string) {
+	const m = /\/sprites\/((?:gen5|ani)(?:-shiny)?)\/(tsareena\.(?:png|gif))$/.exec(url);
+	return m ? `url("/fx/ssbx-plantera/${m[1]}/${m[2]}")` : '';
+}
+/** Fotogramas de cómo crecen Plantera y las raíces (tamaños de las dos capas del fondo). */
+function ssbxPlanteraKeyframes(name: string, fromRoots: number[], toRoots: number[], fromAura: number) {
+	const size = (t: number) => `${(fromRoots[0] + (toRoots[0] - fromRoots[0]) * t).toFixed(0)}px ` +
+		`${(fromRoots[1] + (toRoots[1] - fromRoots[1]) * t).toFixed(0)}px, auto ${(fromAura + (100 - fromAura) * t).toFixed(0)}%`;
+	return `@keyframes ${name}{from{background-size:${size(0)}}35%{background-size:${size(0.4)}}` +
+		`70%{background-size:${size(0.8)}}to{background-size:${size(1)}}}\n`;
+}
+
+/** Una liana de Plantera: crece de Tsareena al rival serpenteando, con el gancho en la punta. */
+function ssbxPlanteraVine(scene: SSBXScene, v: number, from: { x: number, y: number, z: number }, to: { x: number, y: number, z: number },
+	nx: number, ny: number, ang: number, K: number, N: number, STEP: number, HIT: number) {
+	const screen = (p: { x: number, y: number, z: number }) => {
+		const s = scene.pos(p, { w: 0, h: 0, url: '' } as any);
+		return [s.left as number, s.top as number];
+	};
+	const amp = (12 + 7 * (v % 3)) * K;
+	// Grosor: algo más gruesas cuando está furiosa, pero sin taparlo todo.
+	const T = 1 + (K - 1) * 0.35;
+	const waves = 2 + 0.45 * v;
+	const phase = v * 1.9;
+	const start = v * 80;
+	const pts: { x: number, y: number, z: number }[] = [];
+	for (let i = 0; i <= N; i++) {
+		const t = i / N;
+		// Salen juntas de Tsareena y se juntan en el rival: el vaivén es máximo a mitad de camino.
+		const w = Math.sin(t * waves * 2 * Math.PI + phase) * amp * Math.pow(Math.sin(Math.PI * t), 0.7);
+		pts.push({
+			x: from.x + (to.x - from.x) * t + nx * w, y: from.y + (to.y - from.y) * t - ny * w, z: from.z + (to.z - from.z) * t,
+		});
+	}
+	for (let i = 0; i < N; i++) {
+		const a = pts[i];
+		const b = pts[i + 1];
+		const [ax, ay] = screen(a);
+		const [bx, by] = screen(b);
+		const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2 };
+		const depth = 1.5 - 0.5 * mid.z / 200;
+		const img = i % 4 === 2 ? SSBX_VINE_LEAF : SSBX_VINE;
+		const at = { ...mid, xscale: Math.hypot(bx - ax, by - ay) * 1.3 / (40 * depth), yscale: 0.8 * T, opacity: 1 };
+		const t0 = start + i * STEP;
+		const $seg = scene.showEffect(img, { ...at, opacity: 0, time: t0 }, { ...at, time: t0 + 40 }, 'linear', undefined,
+			{ transform: `rotate(${Math.atan2(by - ay, bx - ax) * 180 / Math.PI}deg)` });
+		ssbxThen(scene, $seg, img, at, { time: HIT + 260 - t0 - 40 }, 'linear');
+		ssbxThen(scene, $seg, img, at, { opacity: 0, time: 300 }, 'linear');
+	}
+	// El gancho va en la punta mientras crece.
+	const hook = (i: number) => ({ ...pts[i], scale: 0.5 * T, opacity: 1 });
+	const $h = scene.showEffect(SSBX_VINE_HOOK, { ...hook(0), opacity: 0, time: start }, { ...hook(1), time: start + STEP },
+		'linear', undefined, ssbxFacing(ang * 180 / Math.PI));
+	for (let i = 1; i < N; i++) ssbxThen(scene, $h, SSBX_VINE_HOOK, hook(i), { ...hook(i + 1), time: STEP }, 'linear');
+	ssbxThen(scene, $h, SSBX_VINE_HOOK, hook(N), { time: HIT + 260 - start - N * STEP }, 'linear');
+	ssbxThen(scene, $h, SSBX_VINE_HOOK, hook(N), { opacity: 0, time: 300 }, 'linear');
+}
+BattleMoveAnims['planteraroots'] = {
+	anim(scene, [attacker, defender]) {
+		const poke = ssbxPokemonOf(scene, attacker);
+		const big = !!(poke as any)?.ssbxPlanteraLow;
+		const K = big ? 1.5 : 1;
+		const VINES = big ? 5 : 3;
+		const N = 18;
+		const STEP = big ? 42 : 52;
+		const HIT = N * STEP + (VINES - 1) * 80 + 60;
+		const from = { x: attacker.x, y: attacker.y - 8, z: attacker.z };
+		const to = { x: defender.x, y: defender.y, z: defender.z };
+		// Perpendicular a la línea en pantalla, para que las lianas serpenteen a los lados.
+		const ang = ssbxAngle(scene, from, to) * Math.PI / 180;
+		const nx = -Math.sin(ang);
+		const ny = Math.cos(ang);
+		scene.backgroundEffect(big ? 'linear-gradient(#1c0505, #06200a)' : '#06200a', HIT + 600, big ? 0.55 : 0.4);
+		for (let v = 0; v < VINES; v++) ssbxPlanteraVine(scene, v, from, to, nx, ny, ang, K, N, STEP, HIT);
+		// Lo atrapan y le quedan las semillas puestas.
+		scene.showEffect('energyball', { ...to, scale: 0.3, opacity: 0.8, time: HIT - 40 }, { scale: 1.6 * K, opacity: 0, time: HIT + 350 }, 'decel');
+		for (let i = 0; i < 8; i++) {
+			scene.showEffect(i % 2 ? 'leaf1' : 'leaf2', { ...to, scale: 0.4, opacity: 1, time: HIT },
+				{ x: to.x + ssbxRand(-80, 80), y: to.y + ssbxRand(-50, 70), scale: 0.6, opacity: 0, time: HIT + 500 }, 'decel');
+		}
+		ssbxShake(defender, HIT, 8 * K);
+		for (let i = 0; i < 3; i++) {
+			const end = { x: defender.x + (i - 1) * 18, y: defender.y + ssbxRand(-12, 18), z: defender.behind(-12), scale: 0.9, opacity: 1 };
+			const $seed = scene.showEffect(SSBX_LEECH_SEED, { ...to, z: defender.behind(-12), scale: 0.3, opacity: 1, time: HIT + 60 + i * 60 },
+				{ ...end, time: HIT + 360 + i * 60 }, 'ballistic');
+			ssbxThen(scene, $seed, SSBX_LEECH_SEED, end, { time: 420 - i * 60 }, 'linear');
+			ssbxThen(scene, $seed, SSBX_LEECH_SEED, end, { scale: 0.4, opacity: 0, time: 200 }, 'linear');
+		}
+		scene.wait(HIT + 300);
+	},
+};
+
 /** Ángulo en pantalla (grados) de a hacia b, para orientar dibujos. */
 function ssbxAngle(scene: SSBXScene, a: { x: number, y: number, z: number }, b: { x: number, y: number, z: number }) {
 	const pa = scene.pos({ x: a.x, y: a.y, z: a.z }, { w: 0, h: 0, url: '' } as any);
@@ -39193,8 +39412,7 @@ function ssbxEnsureStyle() {
 @keyframes ssbx-drift{0%,100%{transform:translateX(-50px)}50%{transform:translateX(50px)}}
 @keyframes ssbx-twinkle{0%,100%{opacity:0;transform:scale(.4) rotate(45deg)}50%{opacity:1;transform:scale(1) rotate(45deg)}}
 @keyframes ssbx-spin{to{transform:rotate(360deg)}}
-@keyframes ssbx-plantera-grow{from{background-size:auto 0%}35%{background-size:auto 30%}70%{background-size:auto 72%}to{background-size:auto 100%}}
-@keyframes ssbx-spark{0%,100%{filter:drop-shadow(0 0 2px #ffe600)}18%{filter:drop-shadow(0 0 9px #fff200) brightness(1.45)}
+${ssbxPlanteraKeyframes('ssbx-plantera-grow', [0, 0], SSBX_PLANTERA_ROOTS.normal.size, 0)}${ssbxPlanteraKeyframes('ssbx-plantera-grow-big', [0, 0], SSBX_PLANTERA_ROOTS.big.size, 0)}${ssbxPlanteraKeyframes('ssbx-plantera-rage', [120, 60], SSBX_PLANTERA_ROOTS.big.size, 70)}${ssbxPlanteraKeyframes('ssbx-plantera-grow-back', [0, 0], SSBX_PLANTERA_ROOTS.backNormal.size, 0)}${ssbxPlanteraKeyframes('ssbx-plantera-grow-big-back', [0, 0], SSBX_PLANTERA_ROOTS.backBig.size, 0)}${ssbxPlanteraKeyframes('ssbx-plantera-rage-back', [180, 90], SSBX_PLANTERA_ROOTS.backBig.size, 70)}@keyframes ssbx-spark{0%,100%{filter:drop-shadow(0 0 2px #ffe600)}18%{filter:drop-shadow(0 0 9px #fff200) brightness(1.45)}
 30%{filter:drop-shadow(0 0 3px #ffe600)}62%{filter:drop-shadow(0 0 2px #ffe600)}70%{filter:drop-shadow(0 0 11px #fff) brightness(1.6)}
 78%{filter:drop-shadow(0 0 3px #ffe600)}}
 .ssbx-spark{animation:ssbx-spark 1.3s steps(1,end) infinite}
@@ -39657,6 +39875,7 @@ function ssbxApplyAura(pokemon: any) {
 		for (const k in pokemon.ssbxAura) {
 			let value = String(pokemon.ssbxAura[k]).replace('%SPRITE%', url);
 			if (value === '%ESCAMA%') value = ssbxPaintedWings(url) || 'normal';
+			if (value === '%PLANTERA%') value = ssbxPlanteraEyes(url) || 'normal';
 			if (k.startsWith('front:') || k.startsWith('back:')) {
 				if (k.startsWith('front:') === front) css[k.slice(k.indexOf(':') + 1)] = value;
 			} else {
@@ -40030,25 +40249,39 @@ const SSBX_ABILITY_FX: { [id: string]: SSBXAbilityFx } = {
 		}
 		if (strong) scene.backgroundEffect('#ff5fc4', 600, 0.25);
 	},
-	// Plantera: Tsareena lleva todo el rato a Plantera detrás, transparente como un aura (fondo del propio sprite,
-	// así se mueve con él). Llega con un aviso silencioso al entrar.
+	// Plantera: Tsareena lleva todo el rato a Plantera detrás, transparente como un aura, y raíces alrededor de los pies
+	// (fondo del propio sprite, así se mueve con él). Bajo el 50% de PS: ojos rojos y raíces mucho más grandes.
 	plantera(scene, poke, foe, { pokemon, args, kwArgs }) {
-		// El relleno (con margen negativo) agranda la caja de la imagen sin mover el sprite, para que Plantera asome
-		// alrededor de Tsareena en vez de quedar recortada a su tamaño. Va pegada abajo para poder crecer desde el suelo.
-		ssbxSetAura(pokemon, {
-			'background': `url(/fx/ssbx-plantera-aura.png) no-repeat center bottom`,
-			'background-size': 'auto 100%',
-			'padding': '34px',
-			'margin': '-34px',
-			'filter': 'drop-shadow(0 0 5px rgba(120,220,90,.6))',
-		});
-		// Al entrar (aviso silencioso) Plantera sale del suelo y crece poco a poco detrás de Tsareena,
-		// cuando el sprite ya ha terminado de aparecer.
+		if (kwArgs.ssbxplantera) pokemon.ssbxPlanteraLow = kwArgs.ssbxplantera === 'low';
+		const low = !!pokemon.ssbxPlanteraLow;
+		ssbxSetAura(pokemon, ssbxPlanteraAura(low));
 		const $el: JQuery | null = poke.$el;
-		if (!scene.animating || !$el || args[0] !== '-activate' || !kwArgs.silent) return;
-		$el.css('animation', 'none');
-		void ($el[0] as HTMLElement).offsetWidth;
-		$el.css('animation', `ssbx-plantera-grow 2200ms ease-out ${Math.max(0, scene.timeOffset) + 250}ms both`);
+		if (!$el || args[0] !== '-activate') return;
+		const msg = toID(kwArgs.ssbxmsg);
+		// (Las replays de antes avisaban al entrar con un aviso silencioso, sin más.)
+		const entering = msg === 'planteraroots' || (kwArgs.silent && !kwArgs.ssbxplantera);
+		const back = poke.isFrontSprite ? '' : '-back';
+		const restart = (anim: string) => {
+			$el.css('animation', 'none');
+			if (!scene.animating || !anim) return;
+			void ($el[0] as HTMLElement).offsetWidth;
+			$el.css('animation', anim);
+		};
+		if (entering) {
+			// Al entrar, Plantera y las raíces salen del suelo cuando el sprite ya ha terminado de aparecer.
+			restart(`${low ? 'ssbx-plantera-grow-big' : 'ssbx-plantera-grow'}${back} 2200ms ease-out ${Math.max(0, scene.timeOffset) + 250}ms both`);
+		} else if (msg === 'planterarage') {
+			restart(`ssbx-plantera-rage${back} 900ms cubic-bezier(.2,1.4,.4,1) ${Math.max(0, scene.timeOffset)}ms both`);
+			if (!scene.animating) return;
+			scene.backgroundEffect('#5a0000', 700, 0.4);
+			for (let i = 0; i < 8; i++) {
+				scene.showEffect('mudwisp', { x: poke.x, y: poke.y - 40, z: poke.z, scale: 0.3, opacity: 0.9, time: i * 40 },
+					{ x: poke.x + ssbxRand(-110, 110), y: poke.y - 40 + ssbxRand(0, 60), scale: 0.8, opacity: 0, time: 500 + i * 40 }, 'decel');
+			}
+			ssbxShake(poke, 0, 6);
+		} else if (kwArgs.silent) {
+			restart('');
+		}
 	},
 	// Training Arc: Trapinch siempre sale con una tenue aura roja.
 	trainingarc(scene, poke, foe, { pokemon }) {

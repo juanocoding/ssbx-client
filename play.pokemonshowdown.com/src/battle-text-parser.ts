@@ -76,6 +76,8 @@ const SSBX_ACTIVATE_TEXT: { [id: string]: string } = {
 	votoswamp: "{POKEMON}'s double pledge summoned a swamp!",
 	votorainbow: "{POKEMON}'s double pledge summoned a rainbow!",
 	perlanegra: "{TARGET}'s stat boosts were cursed by the Black Pearl and turned against it!",
+	planteraroots: "Menacing roots burst out of the ground around {POKEMON}!",
+	planterarage: "{POKEMON}'s eyes burn red with rage! Its roots grow wild!",
 	valar: "Valar dohaeris... {TARGET}'s life force lives on in {POKEMON}!",
 	scale: "{POKEMON}'s scales took on the power of fire, lightning and water!",
 	snowball: "{POKEMON} keeps growing like a snowball! All of its stats rose!",
