@@ -39241,6 +39241,10 @@ animation:ssbx-firefly ease-in-out infinite}
 50%{filter:brightness(1.18) drop-shadow(0 0 9px rgba(255,255,255,.8))}}
 .ssbx-rainbow{animation:ssbx-rainbow 3s ease-in-out infinite}
 .ssbx-flicker{animation:ssbx-flicker .9s ease-in-out infinite}
+@keyframes ssbx-bonk{0%{transform:rotate(-40deg)}40%,52%{transform:rotate(-112deg)}78%{transform:rotate(9deg)}
+84%{transform:rotate(-3deg)}90%,100%{transform:rotate(4deg)}}
+@keyframes ssbx-bonk-flip{0%{transform:rotate(40deg) translateX(-88%) scaleX(-1)}40%,52%{transform:rotate(112deg) translateX(-88%) scaleX(-1)}78%{transform:rotate(-9deg) translateX(-88%) scaleX(-1)}
+84%{transform:rotate(3deg) translateX(-88%) scaleX(-1)}90%,100%{transform:rotate(-4deg) translateX(-88%) scaleX(-1)}}
 `;
 	document.head.appendChild(style);
 }
@@ -42516,4 +42520,172 @@ SSBX_ABILITY_FX['escamaelemental'] = (scene, poke, foe, { args, pokemon }) => {
 		next();
 	});
 	scene.wait(1300);
+};
+
+// King - Perla Negra: sale un galeón negro de la niebla, Sableye se sube, navega hasta el rival y lo atraviesa.
+const SSBX_SHIP_BOX = SVG_HEAD + 'viewBox="0 0 280 240" stroke-linejoin="round" stroke-linecap="round">';
+// Velas hechas jirones, palos y popa (van detrás de Sableye).
+const ssbxSail = (x: number, y: number, w: number, h: number) =>
+	`<path d="M${x} ${y} H${x + w} Q${x + w + 14} ${y + h * 0.5} ${x + w + 3} ${y + h} l${-w * 0.12} ${-h * 0.16} l${-w * 0.1} ${h * 0.1} ` +
+	`l${-w * 0.16} ${-h * 0.2} l${-w * 0.14} ${h * 0.14} l${-w * 0.15} ${-h * 0.1} l${-w * 0.12} ${h * 0.12} L${x + 3} ${y + h - 3} ` +
+	`Q${x + 14} ${y + h * 0.5} ${x} ${y} Z" fill="url(#s)" stroke="#6f6a80" stroke-width="1.6"/>` +
+	`<path d="M${x + w * 0.3} ${y + h * 0.3} l5 9 l-6 5 z M${x + w * 0.72} ${y + h * 0.42} l4 10 l-7 2 z" fill="#8fa3c8" fill-opacity=".45"/>` +
+	`<path d="M${x - 5} ${y} H${x + w + 5}" stroke="#3b2c22" stroke-width="4"/>`;
+const SSBX_SHIP_BACK = ssbxImg(SSBX_SHIP_BOX + '<defs><linearGradient id="s" x1="0" x2="1"><stop offset="0" stop-color="#0d0c12"/>' +
+	'<stop offset=".6" stop-color="#2c2936"/><stop offset="1" stop-color="#17151d"/></linearGradient></defs>' +
+	'<g stroke="#241a14" stroke-width="6"><path d="M78 172 V22 M136 172 V8 M190 172 V26"/></g>' +
+	'<g stroke="#5b5263" stroke-width="1"><path d="M78 24 L34 150 M136 10 L92 160 M136 10 L182 160 M190 28 L262 138 M190 28 L232 160"/></g>' +
+	ssbxSail(52, 36, 46, 34) + ssbxSail(46, 80, 56, 48) + ssbxSail(110, 22, 48, 38) + ssbxSail(102, 70, 62, 54) +
+	ssbxSail(168, 38, 42, 34) + ssbxSail(162, 82, 52, 46) +
+	'<path d="M220 128 L262 136 L222 92 Z" fill="#1d1a25" stroke="#6f6a80" stroke-width="1.4"/>' +
+	'<path d="M136 9 C124 2 114 12 100 5 L103 23 C114 28 124 18 136 25 Z" fill="#08070b" stroke="#6f6a80" stroke-width="1"/>' +
+	'<g fill="#e9e6f0"><circle cx="119" cy="12.5" r="3.6"/><rect x="117" y="15" width="4" height="3"/></g>' +
+	'<path d="M113 20 L125 17 M113 17 L125 20" stroke="#e9e6f0" stroke-width="1.2"/></svg>', 280, 240);
+// Casco (va delante: le tapa los pies a Sableye).
+const SSBX_SHIP_HULL = ssbxImg(SSBX_SHIP_BOX + '<defs><linearGradient id="h" x1="0" y1="0" x2="0" y2="1">' +
+	'<stop offset="0" stop-color="#3a2d27"/><stop offset=".45" stop-color="#1d1718"/><stop offset="1" stop-color="#08070a"/></linearGradient>' +
+	'</defs><path d="M222 160 L276 130" stroke="#241a14" stroke-width="6"/>' +
+	'<path d="M18 128 L58 134 L62 162 Q140 172 206 160 L244 150 Q236 190 206 216 Q130 232 58 216 Q26 190 18 128 Z" fill="url(#h)" ' +
+	'stroke="#7a6a5c" stroke-width="2"/><g fill="none" stroke="#6b5646" stroke-width="1.6"><path d="M24 152 Q60 176 140 180 Q200 180 238 164"/>' +
+	'<path d="M32 176 Q70 198 140 200 Q196 200 226 188"/></g>' +
+	'<g fill="#050406" stroke="#8a7460" stroke-width="1.4">' +
+	[76, 104, 132, 160, 188].map(x => `<rect x="${x}" y="183" width="11" height="9"/>`).join('') + '</g>' +
+	'<g fill="#ffcf5a"><rect x="27" y="138" width="7" height="8"/><rect x="39" y="140" width="7" height="8"/></g>' +
+	'<circle cx="16" cy="122" r="5" fill="#ffe08a"/><path d="M16 126 V132" stroke="#7a6a5c" stroke-width="2"/>' +
+	'<path d="M236 152 q12 -10 20 -4 q-4 10 -18 12 z" fill="#8f8a9c" stroke="#3a3644" stroke-width="1"/></svg>', 280, 240);
+const SSBX_WAVE = ssbxImg(SVG_HEAD + 'viewBox="0 0 280 60"><path d="M0 30 Q18 8 36 28 Q54 46 74 24 Q94 4 114 26 Q132 46 152 24 Q172 4 192 26 ' +
+	'Q210 46 230 24 Q250 8 280 30 Q250 58 140 58 Q30 58 0 30 Z" fill="#12304a" fill-opacity=".85"/><path d="M0 30 Q18 8 36 28 Q54 46 74 24 ' +
+	'Q94 4 114 26 Q132 46 152 24 Q172 4 192 26 Q210 46 230 24 Q250 8 280 30" fill="none" stroke="#bfe6f5" stroke-width="4"/></svg>', 280, 60);
+BattleMoveAnims['perlanegra'] = {
+	anim(scene, [attacker, defender]) {
+		const BOARD = 620;
+		const SAIL = 1050;
+		const HIT = 1650;
+		const END = 2150;
+		const S = 0.62;
+		const angle = ssbxAngle(scene, attacker, defender);
+		const facing = ssbxFacing(Math.abs(angle) <= 90 ? angle * 0.4 : 180 - (180 - Math.abs(angle)) * 0.4);
+		scene.backgroundEffect('linear-gradient(#05070f, #10202e 65%, #1c3a4a)', END, 0.75);
+		// Cada capa del barco hace el mismo recorrido; dy la coloca respecto al centro del barco.
+		const home = { x: attacker.x, y: attacker.y + 34, z: attacker.z };
+		const beyond = { x: defender.x + (defender.x - attacker.x) * 0.4, y: defender.y + 34, z: defender.behind(90) };
+		const hit = { x: defender.x, y: defender.y + 30, z: defender.z };
+		const voyage = (img: any, dy: number, scale: number, from: number, css: JQuery.PlainObject) => {
+			const at = (p: { x: number, y: number, z: number }) => ({ ...p, y: p.y + dy, scale });
+			let $e: JQuery;
+			if (from < 0) {
+				$e = scene.showEffect(img, { ...at(home), y: home.y + dy - 45, opacity: 0, time: 0 },
+					{ ...at(home), opacity: 1, time: BOARD - 120 }, 'decel', undefined, css);
+				ssbxThen(scene, $e, img, { ...at(home), opacity: 1 }, { y: home.y + dy + 5, time: (SAIL - BOARD + 120) / 2 }, 'swing');
+				ssbxThen(scene, $e, img, { ...at(home), y: home.y + dy + 5, opacity: 1 }, { ...at(home), time: (SAIL - BOARD + 120) / 2 }, 'swing');
+			} else {
+				// Sableye salta a cubierta.
+				$e = scene.showEffect(img, { x: attacker.x, y: attacker.y, z: attacker.z, scale: 1, opacity: 1, time: from },
+					{ ...at(home), scale, opacity: 1, time: SAIL - 60 }, 'ballistic', undefined, css);
+				ssbxThen(scene, $e, img, { ...at(home), opacity: 1 }, { time: 60 }, 'linear');
+			}
+			ssbxThen(scene, $e, img, { ...at(home), opacity: 1 }, { ...at(hit), time: HIT - SAIL }, 'accel');
+			ssbxThen(scene, $e, img, { ...at(hit), opacity: 1 }, { ...at(beyond), opacity: 0, time: END - HIT }, 'linear');
+		};
+		voyage(SSBX_SHIP_BACK, 0, S, -1, { ...facing, filter: 'drop-shadow(0 0 5px rgba(150,190,220,.55))' });
+		voyage(attacker.sp, -8, 0.9, BOARD, {});
+		voyage(SSBX_SHIP_HULL, 0, S, -1, facing);
+		voyage(SSBX_WAVE, -62, S * 1.1, -1, {});
+		attacker.delay(BOARD).anim({ opacity: 0, time: 1 });
+		// Niebla alrededor del barco y espuma por donde pasa.
+		for (let i = 0; i < 10; i++) {
+			scene.showEffect('wisp', {
+				x: home.x + ssbxRand(-110, 110), y: home.y + ssbxRand(-70, 10), z: home.z, scale: 0.6, opacity: 0.45, time: i * 60,
+			}, { x: home.x + ssbxRand(-140, 140), scale: 1.5, opacity: 0, time: 900 + i * 60 }, 'linear');
+		}
+		for (let i = 0; i < 9; i++) {
+			const k = (i / 8) ** 2;
+			const p = {
+				x: home.x + (hit.x - home.x) * k, y: home.y + (hit.y - home.y) * k - 62, z: home.z + (hit.z - home.z) * k,
+			};
+			const t = SAIL + (HIT - SAIL) * i / 8;
+			for (const dx of [-30, 30]) {
+				scene.showEffect('waterwisp', { ...p, scale: 0.35, opacity: 0.8, time: t },
+					{ ...p, x: p.x + dx + ssbxRand(-12, 12), y: p.y + ssbxRand(15, 45), scale: 0.7, opacity: 0, time: t + 420 }, 'decel');
+			}
+		}
+		// Lo atraviesa: corte oscuro, salpicaduras y sacudida.
+		scene.backgroundEffect('#cfe8f5', 130, 0.5, HIT - 30);
+		scene.showEffect('shadowball', { x: defender.x, y: defender.y, z: defender.z, scale: 0.3, opacity: 0.9, time: HIT - 60 },
+			{ scale: 3, opacity: 0, time: HIT + 420 }, 'decel');
+		for (let i = 0; i < 14; i++) {
+			const a = Math.PI * i / 13;
+			scene.showEffect(i % 3 ? 'waterwisp' : 'blackwisp', {
+				x: defender.x, y: defender.y - 25, z: defender.z, scale: 0.4, opacity: 0.9, time: HIT,
+			}, {
+				x: defender.x + Math.cos(a) * 110, y: defender.y - 25 + Math.sin(a) * 95, scale: 0.8, opacity: 0, time: HIT + 520,
+			}, 'decel');
+		}
+		ssbxShake(defender, HIT - 20, 16);
+		attacker.delay(END - BOARD + 120).anim({ opacity: 1, time: 250 }, 'linear');
+	},
+};
+
+// Atoq - Poñoñoin: martillazo en la cabeza y "BONK", como en el meme.
+const SSBX_HAMMER = ssbxImg(SVG_HEAD + 'viewBox="0 0 200 130" stroke-linejoin="round"><defs><linearGradient id="m" x1="0" x2="1">' +
+	'<stop offset="0" stop-color="#8a93a6"/><stop offset=".35" stop-color="#eef2f8"/><stop offset="1" stop-color="#767f92"/></linearGradient>' +
+	'<linearGradient id="p" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3b2d0"/><stop offset="1" stop-color="#c2648f"/>' +
+	'</linearGradient></defs><rect x="6" y="57" width="146" height="16" rx="7" fill="url(#p)" stroke="#4a2338" stroke-width="3"/>' +
+	'<g stroke="#8d3f63" stroke-width="3"><path d="M18 58 L26 72 M32 58 L40 72 M46 58 L54 72"/></g>' +
+	'<rect x="134" y="22" width="52" height="86" fill="url(#m)" stroke="#2b3040" stroke-width="3.5"/>' +
+	'<rect x="127" y="4" width="66" height="26" rx="6" fill="url(#m)" stroke="#2b3040" stroke-width="3.5"/>' +
+	'<rect x="127" y="100" width="66" height="26" rx="6" fill="url(#m)" stroke="#2b3040" stroke-width="3.5"/>' +
+	'<path d="M150 56 h20 v18 h-20 z" fill="#e58ab3" stroke="#4a2338" stroke-width="2.5"/></svg>', 200, 130);
+const SSBX_BONK_LETTERS = '<path d="M34 28 V82 M34 28 H50 a13 13 0 0 1 0 26 H34 M50 54 a14 14 0 0 1 0 28 H34"/>' +
+	'<ellipse cx="101" cy="55" rx="17" ry="27"/><path d="M141 82 V28 L172 82 V28"/><path d="M198 28 V82 M226 28 L199 58 L228 82"/>';
+const SSBX_BONK = ssbxImg(SVG_HEAD + 'viewBox="0 0 260 110" fill="none" stroke-linecap="round" stroke-linejoin="round">' +
+	`<g transform="rotate(-6 130 55)"><g stroke="#111" stroke-width="24">${SSBX_BONK_LETTERS}</g>` +
+	`<g stroke="#fff" stroke-width="15">${SSBX_BONK_LETTERS}</g><g stroke="#ffd21f" stroke-width="9">${SSBX_BONK_LETTERS}</g></g></svg>`, 260, 110);
+const SSBX_POW = ssbxImg(SVG_HEAD + 'viewBox="0 0 200 200"><polygon points="' + Array.from({ length: 24 }, (_, i) => {
+	const r = i % 2 ? 58 : 80 + (i % 4) * 8;
+	return `${(100 + r * Math.cos(i * Math.PI / 12)).toFixed(0)},${(100 + r * Math.sin(i * Math.PI / 12)).toFixed(0)}`;
+}).join(' ') + '" fill="#fff3b0" stroke="#ff7a1f" stroke-width="6" stroke-linejoin="round"/></svg>', 200, 200);
+BattleMoveAnims['poooin'] = {
+	anim(scene, [attacker, defender]) {
+		ssbxEnsureStyle();
+		const HIT = 640;
+		const END = 1250;
+		const S = 0.75;
+		// El martillo baja desde el lado del que ataca: agarrado por el mango, con la cabeza sobre la del rival.
+		const left = attacker.x <= defender.x && !attacker.isFrontSprite;
+		const name = left ? 'ssbx-bonk' : 'ssbx-bonk-flip';
+		const head = defender.y + (defender.sp.h || 80) * 0.3; // más o menos, lo alto de la cabeza del rival
+		const at = {
+			x: defender.x + (left ? -60 : 60) * S, y: head + 62 * S, z: defender.behind(-8), scale: S, opacity: 1,
+		};
+		attacker.anim({ y: attacker.y + 45, time: 260 }, 'decel').anim({ y: attacker.y, time: 240 }, 'accel');
+		const $hammer = scene.showEffect(SSBX_HAMMER, { ...at, opacity: 0, time: 0 }, { ...at, time: 200 }, 'linear', undefined, {
+			animation: `${name} ${HIT + 180}ms linear ${scene.timeOffset}ms both`,
+			'transform-origin': left ? '6% 50%' : '94% 50%',
+		});
+		ssbxThen(scene, $hammer, SSBX_HAMMER, at, { time: END - 400 }, 'linear');
+		ssbxThen(scene, $hammer, SSBX_HAMMER, at, { opacity: 0, time: 180 }, 'linear');
+		// Estela del golpe, estallido y el rival aplastado.
+		scene.backgroundEffect('#ffffff', 90, 0.6, HIT);
+		scene.showEffect(SSBX_POW, { x: defender.x, y: defender.y + 32, z: defender.behind(-4), scale: 0.15, opacity: 1, time: HIT },
+			{ scale: 0.95, opacity: 0.95, time: HIT + 110 }, 'decel', 'fade');
+		for (let i = 0; i < 6; i++) {
+			const a = Math.PI * (i + 0.5) / 6;
+			scene.showEffect('shine', { x: defender.x, y: defender.y + 25, z: defender.z, scale: 0.3, opacity: 1, time: HIT + 40 },
+				{ x: defender.x + Math.cos(a) * 95, y: defender.y + 25 + Math.sin(a) * 70, scale: 0.5, opacity: 0, time: HIT + 520 }, 'decel');
+		}
+		defender.delay(HIT)
+			.anim({ y: defender.y - 22, xscale: 1.35, yscale: 0.45, time: 70 }, 'accel')
+			.anim({ y: defender.y - 22, xscale: 1.35, yscale: 0.45, time: 170 }, 'linear')
+			.anim({ y: defender.y + 8, xscale: 0.9, yscale: 1.15, time: 130 }, 'decel')
+			.anim({ time: 120 }, 'swing');
+		const text = { x: defender.x + (left ? 34 : -14), y: head + 88, z: defender.behind(-12) };
+		const big = { ...text, scale: 0.62, opacity: 1 };
+		const $bonk = scene.showEffect(SSBX_BONK, { ...text, y: defender.y + 60, scale: 0.1, opacity: 0.6, time: HIT + 20 },
+			{ ...big, scale: 0.78, time: HIT + 130 }, 'decel');
+		ssbxThen(scene, $bonk, SSBX_BONK, { ...big, scale: 0.78 }, { ...big, time: 90 }, 'swing');
+		ssbxThen(scene, $bonk, SSBX_BONK, big, { time: END - HIT - 220 + 250 }, 'linear');
+		ssbxThen(scene, $bonk, SSBX_BONK, big, { y: big.y + 14, opacity: 0, time: 220 }, 'linear');
+		scene.wait(300);
+	},
 };

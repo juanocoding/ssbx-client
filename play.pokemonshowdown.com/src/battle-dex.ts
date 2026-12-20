@@ -480,8 +480,10 @@ function ssbxSprite(dir: string, name: string) {
 const SSBX_RECOLORED = ['dustox', 'shaymin', 'steelix'];
 function ssbxRecolored(url: string) {
 	const m = /\/sprites\/((?:gen5|ani|gen5ani)(?:-back)?(?:-shiny)?\/[a-z-]+\.(?:png|gif))$/.exec(url);
-	return m ? `/fx/ssbx-sprites/${m[1]}` : url;
+	return m ? `/fx/ssbx-sprites/${m[1]}?v2` : url; // (v2: al repintarlos, para que nadie vea el guardado en su navegador)
 }
+/** Las animadas de Dustox llevan margen arriba y a los lados para que quepan las antenas de radio. */
+const SSBX_DUSTOX_MARGIN = { top: 14, side: 8 };
 
 export const Dex = new class implements ModdedDex {
 	readonly Ability = Ability;
@@ -1110,6 +1112,11 @@ export const Dex = new class implements ModdedDex {
 		}
 
 		if (ssbx && SSBX_RECOLORED.includes(species.id)) spriteData.url = ssbxRecolored(spriteData.url);
+		if (ssbx && species.id === 'dustox' && animatedSprite) {
+			spriteData.w += SSBX_DUSTOX_MARGIN.side * 2;
+			spriteData.h += SSBX_DUSTOX_MARGIN.top;
+			spriteData.y -= SSBX_DUSTOX_MARGIN.top / 2;
+		}
 
 		if (!options.noScale) {
 			if (graphicsGen > 4) {
