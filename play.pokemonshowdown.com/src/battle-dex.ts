@@ -473,6 +473,15 @@ function ssbxSprite(dir: string, name: string) {
 	if (!SSBX_SPRITES.includes(name) && !(dir.includes('-back') && SSBX_BACK_SPRITES.includes(name))) return '';
 	return `/fx/ssbx-sprites/${dir}/${name}.png`;
 }
+/**
+ * SSB X: sets con el tipo cambiado cuyo sprite lleva los colores del tipo nuevo, en todas sus versiones (2D, animado,
+ * shiny y hembra), también en /fx/ssbx-sprites/. Solo en los combates de SSB X: en Time Machine son los normales.
+ */
+const SSBX_RECOLORED = ['dustox', 'shaymin', 'steelix'];
+function ssbxRecolored(url: string) {
+	const m = /\/sprites\/((?:gen5|ani|gen5ani)(?:-back)?(?:-shiny)?\/[a-z-]+\.(?:png|gif))$/.exec(url);
+	return m ? `/fx/ssbx-sprites/${m[1]}` : url;
+}
 
 export const Dex = new class implements ModdedDex {
 	readonly Ability = Ability;
@@ -946,6 +955,7 @@ export const Dex = new class implements ModdedDex {
 	} = { gen: 6 }) {
 		const mechanicsGen = options.gen || 6;
 		let isDynamax = !!options.dynamax;
+		const ssbx = pokemon instanceof Pokemon && pokemon.side.battle.ssbx;
 		if (pokemon instanceof Pokemon) {
 			if (pokemon.volatiles.transform) {
 				options.shiny = pokemon.volatiles.transform[2];
@@ -1098,6 +1108,8 @@ export const Dex = new class implements ModdedDex {
 
 			spriteData.url = ssbxSprite(dir, name) || spriteData.url + dir + '/' + name + '.png';
 		}
+
+		if (ssbx && SSBX_RECOLORED.includes(species.id)) spriteData.url = ssbxRecolored(spriteData.url);
 
 		if (!options.noScale) {
 			if (graphicsGen > 4) {
