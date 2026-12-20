@@ -73,6 +73,10 @@ const SSBX_ACTIVATE_TEXT: { [id: string]: string } = {
 	soulfoe: "{POKEMON}'s pain was passed on to {TARGET} through the chains!",
 	soulself: "{TARGET}'s pain was passed back to {POKEMON} through the chains!",
 	tide: "{POKEMON} was wrapped in a bubble and became one with the tide!",
+	votoswamp: "{POKEMON}'s double pledge summoned a swamp!",
+	votorainbow: "{POKEMON}'s double pledge summoned a rainbow!",
+	valar: "Valar dohaeris... {TARGET}'s life force lives on in {POKEMON}!",
+	scale: "{POKEMON}'s scales took on the power of fire, lightning and water!",
 	snowball: "{POKEMON} keeps growing like a snowball! All of its stats rose!",
 };
 /** SSB X: textos de habilidades custom que no son "-activate" (al entrar, al acabar). */

@@ -458,6 +458,22 @@ export interface TeambuilderSpriteData {
 	pixelated?: boolean;
 }
 
+/**
+ * SSB X: sprites 2D (estilo gen 5) que Showdown aún no tiene, en /fx/ssbx-sprites/. De los primeros solo falta el de
+ * espaldas; de los segundos, los dos.
+ */
+const SSBX_BACK_SPRITES = ['absol-megaz', 'baxcalibur-mega', 'garchomp-megaz', 'golisopod-mega', 'lucario-megaz'];
+const SSBX_SPRITES = [
+	'barbaracle-mega', 'darkrai-mega', 'dragalge-mega', 'eelektross-mega', 'falinks-mega', 'magearna-mega',
+	'magearna-originalmega', 'malamar-mega', 'pyroar-mega', 'raichu-megax', 'raichu-megay', 'rockruff-dusk', 'scolipede-mega',
+	'scrafty-mega', 'staraptor-mega', 'zeraora-mega', 'zygarde-mega',
+];
+function ssbxSprite(dir: string, name: string) {
+	if (!dir.startsWith('gen5') || dir.startsWith('gen5ani')) return '';
+	if (!SSBX_SPRITES.includes(name) && !(dir.includes('-back') && SSBX_BACK_SPRITES.includes(name))) return '';
+	return `/fx/ssbx-sprites/${dir}/${name}.png`;
+}
+
 export const Dex = new class implements ModdedDex {
 	readonly Ability = Ability;
 	readonly Item = Item;
@@ -1080,7 +1096,7 @@ export const Dex = new class implements ModdedDex {
 				name += '-f';
 			}
 
-			spriteData.url += dir + '/' + name + '.png';
+			spriteData.url = ssbxSprite(dir, name) || spriteData.url + dir + '/' + name + '.png';
 		}
 
 		if (!options.noScale) {
@@ -1250,7 +1266,9 @@ export const Dex = new class implements ModdedDex {
 		const data = this.getTeambuilderSpriteData(pokemon, dex);
 		const shiny = (data.shiny ? '-shiny' : '');
 		const resize = (data.h ? `background-size:${data.h}px` : '');
-		return `background-image:url(${Dex.resourcePrefix}${data.spriteDir}${shiny}/${data.spriteid}.png);background-position:${data.x + xOffset}px ${data.y + yOffset}px;background-repeat:no-repeat;${resize}`;
+		const url = ssbxSprite(data.spriteDir.replace('sprites/', '') + shiny, data.spriteid) ||
+			`${Dex.resourcePrefix}${data.spriteDir}${shiny}/${data.spriteid}.png`;
+		return `background-image:url(${url});background-position:${data.x + xOffset}px ${data.y + yOffset}px;background-repeat:no-repeat;${resize}`;
 	}
 
 	getItemIcon(item: any) {

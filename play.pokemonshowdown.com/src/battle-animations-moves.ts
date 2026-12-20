@@ -39237,6 +39237,9 @@ animation:ssbx-firefly ease-in-out infinite}
 .ssbx-link{animation:ssbx-link .22s ease-out both}
 @keyframes ssbx-chains{0%,100%{filter:drop-shadow(0 0 2px #ff1a1a)}50%{filter:drop-shadow(0 0 6px #ff2a2a) brightness(1.25)}}
 .ssbx-chains{position:absolute;left:0;top:0;animation:ssbx-chains 2.2s ease-in-out infinite}
+@keyframes ssbx-rainbow{0%,100%{filter:brightness(1) drop-shadow(0 0 4px rgba(255,255,255,.5))}
+50%{filter:brightness(1.18) drop-shadow(0 0 9px rgba(255,255,255,.8))}}
+.ssbx-rainbow{animation:ssbx-rainbow 3s ease-in-out infinite}
 .ssbx-flicker{animation:ssbx-flicker .9s ease-in-out infinite}
 `;
 	document.head.appendChild(style);
@@ -39558,6 +39561,33 @@ export const SSBXFx = {
 			if (scene.animating && !chains[id]) $layer.css('opacity', 0).delay(delay).animate({ opacity: 1 }, 700);
 		}
 	},
+	/** Pantano (Doble Voto): charco espeso con maleza a los pies de ese lado. */
+	swamp(scene: SSBXScene, x: number, y: number, side: any, far: number, instant?: boolean) {
+		ssbxEnsureStyle();
+		const parts: [any, number, number, number][] = [
+			[SSBX_SWAMP, 0, -48, 0.95], [SSBX_REEDS, -78, -26, 0.5], [SSBX_REEDS, 80, -30, 0.55], [SSBX_REEDS, 38, -50, 0.36],
+		];
+		return parts.map(([img, dx, dy, scale], i) => {
+			const to = { x: x + side.leftof(dx), y: y + dy, z: side.z, scale, opacity: i ? 0.95 : 0.85 };
+			const part = new Sprite(img, { display: 'block', ...to, ...(instant ? {} : { scale: scale * 0.3, opacity: 0.01 }) }, scene);
+			scene.$spritesFront[far].append(part.$el);
+			// (Con opacidad 0 no se colocaría hasta empezar.) Salen cuando acaban las columnas de los Votos.
+			if (!instant) part.delay(scene.timeOffset + i * 120).anim({ ...to, time: 500 }, 'decel');
+			return part;
+		});
+	},
+	/** Arcoíris (Doble Voto): detrás de los Pokémon de ese lado. */
+	rainbow(scene: SSBXScene, x: number, y: number, side: any, far: number, instant?: boolean) {
+		ssbxEnsureStyle();
+		const to = { x, y: y + 42, z: side.z, scale: far ? 1 : 0.85, opacity: 0.75 };
+		const arc = new Sprite(SSBX_RAINBOW, { display: 'block', ...to, ...(instant ? {} : { opacity: 0.01 }) }, scene);
+		arc.$el.addClass('ssbx-rainbow');
+		// En el lado de enfrente, $spritesFront queda por delante del Pokémon: va el primero de su propio grupo.
+		if (far) scene.$sprites[1].prepend(arc.$el);
+		else scene.$spritesFront[0].append(arc.$el);
+		if (!instant) arc.delay(scene.timeOffset).anim({ ...to, time: 800 }, 'linear');
+		return [arc];
+	},
 	/**
 	 * Rocas Ardientes en el campo: piedras con la punta al rojo y en llamas. Rocas Eléctricas ('electric'): amarillas,
 	 * con un rayo y echando chispas.
@@ -39605,6 +39635,11 @@ function ssbxSetAura(pokemon: any, css: { [k: string]: string }) {
 	pokemon.ssbxAura = css;
 	ssbxApplyAura(pokemon);
 }
+/** Escama Elemental: la misma imagen de Dragonite-Mega (2D o 3D) con las alas pintadas; '' si es otro sprite. */
+function ssbxPaintedWings(url: string) {
+	const m = /\/sprites\/((?:gen5|ani)(?:-back)?)\/(dragonite-mega\.(?:png|gif))$/.exec(url);
+	return m ? `url("/fx/ssbx-escama/${m[1]}/${m[2]}")` : '';
+}
 function ssbxApplyAura(pokemon: any) {
 	const sprite = pokemon?.sprite;
 	if (!sprite || !pokemon.ssbxAura) return;
@@ -39616,7 +39651,8 @@ function ssbxApplyAura(pokemon: any) {
 	if (!from || from.raw !== pokemon.ssbxAura || from.front !== front || from.url !== url) {
 		const css: { [k: string]: string } = {};
 		for (const k in pokemon.ssbxAura) {
-			const value = String(pokemon.ssbxAura[k]).replace('%SPRITE%', url);
+			let value = String(pokemon.ssbxAura[k]).replace('%SPRITE%', url);
+			if (value === '%ESCAMA%') value = ssbxPaintedWings(url) || 'normal';
 			if (k.startsWith('front:') || k.startsWith('back:')) {
 				if (k.startsWith('front:') === front) css[k.slice(k.indexOf(':') + 1)] = value;
 			} else {
@@ -42333,4 +42369,151 @@ BattleMoveAnims['volcanicpower'] = {
 		attacker.delay(HIT + 500 - GROW - 450);
 		attacker.anim({ y: attacker.y, opacity: 1, time: 300 }, 'decel');
 	},
+};
+
+// Michexlr9 - Doble Voto: dos Votos a la vez, uno a cada lado del rival: Agua + Planta (pantano) o Agua + Fuego (arcoíris).
+const SSBX_SWAMP = ssbxImg(SVG_HEAD + 'viewBox="0 0 240 70"><defs><radialGradient id="s" cx=".5" cy=".45" r=".6">' +
+	'<stop offset="0" stop-color="#5d7a4a"/><stop offset=".6" stop-color="#33502f"/><stop offset="1" stop-color="#1c2f1e"/>' +
+	'</radialGradient></defs><path d="M12 36 C8 18 48 8 88 10 C122 2 168 4 196 14 C230 18 238 36 222 46 C206 62 158 66 120 62 ' +
+	'C78 70 22 58 12 36 Z" fill="url(#s)" stroke="#142315" stroke-width="2"/><g fill="none" stroke="#a9c98a" ' +
+	'stroke-opacity=".55" stroke-width="2"><ellipse cx="74" cy="32" rx="24" ry="6"/><ellipse cx="160" cy="40" rx="30" ry="7"/>' +
+	'<ellipse cx="160" cy="40" rx="15" ry="3.5"/></g><g fill="#4f9a3d" stroke="#234d1d" stroke-width="1.2">' +
+	'<path d="M104 46 a15 6 0 1 1 8 5 L108 46 Z"/><path d="M186 26 a13 5 0 1 1 7 4 L190 26 Z"/><path d="M44 42 a11 4.5 0 1 1 6 4 ' +
+	'L47 42 Z"/></g><g fill="#c8e0a8" fill-opacity=".7"><circle cx="132" cy="24" r="4"/><circle cx="142" cy="20" r="2.5"/>' +
+	'<circle cx="62" cy="50" r="3"/></g></svg>', 240, 70);
+const SSBX_REEDS = ssbxImg(SVG_HEAD + 'viewBox="0 0 80 100"><g fill="none" stroke-linecap="round" stroke-width="4.5">' +
+	'<path d="M38 98 C36 70 30 46 14 26" stroke="#2f6b2a"/><path d="M42 98 C44 64 50 38 68 20" stroke="#3f8a35"/>' +
+	'<path d="M40 98 C40 62 40 36 38 10" stroke="#57a546"/><path d="M34 98 C28 80 18 68 4 60" stroke="#3f8a35"/>' +
+	'<path d="M46 98 C54 80 64 72 76 66" stroke="#2f6b2a"/></g><g stroke="#3a2411" stroke-width="1.5" fill="#7a4a22">' +
+	'<rect x="33.5" y="4" width="9" height="24" rx="4.5"/><rect x="62" y="12" width="8" height="20" rx="4" transform="rotate(38 66 22)"/>' +
+	'</g></svg>', 80, 100);
+const SSBX_RAINBOW = ssbxImg(SVG_HEAD + 'viewBox="0 0 260 140"><g fill="none" stroke-width="9">' +
+	['#ff3b3b', '#ff9a2e', '#ffe23d', '#4fd64a', '#3aa8ff', '#5b5bf0', '#b04df0'].map((c, i) =>
+		`<path d="M${8 + i * 8.5} 138 A${122 - i * 8.5} ${122 - i * 8.5} 0 0 1 ${252 - i * 8.5} 138" stroke="${c}" ` +
+		`stroke-opacity=".85"/>`).join('') + '</g></svg>', 260, 140);
+/** Columna de un Voto (agua, planta o fuego) que sale del suelo. */
+const ssbxPillar = (edge: string, mid: string, core: string) => ssbxImg(SVG_HEAD + 'viewBox="0 0 70 200"><defs>' +
+	`<linearGradient id="p"><stop offset="0" stop-color="${edge}" stop-opacity=".1"/><stop offset=".25" stop-color="${mid}"/>` +
+	`<stop offset=".5" stop-color="${core}"/><stop offset=".75" stop-color="${mid}"/><stop offset="1" stop-color="${edge}" ` +
+	'stop-opacity=".1"/></linearGradient></defs><path d="M6 196 C14 150 2 110 12 66 C16 40 10 22 20 4 C26 14 30 10 35 0 ' +
+	'C40 12 46 14 52 4 C60 24 54 42 58 68 C68 112 56 150 64 196 Q35 206 6 196 Z" fill="url(#p)" fill-opacity=".92"/></svg>', 70, 200);
+const SSBX_PLEDGES: { [id: string]: { pillar: any, fx: string, filter?: string } } = {
+	water: { pillar: ssbxPillar('#0a4fb0', '#2f8df5', '#d6f1ff'), fx: 'waterwisp' },
+	grass: { pillar: ssbxPillar('#14591c', '#3fae3a', '#e2ffc0'), fx: 'leaf1' },
+	fire: { pillar: ssbxPillar('#a31800', '#ff5a1c', '#fff2a6'), fx: 'fireball' },
+};
+// Qué Votos son se sabe en la línea siguiente ("[ssbxmsg]"): al usarlo, Miraidon solo levanta la voz.
+BattleMoveAnims['doblevoto'] = {
+	anim(scene, [attacker]) {
+		attacker.anim({ y: attacker.y + 22, time: 180 }, 'decel').anim({ y: attacker.y, time: 180 }, 'accel');
+		for (const dx of [-35, 35]) {
+			scene.showEffect('electroball', {
+				x: attacker.x, y: attacker.y, z: attacker.z, scale: 0.2, opacity: 0.9, time: 60,
+			}, { x: attacker.x + dx, y: attacker.y + 75, scale: 0.5, opacity: 0.4, time: 380 }, 'decel', 'explode');
+		}
+		scene.wait(380);
+	},
+};
+function ssbxPledgeColumn(scene: SSBXScene, foe: SSBXSprite, kind: string, dx: number) {
+	const { pillar, fx } = SSBX_PLEDGES[kind];
+	const at = { x: foe.x + dx, z: foe.z };
+	const full = { ...at, y: foe.y + 32, xscale: 0.8, yscale: 0.85, opacity: 0.95 };
+	const $c = scene.showEffect(pillar, { ...at, y: foe.y - 48, xscale: 0.5, yscale: 0.05, opacity: 0.6, time: 0 },
+		{ ...full, time: 320 }, 'decel');
+	ssbxThen(scene, $c, pillar, full, { xscale: 0.95, time: 260 }, 'swing');
+	ssbxThen(scene, $c, pillar, { ...full, xscale: 0.95 }, { xscale: 0.75, time: 260 }, 'swing');
+	ssbxThen(scene, $c, pillar, { ...full, xscale: 0.75 }, { xscale: 0.1, opacity: 0, time: 260 }, 'accel');
+	for (let i = 0; i < 9; i++) {
+		scene.showEffect(i % 2 && kind === 'grass' ? 'leaf2' : fx, {
+			...at, x: at.x + ssbxRand(-14, 14), y: foe.y - 45, scale: 0.15, opacity: 0.9, time: 60 + i * 80,
+		}, {
+			x: at.x + ssbxRand(-28, 28), y: foe.y + ssbxRand(60, 110), scale: kind === 'grass' ? 0.6 : 0.45, opacity: 0, time: 480 + i * 80,
+		}, 'decel');
+	}
+}
+SSBX_MOVE_FX['doblevoto'] = (scene, poke, foe, { kwArgs }) => {
+	const swamp = toID(kwArgs.ssbxmsg) === 'votoswamp';
+	const target = foe || poke;
+	scene.backgroundEffect(swamp ? 'linear-gradient(#0d2b3a, #1d4420)' : 'linear-gradient(#12305e, #5e2410)', 1300, 0.45);
+	ssbxPledgeColumn(scene, target, 'water', -48);
+	ssbxPledgeColumn(scene, target, swamp ? 'grass' : 'fire', 48);
+	scene.wait(1100);
+};
+
+// PandaG - Valar Dohaeris: una luz cae sobre el que entra y tres dragones bajan en círculos a su alrededor.
+const SSBX_HOLY_BEAM = ssbxImg(SVG_HEAD + 'viewBox="0 0 160 320"><defs><linearGradient id="b" x1="0" y1="0" x2="0" y2="1">' +
+	'<stop offset="0" stop-color="#fffbe0" stop-opacity=".95"/><stop offset=".75" stop-color="#ffe48a" stop-opacity=".55"/>' +
+	'<stop offset="1" stop-color="#ffd45a" stop-opacity=".15"/></linearGradient></defs><path d="M52 0 H108 L152 300 ' +
+	'Q80 336 8 300 Z" fill="url(#b)"/><path d="M70 0 H90 L106 308 Q80 318 54 308 Z" fill="#fff" fill-opacity=".45"/></svg>', 160, 320);
+// (Drogon negro y rojo, Rhaegal verde y Viserion crema y dorado.)
+const SSBX_VALAR_DRAGONS = [['#3a1216', '#ff5a3c'], ['#1f6b3f', '#9dffb0'], ['#f0dfae', '#fff6d8']].map(([body, edge]) =>
+	ssbxImg(SVG_HEAD + 'viewBox="0 0 200 150">' +
+		SSBX_DRAGON_SHAPE.replace('#2b1d5c', body).replace('#b9a6ff', edge) + '</svg>', 200, 150));
+SSBX_MOVE_FX['valardohaeris'] = (scene, poke) => {
+	const STEPS = 9;
+	const STEP = 190;
+	scene.backgroundEffect('linear-gradient(#141021, #4a3a1a)', STEPS * STEP + 500, 0.5);
+	const beam = { x: poke.x, y: poke.y + 75, z: poke.behind(6) };
+	const lit = { ...beam, xscale: 1, yscale: 0.95, opacity: 0.9 };
+	const $beam = scene.showEffect(SSBX_HOLY_BEAM, { ...beam, y: poke.y + 190, xscale: 0.25, yscale: 0.6, opacity: 0, time: 0 },
+		{ ...lit, time: 400 }, 'decel');
+	ssbxThen(scene, $beam, SSBX_HOLY_BEAM, lit, { xscale: 1.12, time: 700 }, 'swing');
+	ssbxThen(scene, $beam, SSBX_HOLY_BEAM, { ...lit, xscale: 1.12 }, { xscale: 0.95, time: 600 }, 'swing');
+	ssbxThen(scene, $beam, SSBX_HOLY_BEAM, { ...lit, xscale: 0.95 }, { xscale: 0.1, opacity: 0, time: 400 }, 'accel');
+	SSBX_VALAR_DRAGONS.forEach((img, k) => {
+		const at = (i: number) => {
+			const a = i / STEPS * 2.6 * Math.PI + k * 2 * Math.PI / 3;
+			return {
+				x: poke.x + 92 * Math.cos(a), y: poke.y + 150 - i * 165 / STEPS, z: poke.z + 26 * Math.sin(a),
+				scale: 0.34 + 0.05 * Math.sin(a), opacity: i ? 1 : 0,
+			};
+		};
+		const $d = scene.showEffect(img, { ...at(0), time: 200 + k * 90 }, { ...at(1), time: 200 + k * 90 + STEP }, 'linear');
+		for (let i = 1; i < STEPS; i++) {
+			ssbxThen(scene, $d, img, at(i), { ...at(i + 1), opacity: i === STEPS - 1 ? 0 : 1, time: STEP }, 'linear');
+		}
+	});
+	for (let i = 0; i < 12; i++) {
+		scene.showEffect('shine', {
+			x: poke.x + ssbxRand(-45, 45), y: poke.y + ssbxRand(120, 170), z: poke.z, scale: 0.12, opacity: 0.9, time: 300 + i * 110,
+		}, { y: poke.y - 35, scale: 0.28, opacity: 0, time: 1000 + i * 110 }, 'linear');
+	}
+	scene.wait(1500);
+};
+
+// MaxiHuenu - Escama Elemental: fuego, rayo y agua giran hasta las alas de Dragonite y se quedan pintadas el resto del combate.
+SSBX_ABILITY_FX['escamaelemental'] = (scene, poke, foe, { args, pokemon }) => {
+	if (args[0] !== '-activate') return;
+	const aura = { content: '%ESCAMA%' };
+	if (!scene.animating || !poke.$el) return ssbxSetAura(pokemon, aura);
+	const PAINT = 950;
+	const wings = ssbxPaintedWings(poke.sp?.url || '').replace(/^url\("|"\)$/g, '');
+	scene.backgroundEffect('linear-gradient(90deg, #7a1c08, #6b5a08, #0c3f80)', 1500, 0.4);
+	const head = { x: poke.x, y: poke.y + 30, z: poke.z };
+	['fireball', 'electroball', 'waterwisp'].forEach((fx, k) => {
+		for (let i = 0; i < 7; i++) {
+			const a = k * 2 * Math.PI / 3 + i * 0.5;
+			const t = k * 60 + i * 70;
+			scene.showEffect(fx, {
+				x: poke.x + 110 * Math.cos(a), y: poke.y + 70 * Math.sin(a), z: poke.z, scale: 0.3, opacity: 0.1, time: t,
+			}, {
+				x: head.x + (k - 1) * 38, y: head.y + (k === 1 ? 22 : 8), scale: 0.5, opacity: 0.9, time: t + 420,
+			}, 'accel', 'fade');
+		}
+	});
+	if (wings) {
+		// La imagen pintada aparece encima y después se queda como sprite.
+		const img = { ...poke.sp, url: wings };
+		const on = { x: poke.x, y: poke.y, z: poke.behind(-1), opacity: 1 };
+		const $w = scene.showEffect(img, { ...on, opacity: 0, time: PAINT - 350 }, { ...on, time: PAINT }, 'linear', undefined,
+			{ filter: 'brightness(1.5) drop-shadow(0 0 8px #fff)' });
+		ssbxThen(scene, $w, img, on, { time: 250 }, 'linear');
+		ssbxThen(scene, $w, img, on, { opacity: 0, time: 250 }, 'linear');
+	}
+	poke.delay(PAINT);
+	poke.$el.queue(next => {
+		ssbxSetAura(pokemon, aura);
+		next();
+	});
+	scene.wait(1300);
 };

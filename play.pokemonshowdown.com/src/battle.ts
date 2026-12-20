@@ -771,10 +771,11 @@ export class Side {
 			this.sideConditions[condition] = [effect.name, 1, 4, 0];
 			break;
 		case 'grasspledge':
-			this.sideConditions[condition] = ['Swamp', 1, 4, 0];
+			// (SSB X: los de Doble Voto duran 5)
+			this.sideConditions[condition] = ['Swamp', 1, this.battle.ssbx ? 5 : 4, 0];
 			break;
 		case 'waterpledge':
-			this.sideConditions[condition] = ['Rainbow', 1, 4, 0];
+			this.sideConditions[condition] = ['Rainbow', 1, this.battle.ssbx ? 5 : 4, 0];
 			break;
 		case 'firepledge':
 			this.sideConditions[condition] = ['Sea of Fire', 1, 4, 0];

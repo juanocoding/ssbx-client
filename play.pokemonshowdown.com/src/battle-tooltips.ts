@@ -2217,6 +2217,9 @@ export class BattleTooltips {
 			if (move.id === 'sheercold' && targetType === 'Ice') otherFactor = 0;
 		}
 
+		// SSB X: Volcanic Power: el Agua le resulta poco eficaz (x0.5 como mucho)
+		if (attackType === 'Water' && target.volatiles['ssbxvolcanic'] && !inverse) factor = Math.min(factor, 0.5);
+
 		// Air Balloon etc. Levitate is already handled but there are a few that aren't
 		if (category !== 'Status' && attackType === 'Ground' && factor && !target.isGrounded()) otherFactor = 0;
 		if (this.battle.hasPseudoWeather('Misty Terrain') && target.isGrounded() && inflictsStatus) {

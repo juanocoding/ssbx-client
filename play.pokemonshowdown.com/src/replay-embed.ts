@@ -30,6 +30,8 @@ function linkStyle(url: string) {
 function requireScript(url: string) {
 	const scriptEl = document.createElement('script');
 	scriptEl.src = url;
+	// SSB X: en orden. Si battle.js se adelanta a los datos, los efectos de los ataques salen como imágenes rotas.
+	scriptEl.async = false;
 	document.head.appendChild(scriptEl);
 }
 

@@ -1163,6 +1163,12 @@ export class BattleScene implements BattleSceneStub {
 		case 'burningrocks': // SSB X
 			this.sideConditions[siden][id] = SSBXFx.burningRocks(this, x, y, side, this.$spritesFront[spriteIndex], instant);
 			break;
+		case 'grasspledge': // SSB X: pantano
+			this.sideConditions[siden][id] = SSBXFx.swamp(this, x, y, side, spriteIndex, instant);
+			break;
+		case 'waterpledge': // SSB X: arcoíris
+			this.sideConditions[siden][id] = SSBXFx.rainbow(this, x, y, side, spriteIndex, instant);
+			break;
 		case 'electricrocks': // SSB X
 			this.sideConditions[siden][id] = SSBXFx.burningRocks(this, x, y, side, this.$spritesFront[spriteIndex], instant,
 				'electric');
@@ -1842,6 +1848,7 @@ export class PokemonSprite extends Sprite {
 		switchingjail: ['Switching Jail', 'bad'], // SSB X
 		papacaliente: ['Hot Potato', 'bad'], // SSB X
 		soullink: ['Soul Linked', 'bad'], // SSB X
+		ssbxvolcanic: ['Resists Water', 'good'], // SSB X
 		confusion: ['Confused', 'bad'],
 		healblock: ['Heal Block', 'bad'],
 		yawn: ['Drowsy', 'bad'],
