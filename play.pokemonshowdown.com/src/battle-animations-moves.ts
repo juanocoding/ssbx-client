@@ -39412,6 +39412,9 @@ function ssbxEnsureStyle() {
 @keyframes ssbx-drift{0%,100%{transform:translateX(-50px)}50%{transform:translateX(50px)}}
 @keyframes ssbx-twinkle{0%,100%{opacity:0;transform:scale(.4) rotate(45deg)}50%{opacity:1;transform:scale(1) rotate(45deg)}}
 @keyframes ssbx-spin{to{transform:rotate(360deg)}}
+.ssbx-gust{position:absolute;left:-320px;border-radius:3px;will-change:transform,opacity}
+@keyframes ssbx-gust{0%{transform:translate(0,-40px) rotate(9deg);opacity:0}12%{opacity:1}80%{opacity:1}100%{transform:translate(1000px,110px) rotate(4deg);opacity:0}}
+@keyframes ssbx-gust-sway{0%,100%{transform:translateX(-14px)}50%{transform:translateX(14px)}}
 ${ssbxPlanteraKeyframes('ssbx-plantera-grow', [0, 0], SSBX_PLANTERA_ROOTS.normal.size, 0)}${ssbxPlanteraKeyframes('ssbx-plantera-grow-big', [0, 0], SSBX_PLANTERA_ROOTS.big.size, 0)}${ssbxPlanteraKeyframes('ssbx-plantera-rage', [120, 60], SSBX_PLANTERA_ROOTS.big.size, 70)}${ssbxPlanteraKeyframes('ssbx-plantera-grow-back', [0, 0], SSBX_PLANTERA_ROOTS.backNormal.size, 0)}${ssbxPlanteraKeyframes('ssbx-plantera-grow-big-back', [0, 0], SSBX_PLANTERA_ROOTS.backBig.size, 0)}${ssbxPlanteraKeyframes('ssbx-plantera-rage-back', [180, 90], SSBX_PLANTERA_ROOTS.backBig.size, 70)}@keyframes ssbx-spark{0%,100%{filter:drop-shadow(0 0 2px #ffe600)}18%{filter:drop-shadow(0 0 9px #fff200) brightness(1.45)}
 30%{filter:drop-shadow(0 0 3px #ffe600)}62%{filter:drop-shadow(0 0 2px #ffe600)}70%{filter:drop-shadow(0 0 11px #fff) brightness(1.6)}
 78%{filter:drop-shadow(0 0 3px #ffe600)}}
@@ -39499,6 +39502,24 @@ function ssbxBuildLayer(id: string) {
 			html += `<div class="ssbx-p" style="left:${ssbxRand(0, 100).toFixed(1)}%;width:${size.toFixed(1)}px;` +
 				`height:${size.toFixed(1)}px;border-radius:50%;background:#c78bff;box-shadow:0 0 8px 2px rgba(180,90,255,.8);` +
 				`animation:ssbx-sink ${ssbxRand(5, 9).toFixed(1)}s linear -${ssbxRand(0, 9).toFixed(1)}s infinite"></div>`;
+		}
+		break;
+	case 'gale': // Campo de Vientos (Downburst Surge): el campo blanco y ráfagas muy fuertes que bajan y barren de lado a lado
+		html += '<div style="position:absolute;inset:-20px;background:linear-gradient(170deg,rgba(255,255,255,.72),' +
+			'rgba(236,243,250,.5) 55%,rgba(255,255,255,.66));animation:ssbx-gust-sway 1.6s ease-in-out infinite"></div>';
+		for (let i = 0; i < 70; i++) {
+			const w = ssbxRand(140, 340);
+			const h = ssbxRand(2, 5);
+			const color = i % 3 ? 'rgba(70,92,124,.8)' : 'rgba(255,255,255,1)';
+			html += `<div class="ssbx-gust" style="top:${ssbxRand(-5, 100).toFixed(1)}%;width:${w.toFixed(0)}px;` +
+				`height:${h.toFixed(1)}px;background:linear-gradient(90deg,rgba(255,255,255,0),${color},rgba(255,255,255,0));` +
+				`animation:ssbx-gust ${ssbxRand(0.45, 1.1).toFixed(2)}s linear -${ssbxRand(0, 1.1).toFixed(2)}s infinite"></div>`;
+		}
+		for (let i = 0; i < 14; i++) { // hojas y polvo arrastrados por el viento
+			const size = ssbxRand(4, 9);
+			html += `<div class="ssbx-gust" style="top:${ssbxRand(10, 95).toFixed(1)}%;width:${size.toFixed(1)}px;` +
+				`height:${(size * 0.6).toFixed(1)}px;border-radius:50%;background:${i % 2 ? '#7c8c5a' : '#a99878'};` +
+				`animation:ssbx-gust ${ssbxRand(0.7, 1.3).toFixed(2)}s linear -${ssbxRand(0, 1.3).toFixed(2)}s infinite"></div>`;
 		}
 		break;
 	case 'darkfog': // Campo Oscuro (Dark Surge): tinieblas espesas que suben del suelo, sombras y ojos que acechan
@@ -39698,8 +39719,15 @@ export const SSBXFx = {
 				ssbxSetAura(poke, { filter: 'none', transition: 'none' });
 			}
 		}
+		// Astral Conversion: Solgaleo / Lunala siguen con la habilidad. Te voy a robar: el aura sale con el ataque.
+		if (args[0] === '-activate' && toID(args[2]) === 'abilityastralconversion') {
+			const poke = battle.getPokemon(args[1]);
+			if (poke) poke.ssbxAstral = true;
+		}
+		if (args[0] === '-activate' && toID(args[2]) === 'abilitytevoyarobar') state.robar = battle.getPokemon(args[1]);
 		if (args[0] === 'detailschange') {
 			const poke = battle.getPokemon(args[1]);
+			if (poke?.ssbxAstral) poke.ability = poke.baseAbility = 'Astral Conversion';
 			if (poke?.ssbxAntiheroe) poke.ability = poke.baseAbility = 'Antiheroe';
 			if (poke?.ssbxHellHot) poke.ability = poke.baseAbility = "It's Dark and Hell Is Hot";
 		}
@@ -39723,11 +39751,23 @@ export const SSBXFx = {
 	},
 	/** Cambios de forma con animación propia: el "-activate" de antes esconde el sprite y formeReveal lo enseña. */
 	ownFormeAnim(pokemon: any, speciesid: string) {
+		if (pokemon?.ssbxAstral && (speciesid === 'solgaleo' || speciesid === 'lunala')) return true;
 		return !!pokemon?.ssbxHellHot && (speciesid === 'moltres' || speciesid === 'moltresgalar');
+	},
+	/** Justo antes de la animación de un ataque (en el mismo paso, para que no se borre). */
+	beforeMoveAnim(battle: any, pokemon: any) {
+		const state = battle.ssbxState;
+		if (!state?.robar || state.robar !== pokemon) return;
+		state.robar = null;
+		if (pokemon.sprite && battle.scene?.animating) {
+			ssbxEnsureStyle();
+			ssbxRobarAura(battle.scene, pokemon.sprite);
+		}
 	},
 	/** Ya con el sprite nuevo (escondido): la bola de fuego / la esfera oscura estalla y aparece la nueva forma. */
 	formeReveal(scene: SSBXScene, poke: SSBXSprite, speciesid: string) {
 		ssbxEnsureStyle();
+		if (speciesid === 'solgaleo' || speciesid === 'lunala') return ssbxAstralReveal(scene, poke, speciesid === 'solgaleo');
 		ssbxHellHotReveal(scene, poke, speciesid === 'moltres');
 	},
 	updateField(battle: any) {
@@ -39744,6 +39784,7 @@ export const SSBXFx = {
 		if (weather === 'extremehumidity') add('swamp');
 		if (pseudo.includes('eclipseterrain')) add('eclipse');
 		if (pseudo.includes('darkterrain')) add('darkfog');
+		if (pseudo.includes('downburstterrain')) add('gale');
 		if (pseudo.includes('purplevoid')) add('space');
 		// Sobre el fondo del espacio, el texto de climas y campos en claro para que se lea.
 		scene.$weather.toggleClass('ssbx-darkfield', want.includes('space') || want.includes('darkfog'));
@@ -42053,6 +42094,47 @@ SSBX_ABILITY_FX['vaporizacion'] = (scene, poke) => {
 	}
 	scene.wait(900);
 };
+
+// Ezpark - Te voy a robar: al lanzar el ataque reforzado, un aura verde y dorada envuelve a Snivy.
+const SSBX_ROB_AURA = ssbxImg(SVG_HEAD + 'viewBox="0 0 120 120"><defs><radialGradient id="a">' +
+	'<stop offset=".35" stop-color="#eaffb0" stop-opacity="0"/><stop offset=".62" stop-color="#9dff5a" stop-opacity=".55"/>' +
+	'<stop offset=".8" stop-color="#ffd84a" stop-opacity=".75"/><stop offset="1" stop-color="#3fbf2a" stop-opacity="0"/>' +
+	'</radialGradient></defs><ellipse cx="60" cy="60" rx="58" ry="58" fill="url(#a)"/></svg>', 120, 120);
+// (Va dentro del paso del ataque: lo llama Battle.animateMove con SSBXFx.beforeMoveAnim.)
+function ssbxRobarAura(scene: SSBXScene, poke: SSBXSprite) {
+	if (!scene.animating) return;
+	const at = { x: poke.x, y: poke.y, z: poke.behind(-5) };
+	scene.backgroundEffect('#14320c', 900, 0.3);
+	for (let i = 0; i < 3; i++) {
+		scene.showEffect(SSBX_ROB_AURA, { ...at, scale: 0.7, opacity: 0, time: i * 140 }, {
+			...at, scale: 1.55 + i * 0.2, opacity: 0.95, time: 300 + i * 140,
+		}, 'decel', 'fade');
+	}
+	for (let i = 0; i < 10; i++) {
+		const dx = ssbxRand(-45, 45);
+		scene.showEffect(i % 2 ? 'leaf1' : 'electroball', {
+			x: at.x + dx, y: at.y - 40, z: at.z, scale: 0.18, opacity: 0.9, time: i * 50,
+		}, {
+			x: at.x + dx * 1.3, y: at.y + 60, scale: 0.08, opacity: 0, time: 550 + i * 50,
+		}, 'decel');
+	}
+	scene.wait(650);
+}
+
+// TrollYui - Astral Conversion: destello de sol (Solgaleo) o de luna (Lunala) y aparece la nueva forma (formeReveal).
+function ssbxAstralReveal(scene: SSBXScene, poke: SSBXSprite, sun: boolean) {
+	if (!scene.animating) return;
+	const at = { x: poke.x, y: poke.y, z: poke.behind(-5) };
+	scene.backgroundEffect(sun ? '#ffb43a' : '#2a1a6e', 1100, 0.5);
+	scene.showEffect(sun ? 'fireball' : 'shadowball', { ...at, scale: 0.2, opacity: 0.4, time: 0 }, {
+		...at, scale: 3.2, opacity: 0, time: 900,
+	}, 'decel');
+	scene.showEffect('shine', { ...at, scale: 0.3, opacity: 1, time: 200 }, { ...at, scale: 2.4, opacity: 0, time: 900 }, 'decel');
+	// la nueva forma aparece en el destello
+	poke.$el.css('opacity', 0);
+	poke.delay(scene.timeOffset + 350).anim({ opacity: 1, scale: 1.15, time: 200 }, 'decel').anim({ time: 200 }, 'accel');
+	scene.wait(800);
+}
 
 // ~lmena - Soul Linker: al encadenar, las cadenas (updateField) avanzan hacia el rival; con cada golpe, el dolor viaja por
 // ellas en forma de almas rojas hasta el que recibe el daño reflejado.

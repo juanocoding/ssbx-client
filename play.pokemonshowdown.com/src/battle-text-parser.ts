@@ -50,6 +50,8 @@ const SSBX_ACTIVATE_TEXT: { [id: string]: string } = {
 	steal: "{POKEMON} stole {TARGET}'s stat changes!",
 	typesteal: "{POKEMON} stole {TARGET}'s {EFFECT} type!",
 	robar: "{TARGET} is weakened! {POKEMON}'s {MOVE} got faster and stronger!",
+	astralsolgaleo: "{POKEMON} absorbed the light of the sun and became Solgaleo!",
+	astrallunala: "{POKEMON} absorbed the light of the moon and became Lunala!",
 	tesiscut: "{POKEMON}'s thesis overwhelmed {TARGET}! It lost a quarter of its HP!",
 	tesispp: "{POKEMON} finished its thesis! Its moves no longer use PP!",
 	angelsong: "An angelic song healed {POKEMON}'s team!",
@@ -106,6 +108,11 @@ const SSBX_FIELD_TEXT: { [id: string]: { [field: string]: string } } = {
 		start: "  An extreme humidity soaked the battlefield!",
 		upkeep: "  The air is thick with humidity.",
 		end: "  The humidity cleared up.",
+	},
+	downburstterrain: {
+		start: "  Extremely strong winds are blasting down on the battlefield!",
+		end: "  The violent winds died down.",
+		damage: "  {POKEMON} is battered by the violent winds!",
 	},
 	eclipseterrain: {
 		start: "  An eclipse darkened the battlefield!",
