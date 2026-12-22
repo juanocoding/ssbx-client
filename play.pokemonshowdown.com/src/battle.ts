@@ -78,6 +78,8 @@ export class Pokemon implements PokemonDetails, PokemonHealth {
 	 */
 	searchid = '';
 
+	ssbxMote = '';
+	ssbxTipos: string[] | null = null;
 	side: Side;
 	slot = 0;
 
@@ -3793,6 +3795,9 @@ export class Battle {
 			} else if (args[3] === 'item') {
 				pokemon.item = '(exists)';
 			}
+			// SSB X: mote y tipos, solo en torneos (para la presentación)
+			if (args[4]) pokemon.ssbxMote = args[4];
+			if (args[5]) pokemon.ssbxTipos = args[5].split('/');
 			break;
 		}
 		case 'updatepoke': {

@@ -44,13 +44,16 @@ This license DOES NOT extend to any other files in this repository.
  * SSB X: las escenas de los combates. Cada una es un fondo (fx/ssbx/) y su canción (audio/ssbx/, fuera del repositorio:
  * la sube musica.ps1, que también escribe lista.json). La de la final solo sale en finales de torneo.
  */
-interface SSBXEscena { id: string; fondo: string; pixel: boolean }
+interface SSBXEscena { id: string; fondo: string }
 const SSBX_ESCENAS: SSBXEscena[] = [
 	'bn2', 'giratina', 'floretes', 'maximo', 'n', 'sinnoh', 'roza', 'gimnasio', 'mantis', 'grimm', 'final',
-].map(id => {
-	const pixel = id !== 'mantis' && id !== 'grimm';
-	return { id, pixel, fondo: `/fx/ssbx/${id}.${pixel ? 'png' : 'webp'}` };
-});
+].map(id => ({ id, fondo: `/fx/ssbx/${id}.png` }));
+/** Colores de los tipos de La cocina del SSB (stats/stats.js) */
+const SSBX_COLOR_TIPO: { [tipo: string]: string | undefined } = {
+	Normal: '#8f98a0', Fire: '#f08030', Water: '#4a8fe0', Electric: '#e8b820', Grass: '#58ad48', Ice: '#5cc4c4',
+	Fighting: '#c8433a', Poison: '#a34fb0', Ground: '#c99a4a', Flying: '#8296e8', Psychic: '#ee5d88', Bug: '#93a821',
+	Rock: '#a99449', Ghost: '#6a5596', Dragon: '#5a48d8', Dark: '#5a4a42', Steel: '#7f95a8', Fairy: '#e388c8',
+};
 const SSBXEscenas = new class {
 	/** f: fichero; ini y fin: el bucle, en ms; vol: de 0 a 1 */
 	canciones: { [id: string]: { f: string, ini: number, fin: number, vol: number } | undefined } = {};
@@ -196,7 +199,7 @@ export class BattleScene implements BattleSceneStub {
 		this.$battle = $('<div class="innerbattle"></div>');
 		this.$frame.append(this.$battle);
 
-		this.$bg = $(`<div class="backdrop ssbx-escena${this.escena.pixel ? ' pixelated' : ''}" style="background-image:url(${this.backdropImage});display:block"></div>`);
+		this.$bg = $(`<div class="backdrop ssbx-escena" style="background-image:url(${this.backdropImage});display:block"></div>`);
 		this.$terrain = $('<div class="weather"></div>');
 		this.$weather = $('<div class="weather"></div>');
 		this.$bgEffect = $('<div></div>');
@@ -631,7 +634,7 @@ export class BattleScene implements BattleSceneStub {
 		this.escena = SSBXEscenas.elegir(this.numericId, this.battle.rated);
 		this.backdropImage = this.escena.fondo;
 		if (this.$bg) {
-			this.$bg.css('background-image', `url(${this.backdropImage})`).toggleClass('pixelated', this.escena.pixel);
+			this.$bg.css('background-image', `url(${this.backdropImage})`);
 		}
 	}
 
@@ -966,15 +969,17 @@ export class BattleScene implements BattleSceneStub {
 			}
 			const base = pos === 'cerca' ? 750 : 900;
 			const cartas = side.pokemon.slice(0, 6).map((pokemon, i) => {
-				const forma = pokemon.speciesForme.replace(/-\*$/, '');
-				const species = Dex.species.get(forma);
-				const shiny = pokemon.shiny ? '-shiny' : '';
-				const sprites = [`home-centered${shiny}/${species.spriteid}`, `home-centered${shiny}/${toID(species.baseSpecies)}`,
-					`gen5${shiny}/${species.spriteid}`].map(x => `${Dex.resourcePrefix}sprites/${x}.png`);
-				const nombre = forma.length > 11 && species.forme ? species.baseSpecies : forma;
-				return `<li style="animation-delay:${base + i * 150}ms"><span class="ssbx-vs-sprite">` +
+				const species = Dex.species.get(pokemon.speciesForme.replace(/-\*$/, ''));
+				// La placa de La cocina (tablas de stats): el sprite sobre una placa con los colores de sus tipos.
+				const sprites = [`home-centered/${species.spriteid}`, `home-centered/${toID(species.baseSpecies)}`, `gen5/${species.spriteid}`]
+					.map(x => `${Dex.resourcePrefix}sprites/${x}.png`);
+				const tipos = (pokemon.ssbxTipos || species.types).map(tipo => SSBX_COLOR_TIPO[tipo] || '#4a4a55');
+				const mote = pokemon.ssbxMote || species.name;
+				const largo = mote.length > 14 ? ' class="muy-largo"' : mote.length > 10 ? ' class="largo"' : '';
+				return `<li style="animation-delay:${base + i * 150}ms"><span class="ssbx-vs-sprite" ` +
+					`style="--t1:${tipos[0]};--t2:${tipos[1] || tipos[0]}">` +
 					`<img src="${sprites[0]}" data-otros="${sprites.slice(1).join('|')}" alt="" /></span>` +
-					`<strong${nombre.length > 10 ? ' class="largo"' : ''}>${BattleLog.escapeHTML(nombre)}</strong></li>`;
+					`<strong${largo}>${BattleLog.escapeHTML(mote)}</strong></li>`;
 			}).join('');
 			return `<div class="ssbx-vs-lado ssbx-vs-${pos}${cartas ? '' : ' sin-cartas'}"><div class="ssbx-vs-panel"></div>` +
 				`<div class="${clase}" style="background-image:url(${BattleLog.escapeHTML(avatar)})"></div>` +
@@ -986,10 +991,10 @@ export class BattleScene implements BattleSceneStub {
 		const $vs = $(
 			`<div class="ssbx-vs${final ? ' ssbx-vs-final' : ''}" role="img" ` +
 			`aria-label="${BattleLog.escapeHTML(`${nearSide.name} VS ${farSide.name}`)}">` +
-			`<div class="ssbx-vs-fondo${this.escena.pixel ? ' pixelated' : ''}" style="background-image:url(${this.backdropImage})"></div>` +
+			`<div class="ssbx-vs-fondo" style="background-image:url(${this.backdropImage})"></div>` +
 			lado(farSide, 'lejos') + lado(nearSide, 'cerca') +
 			`<div class="ssbx-vs-centro"><i></i><b>VS</b></div>` +
-			`<div class="ssbx-vs-titulo">${final ? '¡Final del torneo!' : 'Combate de torneo'}</div><div class="ssbx-vs-flash"></div></div>`
+			`<div class="ssbx-vs-titulo"><img src="/fx/ssbx-mark.png" alt="" />${final ? '¡Final del torneo!' : 'Combate de torneo'}</div><div class="ssbx-vs-flash"></div></div>`
 		);
 		$vs.find('img').on('error', e => {
 			const img = e.currentTarget;
