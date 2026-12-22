@@ -46,7 +46,7 @@ This license DOES NOT extend to any other files in this repository.
  */
 interface SSBXEscena { id: string; fondo: string }
 const SSBX_ESCENAS: SSBXEscena[] = [
-	'bn2', 'giratina', 'floretes', 'maximo', 'n', 'sinnoh', 'roza', 'gimnasio', 'mantis', 'grimm', 'final',
+	'bn2', 'giratina', 'floretes', 'maximo', 'n', 'sinnoh', 'roza', 'gimnasio', 'mantis', 'grimm', 'hive', 'helio', 'final',
 ].map(id => ({ id, fondo: `/fx/ssbx/${id}.png` }));
 /** Colores de los tipos de La cocina del SSB (stats/stats.js) */
 const SSBX_COLOR_TIPO: { [tipo: string]: string | undefined } = {
