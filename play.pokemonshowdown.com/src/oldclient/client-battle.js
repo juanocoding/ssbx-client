@@ -1278,12 +1278,19 @@
 			if (!poke) {
 				buf += '<p class="ssbx-set-nada">Aún no ha salido al campo.</p>';
 			} else {
-				var base = baseOf(poke.speciesForme);
+				var bases = [baseOf(poke.speciesForme)];
+				// Astral Conversion: Solgaleo y Lunala pueden ser el Cosmoem del set, ya transformado.
+				if (!timeMachine && (bases[0] === 'solgaleo' || bases[0] === 'lunala')) {
+					if (poke.ssbxAstral) bases = ['cosmoem'];
+					else bases.push('cosmoem');
+				}
 				// Por mote (el nombre del set) y especie; en la vista previa no hay mote: por especie.
 				var found = sets.filter(function (set) {
-					return toID(set.name) === toID(poke.name) && baseOf(set.species) === base;
+					return toID(set.name) === toID(poke.name) && bases.indexOf(baseOf(set.species)) >= 0;
 				});
-				if (!found.length) found = sets.filter(function (set) { return baseOf(set.species) === base; });
+				for (var b = 0; b < bases.length && !found.length; b++) {
+					found = sets.filter(function (set) { return baseOf(set.species) === bases[b]; });
+				}
 				if (!found.length) {
 					buf += '<p class="ssbx-set-nada"><strong>' + esc(poke.name) + '</strong><br />' +
 						(timeMachine ? 'Sin set conocido.' : 'No tiene set en La cocina.') + '</p>';

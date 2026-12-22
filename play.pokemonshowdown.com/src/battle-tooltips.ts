@@ -1768,8 +1768,11 @@ export class BattleTooltips {
 		const sets: any[] | undefined = window.BattleTeambuilderTable?.gen9ssbx?.sets;
 		if (!Array.isArray(sets)) return null;
 		const species = pokemon.getSpecies();
+		const bases = [toID(species.baseSpecies)];
+		// Astral Conversion: Solgaleo y Lunala pueden ser el Cosmoem del set, ya transformado.
+		if (bases[0] === 'solgaleo' || bases[0] === 'lunala') bases.push('cosmoem' as ID);
 		const set = sets.find(s => toID(s.name) === toID(pokemon.name) &&
-			toID(Dex.species.get(s.species).baseSpecies) === toID(species.baseSpecies));
+			bases.includes(toID(Dex.species.get(s.species).baseSpecies)));
 		if (!set) return null;
 		const tr = Math.trunc || Math.floor;
 		// Stats base: las del set si las reordena, si no las de la forma actual (megas incluidas).

@@ -1908,9 +1908,10 @@ export class Battle {
 					break;
 				}
 			}
-			// SSB X: al crecer los PS máximos (Snowball) llega un aviso silencioso: se actualiza la barra, sin animación de cura.
-			if (this.ssbx && kwArgs.silent && !kwArgs.from) {
-				this.scene.updateStatbar(poke);
+			// SSB X: al cambiar los PS máximos (Snowball, Astral Conversion): se actualiza la barra, sin animación de cura.
+			// (Las demás curas silenciosas, como Leech Seed o Valar Dohaeris, sí la llevan.)
+			if (kwArgs.maxhp) {
+				this.scene.updateStatbar(poke, true, true);
 				break;
 			}
 			this.scene.runOtherAnim('heal' as ID, [poke]);
