@@ -42,13 +42,15 @@ This license DOES NOT extend to any other files in this repository.
 
 /**
  * SSB X: las escenas de los combates. Cada una es un fondo (fx/ssbx/) y su canción (audio/ssbx/, fuera del repositorio:
- * la sube musica.ps1, que también escribe lista.json). La de la final solo sale en finales de torneo.
+ * la sube musica.ps1, que también escribe lista.json). Las de las finales (las últimas) solo salen en finales de torneo.
  */
 interface SSBXEscena { id: string; fondo: string }
 const SSBX_ESCENAS: SSBXEscena[] = [
 	'bn2', 'giratina', 'floretes', 'maximo', 'n', 'sinnoh', 'roza', 'gimnasio', 'mantis', 'grimm', 'hive', 'helio', 'dialga',
-	'final',
+	'final', 'smash',
 ].map(id => ({ id, fondo: `/fx/ssbx/${id}.png` }));
+/** Las últimas de la lista son solo para las finales de torneo. */
+const SSBX_FINALES = 2;
 /** Colores de los tipos de La cocina del SSB (stats/stats.js) */
 const SSBX_COLOR_TIPO: { [tipo: string]: string | undefined } = {
 	Normal: '#8f98a0', Fire: '#f08030', Water: '#4a8fe0', Electric: '#e8b820', Grass: '#58ad48', Ice: '#5cc4c4',
@@ -74,11 +76,11 @@ const SSBXEscenas = new class {
 	}
 	/** Al azar, pero siempre la misma para el mismo combate: la ven igual los dos jugadores, el público y la replay. */
 	elegir(numericId: number, rated: string | boolean) {
-		const normales = SSBX_ESCENAS.length - 1;
-		if (this.esFinal(rated)) return SSBX_ESCENAS[normales];
+		const normales = SSBX_ESCENAS.length - SSBX_FINALES;
 		let n = Math.imul(numericId ^ 0x5bd1e995, 0x9e3779b1);
 		n = Math.imul(n ^ (n >>> 15), 0x85ebca6b);
-		return SSBX_ESCENAS[((n ^ (n >>> 13)) >>> 0) % normales];
+		n = (n ^ (n >>> 13)) >>> 0;
+		return SSBX_ESCENAS[this.esFinal(rated) ? normales + n % SSBX_FINALES : n % normales];
 	}
 };
 
