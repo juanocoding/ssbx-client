@@ -579,6 +579,8 @@ export const Dex = new class implements ModdedDex {
 		if (avatar.startsWith('#')) {
 			return Dex.resourcePrefix + 'sprites/trainers-custom/' + toID(avatar.substr(1)) + '.png';
 		}
+		// SSB X: avatares fijos del evento, en este mismo servidor (en otra web, el de siempre)
+		if (/^ssbx-[a-z0-9]+\.png$/.test(avatar) && (window.Config?.server || (window as any).SSBX_REPLAY_ROOT)) return `/avatars/${avatar}`;
 		if (avatar.includes('.')) {
 			if (!window.Config?.server) {
 				return Dex.resourcePrefix + 'sprites/trainers/unknown.png';
