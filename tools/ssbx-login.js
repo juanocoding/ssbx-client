@@ -11,10 +11,13 @@
  * Las "assertions" se firman con una clave propia; el servidor de combates solo acepta esa clave
  * (deploy/config.js lee config/ssbx-login-public.pem).
  *
+ * - /ssbx-login/bot       -> login de Juanobot (server/juanobot): solo desde este mismo equipo y con su clave.
+ *
  * Datos privados (fuera de los repos): SSBX_LOGIN_DIR o ../../private/ssbx-login
  *   config.json        { clientId, origins: ["https://...", "http://127.0.0.1:8080"], guildId? }
  *   discord-secret.txt el "Client Secret" de la aplicación de Discord (lo escribe discord-setup.ps1)
  *   signing-key.pem / public.pem  claves de firma (se crean solas con --init)
+ *   bot-token.txt      la clave de Juanobot (se crea sola con --init)
  *   accounts.json, sessions.json  nombres ligados y sesiones (de estas solo se guarda el hash)
  *
  * Uso: require('./ssbx-login').handle(req, res) desde serve-local.js, o `node ssbx-login.js --init`.
@@ -32,7 +35,9 @@ const SESSION_DAYS = 30;
 const MAX_NAMES = 3;
 const SID_COOKIE = 'ssbx_sid';
 const STATE_COOKIE = 'ssbx_state';
-const RESERVED = /^(guest|ssbx|admin|staff|server|system|moderator|mod|owner)/;
+const RESERVED = /^(guest|ssbx|admin|staff|server|system|moderator|mod|owner|juanobot)/;
+/** Nombre de Juanobot, el bot del evento: solo lo firma la ruta /ssbx-login/bot (con su clave y desde este equipo). */
+const BOT_NAME = 'Juanobot';
 
 const file = name => path.join(DIR, name);
 // Adónde se vuelve después de Discord. En local (http) se vuelve en modo prueba de login (ssbx-config.js).
@@ -65,6 +70,9 @@ function init() {
 	// Secreto que comparte con el servidor de combates (Config.servertoken) para que solo él suba replays.
 	if (!fs.existsSync(file('server-token.txt'))) {
 		fs.writeFileSync(file('server-token.txt'), crypto.randomBytes(32).toString('hex'), { mode: 0o600 });
+	}
+	if (!fs.existsSync(file('bot-token.txt'))) {
+		fs.writeFileSync(file('bot-token.txt'), crypto.randomBytes(32).toString('hex'), { mode: 0o600 });
 	}
 	return fs.readFileSync(file('public.pem'), 'utf8');
 }
@@ -315,6 +323,28 @@ async function action(req, res, cfg, origin) {
 	send(res, 200, ']' + JSON.stringify({ actionerror: 'Acción no disponible en SSB X.' }));
 }
 
+/**
+ * Login de Juanobot: { token, challstr } -> { name, assertion, accounts }. accounts dice de qué cuenta de Discord es
+ * cada nombre, para que las stats de alguien con varios nombres vayan juntas. Lo que llega por el túnel (público)
+ * trae X-Forwarded-For o pasa por otro Host: se rechaza aunque supiera la clave.
+ */
+async function botLogin(req, res) {
+	const remote = (req.socket.remoteAddress || '').replace(/^::ffff:/, '');
+	const local = (remote === '127.0.0.1' || remote === '::1') && !req.headers['x-forwarded-for'] &&
+		!req.headers['x-forwarded-host'] && !req.headers.origin && /^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host || '');
+	if (!local) { send(res, 404, 'No encontrado'); return; }
+	if (limited(req, 'bot', 60)) { send(res, 429, ''); return; }
+	const params = new URLSearchParams(await readBody(req));
+	const st = load();
+	let token = '';
+	try { token = fs.readFileSync(file('bot-token.txt'), 'utf8').trim(); } catch {}
+	if (token.length < 32 || !safeEqual(params.get('token') || '', token)) { send(res, 403, ''); return; }
+	const accounts = {};
+	for (const [id, n] of Object.entries(st.accounts.names)) accounts[id] = { name: n.name, discordId: n.discordId };
+	const signed = params.get('challstr') ? assertion(params.get('challstr'), toID(BOT_NAME)) : null;
+	send(res, 200, JSON.stringify({ name: BOT_NAME, assertion: signed, accounts }), { 'Content-Type': 'application/json' });
+}
+
 async function discordStart(req, res, cfg, origin) {
 	if (!origin) { send(res, 400, 'Origen no permitido.'); return; }
 	if (limited(req, 'discord', 20)) { page(res, 429, 'Demasiados intentos', 'Espera un minuto y vuelve a probar.', origin); return; }
@@ -401,6 +431,7 @@ function handle(req, res) {
 	const route = url.slice(PREFIX.length).split('?')[0];
 	let p;
 	if (route === 'action.php' && (req.method === 'POST' || req.method === 'GET')) p = action(req, res, cfg, origin);
+	else if (route === 'bot' && req.method === 'POST') p = botLogin(req, res);
 	else if (route === 'discord' && req.method === 'GET') p = discordStart(req, res, cfg, origin);
 	else if (route === 'callback' && req.method === 'GET') p = discordCallback(req, res, cfg, origin);
 	else { send(res, 404, 'No encontrado'); return true; }
