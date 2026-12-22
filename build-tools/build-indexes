@@ -1313,7 +1313,7 @@ process.stdout.write("Building `data/teambuilder-tables.js`... ");
 	BattleTeambuilderTable['gen9ssbx'] = {
 		sets: require('../caches/pokemon-showdown/dist/data/mods/gen9ssbx/sets.js').ssbxSets.map(s => ({
 			name: s.name, species: s.species, item: s.item, ability: s.ability, abilities: s.abilities || null,
-			moves: s.moves, nature: s.nature, evs: s.evs, ivs: s.ivs, gender: s.gender, tier: s.tier,
+			moves: s.moves, nature: s.nature, evs: s.evs, ivs: s.ivs, gender: s.gender, level: s.level || null, tier: s.tier,
 			approved: s.approved !== false, types: s.types || null, baseStats: s.baseStats || null,
 		})),
 		tiers: [],

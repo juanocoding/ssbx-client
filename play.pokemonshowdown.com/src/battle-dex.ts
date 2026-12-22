@@ -474,16 +474,20 @@ function ssbxSprite(dir: string, name: string) {
 	return `/fx/ssbx-sprites/${dir}/${name}.png`;
 }
 /**
- * SSB X: sets con el tipo cambiado cuyo sprite lleva los colores del tipo nuevo, en todas sus versiones (2D, animado,
+ * SSB X: sets con el tipo cambiado cuyo sprite lleva los colores del tipo nuevo (Sceptile-Mega, con rayos en la cabeza;
+ * Steelix, con una máscara de lucha libre), en todas sus versiones (2D, animado,
  * shiny y hembra), también en /fx/ssbx-sprites/. Solo en los combates de SSB X: en Time Machine son los normales.
  */
-const SSBX_RECOLORED = ['dustox', 'shaymin', 'steelix'];
+const SSBX_RECOLORED = ['dustox', 'shaymin', 'steelix', 'sceptilemega'];
 function ssbxRecolored(url: string) {
 	const m = /\/sprites\/((?:gen5|ani|gen5ani)(?:-back)?(?:-shiny)?\/[a-z-]+\.(?:png|gif))$/.exec(url);
-	return m ? `/fx/ssbx-sprites/${m[1]}?v2` : url; // (v2: al repintarlos, para que nadie vea el guardado en su navegador)
+	return m ? `/fx/ssbx-sprites/${m[1]}?v3` : url; // (v3: al repintarlos, para que nadie vea el guardado en su navegador)
 }
-/** Las animadas de Dustox llevan margen arriba y a los lados para que quepan las antenas de radio. */
-const SSBX_DUSTOX_MARGIN = { top: 14, side: 8 };
+/** Animadas con margen arriba y a los lados: las antenas de radio de Dustox y los rayos de la cabeza de Sceptile-Mega. */
+const SSBX_SPRITE_MARGIN: { [id: string]: { top: number, side: number } } = {
+	dustox: { top: 14, side: 8 },
+	sceptilemega: { top: 16, side: 10 },
+};
 
 export const Dex = new class implements ModdedDex {
 	readonly Ability = Ability;
@@ -1112,10 +1116,11 @@ export const Dex = new class implements ModdedDex {
 		}
 
 		if (ssbx && SSBX_RECOLORED.includes(species.id)) spriteData.url = ssbxRecolored(spriteData.url);
-		if (ssbx && species.id === 'dustox' && animatedSprite) {
-			spriteData.w += SSBX_DUSTOX_MARGIN.side * 2;
-			spriteData.h += SSBX_DUSTOX_MARGIN.top;
-			spriteData.y -= SSBX_DUSTOX_MARGIN.top / 2;
+		const margin = ssbx && animatedSprite && SSBX_SPRITE_MARGIN[species.id];
+		if (margin) {
+			spriteData.w += margin.side * 2;
+			spriteData.h += margin.top;
+			spriteData.y -= margin.top / 2;
 		}
 
 		if (!options.noScale) {

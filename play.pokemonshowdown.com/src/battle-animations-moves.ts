@@ -39684,7 +39684,10 @@ export const SSBXFx = {
 		const scene = battle.scene as SSBXScene;
 		if (!scene || !(scene as any).$fx) return;
 		ssbxEnsureStyle();
-		const foePoke = pokemon.side?.foe?.active?.find((p: any) => p && !p.fainted) || null;
+		// En dobles, el rival del que habla la línea ("[of]"); si no dice ninguno, el primero.
+		const of = battle.ssbxKwArgs?.of ? battle.getPokemon(battle.ssbxKwArgs.of) : null;
+		const foePoke = (of && of !== pokemon && of.side !== pokemon.side && of.isActive() ? of : null) ||
+			pokemon.side?.foe?.active?.find((p: any) => p && !p.fainted) || null;
 		fx(scene, pokemon.sprite, foePoke?.sprite || null, {
 			args: battle.ssbxArgs || [''], kwArgs: battle.ssbxKwArgs || {}, battle, pokemon,
 		});
@@ -41851,6 +41854,104 @@ BattleMoveAnims['schizophrenicparanoia'] = {
 		scene.showEffect('shine', { ...at, scale: 0.6, opacity: 1, time: FLASH }, { ...at, scale: 3, opacity: 0, time: FLASH + 400 }, 'decel');
 		scene.backgroundEffect('#b026ff', 300, 0.85, FLASH);
 	},
+};
+
+// francofrancofranco - Furioso: Annihilape se pone rojo de rabia y le lanza al rival una oleada de puñetazos sombríos.
+const SSBX_AURA_RAGE = ssbxAura('#ff1a1a');
+const SSBX_AURA_SHADE = ssbxAura('#5a1a9c');
+BattleMoveAnims['furioso'] = {
+	anim(scene, [attacker, defender]) {
+		const RAGE = 650;
+		const PUNCHES = 18;
+		const GAP = 75;
+		const END = RAGE + PUNCHES * GAP;
+		const at = { x: attacker.x, y: attacker.y, z: attacker.z };
+		scene.backgroundEffect('#3a0010', END + 300, 0.55);
+		// Se pone rojo (una copia teñida encima del sprite, que se queda hasta el último puñetazo) y tiembla.
+		if (attacker.sp.url) {
+			const sp = { url: attacker.sp.url, w: attacker.sp.w, h: attacker.sp.h };
+			const pos = { ...at, z: attacker.behind(-1), scale: 1 };
+			const $red = scene.showEffect(sp, { ...pos, opacity: 0, time: 0 }, { ...pos, opacity: 0.95, time: 350 }, 'linear', undefined, {
+				filter: 'grayscale(1) brightness(.75) sepia(1) hue-rotate(-50deg) saturate(9)',
+				imageRendering: attacker.sp.pixelated ? 'pixelated' : 'auto',
+			});
+			for (let t = 350, i = 0; t < END; t += 90, i++) {
+				ssbxThen(scene, $red, sp, { ...pos, x: at.x + (i % 2 ? 3 : -3), opacity: 0.95 }, { x: at.x + (i % 2 ? -3 : 3), time: 90 }, 'linear');
+			}
+			ssbxThen(scene, $red, sp, { ...pos, opacity: 0.95 }, { opacity: 0, time: 350 }, 'linear');
+		}
+		for (let i = 0; i < 4; i++) {
+			scene.showEffect(SSBX_AURA_RAGE, { ...at, z: attacker.behind(5), scale: 0.6, opacity: 0, time: i * 180 }, {
+				scale: 1.9, opacity: 0.8, time: 320 + i * 180,
+			}, 'decel', 'fade');
+		}
+		attacker.anim({ yscale: 0.92, time: 300 }, 'decel');
+		attacker.anim({ yscale: 1, time: 250 }, 'accel');
+		// La oleada: puños de sombra, cada uno a un sitio, con su golpe.
+		const shade = { filter: 'brightness(.42) sepia(1) hue-rotate(215deg) saturate(5) drop-shadow(0 0 5px #a040ff)' };
+		for (let i = 0; i < PUNCHES; i++) {
+			const t = RAGE + i * GAP;
+			const from = { x: at.x + ssbxRand(-45, 45), y: at.y + ssbxRand(-25, 50), z: attacker.behind(-15) };
+			const to = { x: defender.x + ssbxRand(-38, 38), y: defender.y + ssbxRand(-32, 42), z: defender.z };
+			const last = i === PUNCHES - 1;
+			scene.showEffect(i % 2 ? 'fist' : 'fist1', { ...from, scale: 0.45, opacity: 0.4, time: t }, {
+				...(last ? { x: defender.x, y: defender.y + 5, z: defender.z } : to), scale: last ? 1.9 : 0.85, opacity: 1, time: t + 190,
+			}, 'accel', 'fade', shade);
+			scene.showEffect('shadowball', { ...from, scale: 0.2, opacity: 0.45, time: t }, { ...to, scale: 0.4, opacity: 0, time: t + 210 },
+				'accel');
+			if (i % 2 === 0 || last) {
+				scene.showEffect('impact', { ...to, scale: 0.1, opacity: 0.9, time: t + 180 }, {
+					scale: last ? 1.6 : 0.55, opacity: 0, time: t + (last ? 550 : 360),
+				}, 'decel', undefined, { filter: 'hue-rotate(230deg) saturate(1.6)' });
+			}
+		}
+		scene.showEffect(SSBX_AURA_SHADE, { x: defender.x, y: defender.y, z: defender.z, scale: 0.5, opacity: 0.9, time: END + 100 }, {
+			scale: 3, opacity: 0, time: END + 550,
+		}, 'decel');
+		defender.delay(RAGE + 170);
+		for (let i = 0; i < PUNCHES - 2; i++) {
+			defender.anim({ x: defender.x + (i % 2 ? 6 : -6), z: defender.behind(i % 2 ? 8 : 3), time: GAP }, 'linear');
+		}
+		defender.anim({ z: defender.behind(32), time: 130 }, 'swing');
+		defender.anim({ time: 300 }, 'swing');
+	},
+};
+
+// JuanoBot - Tarjeta Roja: una mano de árbitro sube y le saca la roja al que le ha pegado.
+const SSBX_RED_CARD_HAND = ssbxImg(SVG_HEAD + 'viewBox="0 0 110 210"><defs><linearGradient id="c" x1="0" y1="0" x2="1" y2="1">' +
+	'<stop offset="0" stop-color="#ff5a52"/><stop offset=".5" stop-color="#e3131b"/><stop offset="1" stop-color="#a5060f"/></linearGradient>' +
+	'</defs><path d="M34 210 L38 138 L80 138 L88 210 Z" fill="#15161c" stroke="#000" stroke-width="3" stroke-linejoin="round"/>' +
+	'<path d="M36 150 L82 150 L83 162 L35 162 Z" fill="#f2d21b" stroke="#000" stroke-width="2"/>' +
+	'<path d="M40 140 L40 118 Q30 108 32 96 L78 92 Q88 104 80 120 L79 140 Z" fill="#ffd2ab" stroke="#7d4a2c" stroke-width="3" ' +
+	'stroke-linejoin="round"/><rect x="26" y="8" width="58" height="84" rx="6" fill="url(#c)" stroke="#5e0006" stroke-width="3" ' +
+	'transform="rotate(-6 55 50)"/><path d="M34 20 L60 16 L44 78 L38 78 Z" fill="#fff" fill-opacity=".25"/>' +
+	'<g fill="#ffd2ab" stroke="#7d4a2c" stroke-width="3" stroke-linejoin="round"><rect x="33" y="84" width="13" height="30" rx="6.5"/>' +
+	'<rect x="46" y="82" width="13" height="32" rx="6.5"/><rect x="59" y="83" width="13" height="30" rx="6.5"/>' +
+	'<rect x="71" y="87" width="12" height="25" rx="6"/></g></svg>', 110, 210);
+SSBX_ABILITY_FX['tarjetaroja'] = (scene, poke, foe, { args }) => {
+	if (!scene.animating || args[0] !== '-activate') return;
+	const dir = foe && foe.x < poke.x ? -1 : 1;
+	// Al lado del que la saca, sin taparle la cara; la del rival, más abajo para que la tarjeta no se salga por arriba.
+	const base = { x: poke.x + dir * (poke.isFrontSprite ? 95 : 42), y: poke.y - 70, z: poke.behind(-25) };
+	const up = { ...base, y: poke.y + (poke.isFrontSprite ? 12 : 55) };
+	const css = { transformOrigin: '50% 100%', filter: 'drop-shadow(0 3px 4px rgba(0,0,0,.6))' };
+	// Sube la mano, clava la tarjeta en alto, se la enseña dos veces y baja.
+	const $h = scene.showEffect(SSBX_RED_CARD_HAND, { ...base, scale: 0.5, opacity: 0, time: 0 }, { ...up, scale: 0.72, opacity: 1, time: 320 },
+		'decel', undefined, css);
+	ssbxThen(scene, $h, SSBX_RED_CARD_HAND, { ...up, scale: 0.72, opacity: 1 }, { y: up.y - 10, scale: 0.7, time: 110 }, 'swing');
+	ssbxThen(scene, $h, SSBX_RED_CARD_HAND, { ...up, y: up.y - 10, scale: 0.7, opacity: 1 }, { y: up.y + 6, scale: 0.82, time: 140 }, 'swing');
+	ssbxThen(scene, $h, SSBX_RED_CARD_HAND, { ...up, y: up.y + 6, scale: 0.82, opacity: 1 }, { time: 750 }, 'linear');
+	ssbxThen(scene, $h, SSBX_RED_CARD_HAND, { ...up, y: up.y + 6, scale: 0.82, opacity: 1 }, { y: base.y, opacity: 0, time: 300 }, 'accel');
+	scene.backgroundEffect('#c40010', 1000, 0.35, 420);
+	const card = { x: up.x, y: up.y + 42, z: base.z };
+	scene.showEffect('shine', { ...card, scale: 0.2, opacity: 0, time: 380 }, { scale: 1.5, opacity: 1, time: 600 }, 'decel', 'fade');
+	if (foe) {
+		scene.showEffect(SSBX_AURA_RAGE, { x: foe.x, y: foe.y, z: foe.z, scale: 0.4, opacity: 0.8, time: 600 }, {
+			scale: 2.2, opacity: 0, time: 1100,
+		}, 'decel');
+		ssbxShake(foe, 600, 7);
+	}
+	scene.wait(1500);
 };
 
 // GabyIsHere2 - Double Tap: cada vez que se activa, dos manos dan dos palmadas rápidas al lado del usuario.

@@ -1523,6 +1523,11 @@ export class BattleTooltips {
 				stats.def = Math.floor(stats.def * 1.5);
 			}
 		}
+		// SSB X: Campo de Vientos (Downburst Surge). Vale para todos los de tipo Volador, aunque no toquen el suelo.
+		if (this.battle.ssbx && this.battle.hasPseudoWeather('Downburst Terrain') && this.pokemonHasType(pokemon, 'Flying')) {
+			stats.def = Math.floor(stats.def * 1.2);
+			stats.spd = Math.floor(stats.spd * 1.2);
+		}
 
 		// SSB
 		if (this.battle.tier.includes('Super Staff Bros')) {
@@ -1941,7 +1946,9 @@ export class BattleTooltips {
 				}
 			}
 		}
-		if (move.id === 'terrainpulse' && pokemon.isGrounded(serverPokemon)) {
+		// (El Campo de Vientos de SSB X afecta también a los que no tocan el suelo.)
+		if (move.id === 'terrainpulse' &&
+			(pokemon.isGrounded(serverPokemon) || this.battle.hasPseudoWeather('Downburst Terrain'))) {
 			if (this.battle.hasPseudoWeather('Electric Terrain')) {
 				moveType = 'Electric';
 			} else if (this.battle.hasPseudoWeather('Grassy Terrain')) {
@@ -2375,6 +2382,11 @@ export class BattleTooltips {
 		if (this.battle.ssbx && this.battle.weather === 'extremehumidity' && ['hurricane', 'thunder'].includes(move.id)) {
 			value.set(90, 'Extreme Humidity');
 		}
+		// SSB X: en el Campo de Vientos los ataques de tipo Volador no fallan.
+		if (this.battle.ssbx && move.type === 'Flying' && move.category !== 'Status' &&
+			this.battle.hasPseudoWeather('Downburst Terrain')) {
+			value.set(0, 'Downburst Terrain');
+		}
 		value.abilityModify(0, 'No Guard');
 		if (!value.value) return value;
 
@@ -2630,7 +2642,8 @@ export class BattleTooltips {
 		if (move.id === 'psyblade' && this.battle.hasPseudoWeather('Electric Terrain')) {
 			value.modify(1.5, 'Electric Terrain');
 		}
-		if (move.id === 'terrainpulse' && pokemon.isGrounded(serverPokemon)) {
+		if (move.id === 'terrainpulse' &&
+			(pokemon.isGrounded(serverPokemon) || this.battle.hasPseudoWeather('Downburst Terrain'))) {
 			if (
 				this.battle.hasPseudoWeather('Electric Terrain') ||
 				this.battle.hasPseudoWeather('Grassy Terrain') ||

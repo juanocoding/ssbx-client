@@ -3676,6 +3676,9 @@
 			set.evs = $.extend({}, ssbxSet.evs);
 			set.ivs = $.extend({}, ssbxSet.ivs);
 			if (ssbxSet.gender) set.gender = ssbxSet.gender;
+			// Los sets con nivel propio (Gallade-Mega, 86) lo llevan ya puesto; el resto, 100.
+			if (ssbxSet.level) set.level = ssbxSet.level;
+			else delete set.level;
 		},
 
 		/*********************************************************

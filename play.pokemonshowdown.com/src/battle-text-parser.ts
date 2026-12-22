@@ -82,6 +82,7 @@ const SSBX_ACTIVATE_TEXT: { [id: string]: string } = {
 	planterarage: "{POKEMON}'s eyes burn red with rage! Its roots grow wild!",
 	valar: "Valar dohaeris... {TARGET}'s life force lives on in {POKEMON}!",
 	scale: "{POKEMON}'s scales took on the power of fire, lightning and water!",
+	tarjetaroja: "Negreira te ha expulsado del combate",
 	snowball: "{POKEMON} keeps growing like a snowball! All of its stats rose!",
 };
 /** SSB X: textos de habilidades custom que no son "-activate" (al entrar, al acabar). */
