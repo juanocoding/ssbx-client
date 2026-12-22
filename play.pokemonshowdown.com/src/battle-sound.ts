@@ -11,6 +11,8 @@ export class BattleBGM {
 	timer: Timeout | undefined = undefined;
 	loopstart: number;
 	loopend: number;
+	/** SSB X: volumen propio de la canción (0 a 1), para que todas suenen igual de fuerte */
+	gain = 1;
 	/**
 	 * When multiple battles with BGM are open, they will be `isPlaying`, but only the
 	 * first one will be `isActuallyPlaying`. In addition, muting volume or setting
@@ -58,7 +60,7 @@ export class BattleBGM {
 		if (this.willRewind) this.sound.currentTime = 0;
 		this.willRewind = false;
 		this.isActuallyPlaying = true;
-		this.sound.volume = BattleSound.bgmVolume / 100;
+		this.sound.volume = BattleSound.bgmVolume / 100 * this.gain;
 		this.sound.play();
 		this.updateTime();
 	}
@@ -116,7 +118,8 @@ export const BattleSound = new class {
 		if (this.soundCache[url]) return this.soundCache[url];
 		try {
 			const sound = document.createElement('audio');
-			sound.src = `https://${Config.routes.client}/${url}`;
+			// SSB X: las rutas que empiezan por "/" son de este mismo servidor
+			sound.src = url.startsWith('/') ? url : `https://${Config.routes.client}/${url}`;
 			sound.volume = this.effectVolume / 100;
 			this.soundCache[url] = sound;
 			return sound;

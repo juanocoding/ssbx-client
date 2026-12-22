@@ -20,6 +20,7 @@ const TYPES = {
 	'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
 	'.json': 'application/json', '.png': 'image/png', '.gif': 'image/gif', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml',
 	'.ico': 'image/x-icon', '.woff': 'font/woff', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.mp3': 'audio/mpeg',
+	'.ogg': 'audio/ogg', '.opus': 'audio/ogg', '.m4a': 'audio/mp4', '.wav': 'audio/wav', '.flac': 'audio/flac', '.webp': 'image/webp',
 };
 // Las mismas cabeceras que pone Caddy en la VM.
 const SECURITY_HEADERS = {
@@ -91,6 +92,18 @@ function serveStatic(req, res) {
 				res.writeHead(200, { ...headers, 'Content-Encoding': 'gzip', 'Content-Length': buf.length });
 				res.end(req.method === 'HEAD' ? undefined : buf);
 			});
+			return;
+		}
+		// Trozos de un fichero (Range): sin esto el navegador no puede saltar dentro de una canción y no haría el bucle.
+		headers['Accept-Ranges'] = 'bytes';
+		const range = /^bytes=(\d{1,15})-(\d{0,15})$/.exec(req.headers.range || '');
+		if (range && (!req.headers['if-range'] || req.headers['if-range'] === etag)) {
+			const start = Number(range[1]);
+			const end = Math.min(range[2] ? Number(range[2]) : Infinity, stat.size - 1);
+			if (start > end) { res.writeHead(416, { ...SECURITY_HEADERS, 'Content-Range': `bytes */${stat.size}` }).end(); return; }
+			res.writeHead(206, { ...headers, 'Content-Length': end - start + 1, 'Content-Range': `bytes ${start}-${end}/${stat.size}` });
+			if (req.method === 'HEAD') { res.end(); return; }
+			fs.createReadStream(file, { start, end }).on('error', () => res.destroy()).pipe(res);
 			return;
 		}
 		res.writeHead(200, { ...headers, 'Content-Length': stat.size });

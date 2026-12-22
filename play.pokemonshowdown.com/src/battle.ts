@@ -1390,6 +1390,7 @@ export class Battle {
 		const side = this[sideid];
 		if (!side) return;
 		this.mySide = side;
+		this.scene.cambiaLado();
 
 		if ((side.n % 2) === this.p1.n) {
 			this.viewpointSwitched = false;
@@ -3558,6 +3559,7 @@ export class Battle {
 			this.nearSide.active[0] = null;
 			this.farSide.active[0] = null;
 			this.scene.resetSides();
+			this.scene.presentacion();
 			this.start();
 			break;
 		}
@@ -4032,6 +4034,7 @@ export class Battle {
 		this.paused = false;
 		this.started = true;
 		this.scene.resume();
+		if (this.atQueueEnd && this.turn >= 0 && !this.isReplay && !this.ended) this.scene.presentacion();
 		this.nextStep();
 		this.subscription?.('playing');
 	}
@@ -4077,7 +4080,13 @@ export class Battle {
 	stopSeeking() {
 		this.seeking = null;
 		this.scene.animationOn();
+		if (this.turn >= 0 && !this.isReplay && !this.ended) this.scene.presentacion();
 		this.subscription?.(this.paused ? 'paused' : 'playing');
+	}
+	/** SSB X: ¿ha empezado hace menos de 20 segundos? (según la primera hora del registro) */
+	recienEmpezado() {
+		const line = this.stepQueue.find(l => l.startsWith('|t:|'));
+		return !!line && Math.abs(Date.now() / 1000 - Number(line.slice(4))) < 20;
 	}
 	shouldStep() {
 		if (this.atQueueEnd) return false;

@@ -50,6 +50,8 @@ export class BattleSceneStub {
 	runStatusAnim(moveid: ID, participants: Pokemon[]): void { }
 	startAnimations(): void { }
 	teamPreview(): void { }
+	presentacion(): void { }
+	cambiaLado(): void { }
 	resetSides(): void { }
 	updateGen(): void { }
 	updateSidebar(side: Side): void { }

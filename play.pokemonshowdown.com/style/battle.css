@@ -928,3 +928,282 @@ License: GPLv2
 		border-bottom: 2px solid #444444;
 	}
 }
+
+/* SSB X: fondos propios (fx/ssbx/). Los de pixel art miden 350x250 y se ven al doble, sin suavizar. */
+.backdrop.ssbx-escena {
+	background-size: 700px 500px;
+	opacity: 1;
+}
+
+/* SSB X: presentación de los combates de torneo (BattleScene.presentacion) */
+.ssbx-vs {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 640px;
+	height: 360px;
+	overflow: hidden;
+	z-index: 60;
+	background: #0b0b12;
+	color: #fff;
+	font-family: "Arial Black", "Segoe UI Black", Impact, sans-serif;
+	--cerca: #1f6bff;
+	--cerca-osc: #0b2f8f;
+	--lejos: #f0333f;
+	--lejos-osc: #86101f;
+	--borde: #fff;
+}
+.ssbx-vs-final {
+	--borde: #ffd84a;
+}
+.ssbx-vs-fondo {
+	position: absolute;
+	inset: -90px -10px -50px -50px;
+	background-size: 700px 500px;
+	animation: ssbx-vs-zoom 6.4s linear both;
+}
+.ssbx-vs-lado {
+	position: absolute;
+	inset: 0;
+}
+.ssbx-vs-panel {
+	position: absolute;
+	inset: 0;
+	opacity: 0.93;
+}
+.ssbx-vs-lejos .ssbx-vs-panel {
+	clip-path: polygon(0 0, 100% 0, 100% 39.5%, 0 58.5%);
+	background:
+		repeating-linear-gradient(115deg, rgba(255, 255, 255, 0.07) 0 14px, transparent 14px 44px),
+		linear-gradient(100deg, var(--lejos-osc), var(--lejos) 75%);
+	animation: ssbx-vs-der 0.45s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+.ssbx-vs-cerca .ssbx-vs-panel {
+	clip-path: polygon(0 60.5%, 100% 41.5%, 100% 100%, 0 100%);
+	background:
+		repeating-linear-gradient(115deg, rgba(255, 255, 255, 0.07) 0 14px, transparent 14px 44px),
+		linear-gradient(80deg, var(--cerca) 25%, var(--cerca-osc));
+	animation: ssbx-vs-izq 0.45s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+.ssbx-vs-avatar {
+	position: absolute;
+	width: 120px;
+	height: 120px;
+	background: no-repeat center bottom / contain;
+	image-rendering: pixelated;
+	filter: drop-shadow(0 0 1px #000) drop-shadow(3px 5px 0 rgba(0, 0, 0, 0.45));
+}
+.ssbx-vs-lejos .ssbx-vs-avatar {
+	right: 10px;
+	top: 14px;
+	animation: ssbx-vs-der 0.5s 0.3s cubic-bezier(0.2, 1.3, 0.4, 1) both;
+}
+.ssbx-vs-cerca .ssbx-vs-avatar {
+	left: 10px;
+	bottom: 8px;
+	animation: ssbx-vs-izq-espejo 0.5s 0.3s cubic-bezier(0.2, 1.3, 0.4, 1) both;
+}
+.ssbx-vs-cerca .ssbx-vs-avatar.noflip {
+	animation-name: ssbx-vs-izq;
+}
+.ssbx-vs-nombre {
+	position: absolute;
+	max-width: 470px;
+	height: 26px;
+	padding: 0 18px;
+	background: rgba(8, 8, 16, 0.88);
+	border-bottom: 3px solid var(--borde);
+	transform: skewX(-12deg);
+	font-size: 16px;
+	line-height: 26px;
+	letter-spacing: 0.3px;
+}
+.ssbx-vs-nombre strong {
+	display: block;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	transform: skewX(12deg);
+}
+.ssbx-vs-lejos .ssbx-vs-nombre {
+	right: 140px;
+	top: 8px;
+	animation: ssbx-vs-aparece 0.3s 0.55s both;
+}
+.ssbx-vs-cerca .ssbx-vs-nombre {
+	left: 140px;
+	bottom: 8px;
+	animation: ssbx-vs-aparece 0.3s 0.5s both;
+}
+.ssbx-vs .ssbx-vs-cartas {
+	position: absolute;
+	display: flex;
+	gap: 6px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.ssbx-vs-lejos .ssbx-vs-cartas {
+	right: 138px;
+	top: 44px;
+}
+.ssbx-vs-cerca .ssbx-vs-cartas {
+	left: 138px;
+	bottom: 44px;
+}
+/* Tarjetas como las de La cocina del SSB */
+.ssbx-vs-cartas li {
+	box-sizing: border-box;
+	width: 75px;
+	height: 92px;
+	padding: 5px 4px 0;
+	background: #17171b;
+	border: 1px solid #2c2c33;
+	border-bottom: 4px solid var(--cerca);
+	border-radius: 10px;
+	box-shadow: 0 3px 0 rgba(0, 0, 0, 0.4);
+	text-align: center;
+	animation: ssbx-vs-carta 0.38s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+.ssbx-vs-lejos .ssbx-vs-cartas li {
+	border-bottom-color: var(--lejos);
+}
+.ssbx-vs-final .ssbx-vs-cartas li {
+	border-color: #8a6d1c;
+	border-bottom-color: var(--borde);
+}
+.ssbx-vs-sprite {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	height: 62px;
+	background: #212127;
+	border-radius: 7px;
+}
+.ssbx-vs-sprite img {
+	width: 58px;
+	height: 58px;
+	object-fit: contain;
+}
+.ssbx-vs-cartas strong {
+	display: block;
+	overflow: hidden;
+	white-space: nowrap;
+	font: 700 10.5px/19px "Segoe UI", system-ui, sans-serif;
+}
+.ssbx-vs-cartas strong.largo {
+	font-size: 9px;
+	letter-spacing: -0.2px;
+}
+/* Sin vista previa de equipos: solo los dos jugadores, más grandes */
+.ssbx-vs .sin-cartas .ssbx-vs-avatar {
+	width: 160px;
+	height: 160px;
+}
+.ssbx-vs-lejos.sin-cartas .ssbx-vs-avatar {
+	right: 40px;
+	top: 0;
+	height: 142px;
+}
+.ssbx-vs-cerca.sin-cartas .ssbx-vs-avatar {
+	left: 40px;
+	height: 142px;
+}
+.ssbx-vs .sin-cartas .ssbx-vs-nombre {
+	height: 36px;
+	max-width: 340px;
+	font-size: 24px;
+	line-height: 35px;
+}
+.ssbx-vs-lejos.sin-cartas .ssbx-vs-nombre {
+	right: 215px;
+	top: 48px;
+}
+.ssbx-vs-cerca.sin-cartas .ssbx-vs-nombre {
+	left: 215px;
+	bottom: 48px;
+}
+.ssbx-vs-centro {
+	position: absolute;
+	inset: 0;
+}
+.ssbx-vs-centro i {
+	position: absolute;
+	left: -40px;
+	top: 176px;
+	width: 720px;
+	height: 7px;
+	background: var(--borde);
+	box-shadow: 0 0 14px var(--borde);
+	transform: rotate(-6.1deg);
+	animation: ssbx-vs-raya 0.35s 0.35s both;
+}
+.ssbx-vs-centro b {
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: 131px;
+	text-align: center;
+	font-size: 72px;
+	line-height: 96px;
+	font-style: italic;
+	letter-spacing: -5px;
+	color: #ffe14a;
+	-webkit-text-stroke: 10px #14101c;
+	paint-order: stroke fill;
+	filter: drop-shadow(0 5px 0 rgba(0, 0, 0, 0.55));
+	animation: ssbx-vs-golpe 0.4s 1.75s cubic-bezier(0.3, 0, 0.7, 1) both;
+}
+.ssbx-vs-titulo {
+	position: absolute;
+	left: 0;
+	top: 163px;
+	padding: 0 22px 0 14px;
+	background: rgba(8, 8, 16, 0.9);
+	clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+	font-size: 12px;
+	line-height: 24px;
+	text-transform: uppercase;
+	animation: ssbx-vs-izq 0.35s 1.95s both;
+}
+.ssbx-vs-final .ssbx-vs-titulo {
+	background: var(--borde);
+	color: #2a1a00;
+	font-size: 13px;
+}
+.ssbx-vs-flash {
+	position: absolute;
+	inset: 0;
+	background: #fff;
+	pointer-events: none;
+	animation: ssbx-vs-flash 0.5s 2.1s both;
+}
+.ssbx-vs-fuera {
+	animation: ssbx-vs-aparece 0.25s 0.3s reverse both;
+}
+.ssbx-vs-fuera .ssbx-vs-lejos {
+	transform: translate(60px, -230px);
+	transition: transform 0.5s cubic-bezier(0.7, 0, 0.9, 0.5);
+}
+.ssbx-vs-fuera .ssbx-vs-cerca {
+	transform: translate(-60px, 230px);
+	transition: transform 0.5s cubic-bezier(0.7, 0, 0.9, 0.5);
+}
+.ssbx-vs-fuera .ssbx-vs-centro,
+.ssbx-vs-fuera .ssbx-vs-titulo {
+	opacity: 0;
+	transition: opacity 0.2s;
+}
+@keyframes ssbx-vs-der { from { transform: translateX(110%); } }
+@keyframes ssbx-vs-izq { from { transform: translateX(-110%); } }
+@keyframes ssbx-vs-izq-espejo { from { transform: translateX(-200px) scaleX(-1); } to { transform: scaleX(-1); } }
+@keyframes ssbx-vs-aparece { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ssbx-vs-carta { from { opacity: 0; transform: translateY(24px) scale(0.4) rotate(-8deg); } }
+@keyframes ssbx-vs-raya { from { transform: rotate(-6.1deg) scaleX(0); } }
+@keyframes ssbx-vs-golpe { from { opacity: 0; transform: scale(5); } 60% { opacity: 1; } }
+@keyframes ssbx-vs-flash { 0% { opacity: 0; } 15% { opacity: 0.85; } 100% { opacity: 0; } }
+@keyframes ssbx-vs-zoom { from { transform: scale(1.12); } }
+@media (prefers-reduced-motion: reduce) {
+	.ssbx-vs * { animation-duration: 0.01s !important; animation-delay: 0s !important; }
+	.ssbx-vs-flash { display: none; }
+}
