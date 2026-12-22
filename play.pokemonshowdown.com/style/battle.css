@@ -936,6 +936,174 @@ License: GPLv2
 	opacity: 1;
 }
 
+/* SSB X: sets del equipo, en la barra lateral (BattleRoom.renderSsbxSets) */
+.ssbx-sets-boton {
+	position: absolute;
+	top: 100%;
+	left: 50%;
+	width: 76px;
+	height: 22px;
+	margin: -26px 0 0 -38px; /* (Showdown deja una fila de iconos vacía debajo) */
+	padding: 0;
+	border: 1px solid #2a2a2f;
+	border-bottom: 2px solid #e5484d;
+	border-radius: 5px;
+	background: #141416;
+	color: #e8e8ea;
+	font: bold 8pt Verdana, sans-serif;
+	cursor: pointer;
+}
+/* (en el lado izquierdo no hay sitio debajo de los iconos) */
+.leftbar .ssbx-sets-boton {
+	top: auto;
+	bottom: 100%;
+	margin: 0 0 4px -38px;
+}
+.ssbx-sets-boton:hover,
+.ssbx-sets-boton[aria-expanded="true"] {
+	background: #e5484d;
+	border-color: #e5484d;
+	color: #ffffff;
+}
+.ssbx-sets-boton:focus-visible,
+.ssbx-sets button:focus-visible {
+	outline: 2px solid #e0a43c;
+	outline-offset: 1px;
+}
+.ssbx-sets {
+	position: absolute;
+	top: 217px;
+	right: 4px;
+	width: 330px;
+	z-index: 45;
+	box-sizing: border-box;
+	border: 1px solid #2a2a2f;
+	border-top: 2px solid #e5484d;
+	border-radius: 6px;
+	background: #141416;
+	color: #e8e8ea;
+	box-shadow: 0 4px 14px rgba(0,0,0,0.5);
+	font: 8pt/14px Verdana, sans-serif;
+	text-align: left;
+}
+.ssbx-sets.ssbx-sets-izq {
+	right: auto;
+	left: 4px;
+	top: 28px;
+}
+.ssbx-sets-tabs {
+	display: flex;
+	background: #1b1b1e;
+	border-bottom: 1px solid #2a2a2f;
+	border-radius: 4px 4px 0 0;
+}
+.ssbx-sets-tabs button {
+	flex: 1;
+	min-width: 0;
+	height: 28px;
+	padding: 0;
+	border: 0;
+	border-bottom: 2px solid transparent;
+	background: none;
+	color: #9a9aa3;
+	font: bold 9pt Verdana, sans-serif;
+	cursor: pointer;
+}
+.ssbx-sets-tabs button:hover {
+	background: #2a2a2f;
+}
+.ssbx-sets-tabs button.cur {
+	background: #2a2a2f;
+	border-bottom-color: #e0a43c;
+}
+.ssbx-sets-tabs button.fnt .picon {
+	opacity: 0.4;
+	filter: grayscale(1);
+}
+.ssbx-sets-tabs .picon {
+	display: inline-block;
+	width: 40px;
+	height: 30px;
+	vertical-align: middle;
+}
+.ssbx-sets-tabs .ssbx-sets-cerrar {
+	flex: 0 0 28px;
+}
+.ssbx-sets-cuerpo {
+	max-height: 110px;
+	box-sizing: border-box;
+	overflow-y: auto;
+	padding: 4px 7px 5px;
+}
+.ssbx-set + .ssbx-set {
+	margin-top: 8px;
+	padding-top: 6px;
+	border-top: 1px solid #2a2a2f;
+}
+.ssbx-set-nombre {
+	display: flex;
+	align-items: baseline;
+	gap: 5px;
+	line-height: 17px;
+}
+.ssbx-set-nombre strong {
+	font-size: 9pt;
+}
+.ssbx-set-objeto {
+	margin-left: auto;
+	white-space: nowrap;
+}
+.ssbx-set small,
+.ssbx-set-varios,
+.ssbx-set-nada {
+	color: #9a9aa3;
+	font-size: 8pt;
+}
+.ssbx-set-varios,
+.ssbx-set-nada {
+	margin: 0 0 4px;
+}
+.ssbx-set-nada strong {
+	color: #e8e8ea;
+}
+.ssbx-set dl {
+	display: grid;
+	grid-template-columns: 58px 1fr;
+	gap: 0 6px;
+	margin: 1px 0 4px;
+}
+.ssbx-set dt {
+	color: #9a9aa3;
+}
+.ssbx-set dd {
+	margin: 0;
+	min-width: 0;
+}
+.ssbx-set .itemicon {
+	display: inline-block;
+	width: 24px;
+	height: 24px;
+	margin: -6px 2px -5px 0;
+	vertical-align: middle;
+}
+.ssbx-set ul {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 3px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.ssbx-set li {
+	margin: 0;
+	padding: 2px 5px;
+	border-left: 4px solid var(--t);
+	border-radius: 3px;
+	background: #1b1b1e;
+	font-weight: bold;
+	overflow-wrap: anywhere;
+}
+
 /* SSB X: presentación de los combates de torneo (BattleScene.presentacion) */
 .ssbx-vs {
 	position: absolute;

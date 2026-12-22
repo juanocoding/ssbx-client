@@ -41,7 +41,7 @@ This license DOES NOT extend to any other files in this repository.
 */
 
 /**
- * SSB X: las escenas de los combates. Cada una es un fondo (fx/ssbx/) y su canción (audio/ssbx/, fuera del repositorio:
+ * SSB X: las escenas de los combates de TORNEO (los demás siguen con los fondos y la música de Showdown). Cada una es un fondo (fx/ssbx/) y su canción (audio/ssbx/, fuera del repositorio:
  * la sube musica.ps1, que también escribe lista.json). Las de las finales (las últimas) solo salen en finales de torneo.
  */
 interface SSBXEscena { id: string; fondo: string }
@@ -71,11 +71,15 @@ const SSBXEscenas = new class {
 			}
 		}).catch(() => {});
 	}
+	esTorneo(rated: string | boolean) {
+		return typeof rated === 'string' && rated.startsWith('Tournament battle');
+	}
 	esFinal(rated: string | boolean) {
-		return typeof rated === 'string' && rated.startsWith('Tournament battle') && rated.includes('(Final)');
+		return this.esTorneo(rated) && (rated as string).includes('(Final)');
 	}
 	/** Al azar, pero siempre la misma para el mismo combate: la ven igual los dos jugadores, el público y la replay. */
-	elegir(numericId: number, rated: string | boolean) {
+	elegir(numericId: number, rated: string | boolean): SSBXEscena | null {
+		if (!this.esTorneo(rated)) return null;
 		const normales = SSBX_ESCENAS.length - SSBX_FINALES;
 		let n = Math.imul(numericId ^ 0x5bd1e995, 0x9e3779b1);
 		n = Math.imul(n ^ (n >>> 15), 0x85ebca6b);
@@ -125,8 +129,11 @@ export class BattleScene implements BattleSceneStub {
 	bgm: BattleBGM | null = null;
 	backdropImage = '';
 	bgmNum = 0;
-	/** SSB X: pareja de fondo y canción de este combate */
-	escena: SSBXEscena = SSBX_ESCENAS[0];
+	/** SSB X: pareja de fondo y canción de este combate (solo en torneos) */
+	escena: SSBXEscena | null = null;
+	/** SSB X: botón "Sets" bajo los iconos del equipo. Lo activa la sala (ver client-battle.js); abierto: número del lado */
+	ssbxSets: { rival: boolean, propio: boolean, abierto: number } = { rival: false, propio: false, abierto: -1 };
+	ssbxColorTipo = SSBX_COLOR_TIPO;
 	/** SSB X: la presentación del torneo solo sale una vez, antes de empezar */
 	presentado = false;
 	preloadCache: { [url: string]: HTMLImageElement } = {};
@@ -202,7 +209,8 @@ export class BattleScene implements BattleSceneStub {
 		this.$battle = $('<div class="innerbattle"></div>');
 		this.$frame.append(this.$battle);
 
-		this.$bg = $(`<div class="backdrop ssbx-escena" style="background-image:url(${this.backdropImage});display:block"></div>`);
+		this.$bg = $('<div class="backdrop" style="display:block;opacity:0.8"></div>');
+		this.ponFondo();
 		this.$terrain = $('<div class="weather"></div>');
 		this.$weather = $('<div class="weather"></div>');
 		this.$bgEffect = $('<div></div>');
@@ -633,12 +641,48 @@ export class BattleScene implements BattleSceneStub {
 		this.gen = gen;
 		this.activeCount = this.battle.nearSide?.active.length || 1;
 
-		// SSB X: el fondo va con la canción (ver SSBX_ESCENAS).
-		this.escena = SSBXEscenas.elegir(this.numericId, this.battle.rated);
-		this.backdropImage = this.escena.fondo;
-		if (this.$bg) {
-			this.$bg.css('background-image', `url(${this.backdropImage})`);
+		// SSB X: en los torneos, el fondo va con la canción (ver SSBX_ESCENAS); en los demás, los de siempre.
+		const rated = this.battle.rated;
+		this.escena = SSBXEscenas.elegir(this.numericId, rated);
+		if (this.escena) {
+			this.backdropImage = this.escena.fondo;
+			this.ponFondo();
+			return;
 		}
+		let bg: string;
+		if (typeof rated === 'string' && rated.startsWith("Smogon Premier League")) {
+			if (gen <= 1) bg = 'fx/bg-gen1-spl.png';
+			else if (gen <= 2) bg = 'fx/bg-gen2-spl.png';
+			else if (gen <= 3) bg = 'fx/bg-gen3-spl.png';
+			else if (gen <= 4) bg = 'fx/bg-gen4-spl.png';
+			else bg = 'fx/bg-spl.png';
+			this.setBgm(-101);
+		} else if (typeof rated === 'string' && rated.startsWith('National Pokemon Association')) {
+			bg = 'fx/bg-npa.png';
+			this.setBgm(-101);
+		} else if (typeof rated === 'string' && rated.startsWith('World Cup of Pokemon')) {
+			bg = 'fx/bg-wcop.png';
+			this.setBgm(-101);
+		} else if (typeof rated === 'string' && rated.startsWith('Smogon Champions League')) {
+			bg = 'fx/bg-scl.png';
+			this.setBgm(-101);
+		} else {
+			if (gen <= 1) bg = 'fx/bg-gen1.png?';
+			else if (gen <= 2) bg = 'fx/bg-gen2.png?';
+			else if (gen <= 3) bg = `fx/${BattleBackdropsThree[this.numericId % BattleBackdropsThree.length]}?`;
+			else if (gen <= 4) bg = `fx/${BattleBackdropsFour[this.numericId % BattleBackdropsFour.length]}`;
+			else if (gen <= 5) bg = `fx/${BattleBackdropsFive[this.numericId % BattleBackdropsFive.length]}`;
+			else bg = `sprites/gen6bgs/${BattleBackdrops[this.numericId % BattleBackdrops.length]}`;
+		}
+
+		this.backdropImage = bg;
+		this.ponFondo();
+	}
+	/** SSB X: los fondos propios son de este servidor y van a pixel; los de Showdown, como siempre. */
+	ponFondo() {
+		if (!this.$bg) return;
+		const url = this.escena ? this.backdropImage : Dex.resourcePrefix + this.backdropImage;
+		this.$bg.toggleClass('ssbx-escena', !!this.escena).css({ backgroundImage: `url(${url})`, opacity: this.escena ? 1 : 0.8 });
 	}
 
 	getDetailsText(pokemon: Pokemon) {
@@ -780,10 +824,16 @@ export class BattleScene implements BattleSceneStub {
 				noflip = ' noflip';
 			}
 		}
+		let setshtml = '';
+		if (side.name && (posStr.startsWith('far') ? this.ssbxSets.rival : this.ssbxSets.propio)) {
+			const abierto = this.ssbxSets.abierto === side.n;
+			setshtml = `<button class="ssbx-sets-boton" name="toggleSsbxSets" value="${side.n}" aria-expanded="${String(abierto)}" ` +
+				`title="Ver los sets de ${BattleLog.escapeHTML(side.name)}">Sets <i class="fa fa-caret-${abierto ? 'up' : 'down'}" aria-hidden="true"></i></button>`;
+		}
 		return (
 			`<div class="trainer trainer-${posStr}"${faded}><strong>${BattleLog.escapeHTML(side.name)}</strong>` +
 			`<div class="trainersprite${noflip}"${ratinghtml} style="background-image:url(${avatar})">` +
-			`</div>${badgehtml}${pokemonhtml}</div>`
+			`</div>${badgehtml}${pokemonhtml}${setshtml}</div>`
 		);
 	}
 	updateSidebar(side: Side) {
@@ -887,6 +937,7 @@ export class BattleScene implements BattleSceneStub {
 	}
 
 	teamPreview() {
+		let newBGNum = 0;
 		this.presentacion();
 		for (let siden = 0; siden < 2 || (this.battle.gameType === 'multi' && siden < 4); siden++) {
 			let side = this.battle.sides[siden];
@@ -896,11 +947,15 @@ export class BattleScene implements BattleSceneStub {
 			let buf2 = '';
 			this.$sprites[spriteIndex].empty();
 
+			let ludicoloCount = 0;
+			let lombreCount = 0;
 			for (let i = 0; i < side.pokemon.length; i++) {
 				let pokemon = side.pokemon[i];
 				if (pokemon.speciesForme === 'Xerneas-*') {
 					pokemon.speciesForme = 'Xerneas-Neutral';
 				}
+				if (pokemon.speciesForme === 'Ludicolo') ludicoloCount++;
+				if (pokemon.speciesForme === 'Lombre') lombreCount++;
 
 				let spriteData = Dex.getSpriteData(pokemon, !!spriteIndex, {
 					gen: this.gen,
@@ -943,6 +998,17 @@ export class BattleScene implements BattleSceneStub {
 				);
 			}
 			this.$sprites[spriteIndex].html(buf + buf2);
+
+			if (!newBGNum) {
+				if (ludicoloCount >= 2) {
+					newBGNum = -3;
+				} else if (ludicoloCount + lombreCount >= 2) {
+					newBGNum = -2;
+				}
+			}
+		}
+		if (newBGNum !== 0 && !this.escena) {
+			this.setBgm(newBGNum);
 		}
 		this.wait(1000);
 		this.updateSidebars();
@@ -954,7 +1020,7 @@ export class BattleScene implements BattleSceneStub {
 	 */
 	presentacion() {
 		const { rated, turn } = this.battle;
-		if (typeof rated !== 'string' || !rated.startsWith('Tournament battle') || this.battle.sides.length > 2) return;
+		if (!this.escena || this.battle.sides.length > 2) return;
 		// En una replay sin empezar (en pausa) se espera al Play: sale con la línea |start|, ya con los equipos.
 		// Al entrar en la sala, el cliente salta hasta el final de lo recibido: sale al terminar (ver Battle.stopSeeking).
 		if (this.presentado || this.battle.paused || !this.animating || this.battle.seeking !== null) return;
@@ -1719,9 +1785,9 @@ export class BattleScene implements BattleSceneStub {
 		this.preloadImage(Dex.resourcePrefix + 'sprites/ani-back/substitute.gif');
 	}
 	rollBgm() {
-		// SSB X: la canción de la escena o, si aún no está subida, una de las de Showdown.
-		const cancion = SSBXEscenas.canciones[this.escena.id];
-		if (!cancion) {
+		// SSB X: en los torneos, la canción de la escena (o, si aún no está subida, una de las de Showdown).
+		const cancion = this.escena && SSBXEscenas.canciones[this.escena.id];
+		if (!this.escena || !cancion) {
 			this.setBgm(1 + this.numericId % 15);
 			return;
 		}
@@ -1737,6 +1803,15 @@ export class BattleScene implements BattleSceneStub {
 		this.bgmNum = bgmNum;
 
 		switch (bgmNum) {
+		case -1:
+			this.bgm = BattleSound.loadBgm('audio/bw2-homika-dogars.mp3', 1661, 68131, this.bgm);
+			break;
+		case -2:
+			this.bgm = BattleSound.loadBgm('audio/xd-miror-b.mp3', 9000, 57815, this.bgm);
+			break;
+		case -3:
+			this.bgm = BattleSound.loadBgm('audio/colosseum-miror-b.mp3', 896, 47462, this.bgm);
+			break;
 		case 1:
 			this.bgm = BattleSound.loadBgm('audio/dpp-trainer.mp3', 13440, 96959, this.bgm);
 			break;
@@ -1778,6 +1853,9 @@ export class BattleScene implements BattleSceneStub {
 			break;
 		case 14:
 			this.bgm = BattleSound.loadBgm('audio/sm-trainer.mp3', 8323, 89230, this.bgm);
+			break;
+		case -101:
+			this.bgm = BattleSound.loadBgm('audio/spl-elite4.mp3', 3962, 152509, this.bgm);
 			break;
 		case 15:
 		default:
@@ -2483,6 +2561,7 @@ export class PokemonSprite extends Sprite {
 			opacity: 1,
 		}, 400 / this.scene.acceleration);
 
+		this.dogarsCheck(pokemon);
 	}
 	animDragIn(pokemon: Pokemon, slot: number) {
 		if (!this.scene.animating) return;
@@ -2520,6 +2599,7 @@ export class PokemonSprite extends Sprite {
 			opacity: 1,
 		}, 400);
 
+		this.dogarsCheck(pokemon);
 	}
 	animDragOut(pokemon: Pokemon) {
 		if (!this.scene.animating) return this.animUnsummon(pokemon, true);
@@ -2847,6 +2927,16 @@ export class PokemonSprite extends Sprite {
 		for (const id in this.effects) this.removeEffect(id as ID, true);
 		this.animSubFade(true);
 		this.removeTransform();
+	}
+
+	dogarsCheck(pokemon: Pokemon) {
+		if (pokemon.side.isFar || this.scene.escena) return;
+
+		if (pokemon.speciesForme === 'Koffing' && (/dogars/i.exec(pokemon.name))) {
+			this.scene.setBgm(-1);
+		} else if (this.scene.bgmNum === -1) {
+			this.scene.rollBgm();
+		}
 	}
 
 	// Statbar
@@ -3330,6 +3420,59 @@ const BattleEffects: { [k: string]: SpriteData } = {
 		BattleEffects[id].url = Dex.fxPrefix + BattleEffects[id].url;
 	}
 })();
+const BattleBackdropsThree = [
+	'bg-gen3.png',
+	'bg-gen3-cave.png',
+	'bg-gen3-ocean.png',
+	'bg-gen3-sand.png',
+	'bg-gen3-forest.png',
+	'bg-gen3-arena.png',
+];
+const BattleBackdropsFour = [
+	'bg-gen4.png',
+	'bg-gen4-cave.png',
+	'bg-gen4-snow.png',
+	'bg-gen4-indoors.png',
+	'bg-gen4-water.png',
+];
+const BattleBackdropsFive = [
+	'bg-beach.png',
+	'bg-beachshore.png',
+	'bg-desert.png',
+	'bg-meadow.png',
+	'bg-thunderplains.png',
+	'bg-city.png',
+	'bg-earthycave.png',
+	'bg-mountain.png',
+	'bg-volcanocave.png',
+	'bg-dampcave.png',
+	'bg-forest.png',
+	'bg-river.png',
+	'bg-deepsea.png',
+	'bg-icecave.png',
+	'bg-route.png',
+];
+const BattleBackdrops = [
+	'bg-aquacordetown.jpg',
+	'bg-beach.jpg',
+	'bg-city.jpg',
+	'bg-dampcave.jpg',
+	'bg-darkbeach.jpg',
+	'bg-darkcity.jpg',
+	'bg-darkmeadow.jpg',
+	'bg-deepsea.jpg',
+	'bg-desert.jpg',
+	'bg-earthycave.jpg',
+	'bg-elite4drake.jpg',
+	'bg-forest.jpg',
+	'bg-icecave.jpg',
+	'bg-leaderwallace.jpg',
+	'bg-library.jpg',
+	'bg-meadow.jpg',
+	'bg-orasdesert.jpg',
+	'bg-orassea.jpg',
+	'bg-skypillar.jpg',
+];
 
 export const BattleOtherAnims: AnimTable = {
 	hitmark: {
