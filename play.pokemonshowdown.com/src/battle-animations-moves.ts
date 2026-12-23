@@ -40157,8 +40157,9 @@ const SSBX_ABILITY_FX: { [id: string]: SSBXAbilityFx } = {
 		}, 'decel', 'fade');
 	},
 	// Made In Heaven: ángeles con luces rodean al Pokémon.
-	madeinheaven(scene, poke) {
-		if (!scene.animating) return;
+	madeinheaven(scene, poke, foe, { kwArgs }) {
+		// (Al rechazar una cura solo sale el aviso.)
+		if (!scene.animating || kwArgs.ssbxmsg) return;
 		scene.backgroundEffect('radial-gradient(circle at 50% 30%, #fffbe6, #ffe9a8)', 1500, 0.35);
 		scene.showEffect(SSBX_BEAM, {
 			x: poke.x, y: poke.y + 70, z: poke.behind(5), scale: 1, xscale: 0.4, opacity: 0, time: 0,

@@ -55,6 +55,7 @@ const SSBX_ACTIVATE_TEXT: { [id: string]: string } = {
 	cellsduosion: "{POKEMON} absorbed its foe's cells and evolved into Duosion!",
 	cellsreuniclus: "Behold the perfect being! {POKEMON} absorbed new cells and evolved into Reuniclus!",
 	truth: "Heavenly lights fell upon {POKEMON}! The truth turned it into pure light!",
+	pride: "{POKEMON}'s pride won't let it be healed by others!",
 	truthcure: "The light of truth cured {POKEMON}'s team!",
 	tesiscut: "{POKEMON}'s thesis overwhelmed {TARGET}! It lost a quarter of its HP!",
 	tesispp: "{POKEMON} finished its thesis! Its moves no longer use PP!",
