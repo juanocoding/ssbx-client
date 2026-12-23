@@ -268,7 +268,7 @@ export class PSSearchResults extends preact.Component<{
 			if (!move.noPPBoosts) pp = (pp / 5 + 1) * 4;
 		}
 		buf += `<span class="col typecol">` +
-			`<img src="${Dex.resourcePrefix}sprites/types/${encodeURIComponent(move.type)}.png" ` +
+			`<img src="${Dex.getTypeIconURL(encodeURIComponent(move.type))}" ` +
 			`alt="${escapeHTML(TL.type[move.type] || move.type)}" height="14" width="32" class="pixelated" />` +
 			`<img src="${Dex.resourcePrefix}sprites/categories/${escapeHTML(move.category)}.png" ` +
 			`alt="${escapeHTML(TL.tag[toID(move.category)] || move.category)}" height="14" width="32" class="pixelated" />` +

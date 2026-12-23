@@ -39727,10 +39727,33 @@ export const SSBXFx = {
 			const poke = battle.getPokemon(args[1]);
 			if (poke) poke.ssbxAstral = true;
 		}
+		// En Busca de la Perfeccion: Duosion / Reuniclus siguen con la habilidad; Reuniclus, además, con su aura eléctrica.
+		if (args[0] === '-activate' && toID(args[2]) === 'abilityenbuscadelaperfeccion') {
+			const poke = battle.getPokemon(args[1]);
+			if (poke) poke.ssbxCells = true;
+		}
+		// La Verdad: brilla y es shiny mientras sea de tipo Luz; al salir del campo vuelve a ser como al principio.
+		if (args[0] === '-start' && args[2] === 'typechange') {
+			const poke = battle.getPokemon(args[1]);
+			if (args[3] === 'Light') ssbxLightForm(poke, true);
+			else if (poke?.ssbxLight) ssbxLightForm(poke, false);
+		}
+		if (args[0] === 'switch' || args[0] === 'drag') {
+			const incoming = battle.getPokemon(args[1]);
+			for (const side of battle.sides) {
+				for (const poke of side.pokemon) {
+					if (poke.ssbxLight && (poke === incoming || !poke.isActive())) ssbxLightForm(poke, false, poke !== incoming);
+				}
+			}
+		}
 		if (args[0] === '-activate' && toID(args[2]) === 'abilitytevoyarobar') state.robar = battle.getPokemon(args[1]);
 		if (args[0] === 'detailschange') {
 			const poke = battle.getPokemon(args[1]);
 			if (poke?.ssbxAstral) poke.ability = poke.baseAbility = 'Astral Conversion';
+			if (poke?.ssbxCells) {
+				poke.ability = poke.baseAbility = 'En Busca de la Perfeccion';
+				if (toID(poke.speciesForme) === 'reuniclus') ssbxSetAura(poke, SSBX_BIOELECTRIC);
+			}
 			if (poke?.ssbxAntiheroe) poke.ability = poke.baseAbility = 'Antiheroe';
 			if (poke?.ssbxHellHot) poke.ability = poke.baseAbility = "It's Dark and Hell Is Hot";
 		}
@@ -39748,13 +39771,18 @@ export const SSBXFx = {
 			}
 		}
 		for (const side of battle.sides) {
-			for (const p of side.active) ssbxApplyAura(p);
+			for (const p of side.active) {
+				// (Si el combate se ha adelantado a medias de la transformación.)
+				if (p?.ssbxLight && !battle.scene?.animating && p.ssbxAura !== SSBX_LIGHT_RAYS) ssbxSetAura(p, SSBX_LIGHT_RAYS);
+				ssbxApplyAura(p);
+			}
 		}
 		SSBXFx.updateField(battle);
 	},
 	/** Cambios de forma con animación propia: el "-activate" de antes esconde el sprite y formeReveal lo enseña. */
 	ownFormeAnim(pokemon: any, speciesid: string) {
 		if (pokemon?.ssbxAstral && (speciesid === 'solgaleo' || speciesid === 'lunala')) return true;
+		if (pokemon?.ssbxCells && (speciesid === 'duosion' || speciesid === 'reuniclus')) return true;
 		return !!pokemon?.ssbxHellHot && (speciesid === 'moltres' || speciesid === 'moltresgalar');
 	},
 	/** Justo antes de la animación de un ataque (en el mismo paso, para que no se borre). */
@@ -39771,6 +39799,7 @@ export const SSBXFx = {
 	formeReveal(scene: SSBXScene, poke: SSBXSprite, speciesid: string) {
 		ssbxEnsureStyle();
 		if (speciesid === 'solgaleo' || speciesid === 'lunala') return ssbxAstralReveal(scene, poke, speciesid === 'solgaleo');
+		if (speciesid === 'duosion' || speciesid === 'reuniclus') return ssbxCellReveal(scene, poke, speciesid === 'reuniclus');
 		ssbxHellHotReveal(scene, poke, speciesid === 'moltres');
 	},
 	updateField(battle: any) {
@@ -43103,5 +43132,390 @@ BattleMoveAnims['poooin'] = {
 		ssbxThen(scene, $bonk, SSBX_BONK, big, { time: END - HIT - 220 + 250 }, 'linear');
 		ssbxThen(scene, $bonk, SSBX_BONK, big, { y: big.y + 14, opacity: 0, time: 220 }, 'linear');
 		scene.wait(300);
+	},
+};
+
+// Moreno - En Busca de la Perfeccion: absorbe células de todas partes, un orbe eléctrico lo encierra y dentro
+// evoluciona (Duosion y luego Reuniclus). Lo primero va con el "-activate"; el estallido, con formeReveal.
+const SSBX_CELLS = [['#d8ffe4', '#5fd69a', '#1f8f63'], ['#eafff5', '#7ae0c4', '#2a9c92'], ['#fdffd6', '#c9e86a', '#7ba326']].map(
+	([light, mid, dark]) => ssbxImg(SVG_HEAD + 'viewBox="0 0 60 60"><defs><radialGradient id="c" cx=".4" cy=".35" r=".7">' +
+		`<stop offset="0" stop-color="${light}" stop-opacity=".95"/><stop offset=".6" stop-color="${mid}" stop-opacity=".75"/>` +
+		`<stop offset="1" stop-color="${dark}" stop-opacity=".9"/></radialGradient></defs>` +
+		`<path d="M30 5 C45 4 56 15 54 30 C56 45 44 56 30 54 C14 57 4 45 6 30 C3 16 15 5 30 5 Z" fill="url(#c)" stroke="${dark}" ` +
+		`stroke-width="2.5"/><circle cx="34" cy="33" r="9" fill="${dark}" fill-opacity=".75"/><circle cx="31" cy="30" r="3.5" ` +
+		`fill="${light}" fill-opacity=".9"/><ellipse cx="19" cy="17" rx="6" ry="3.5" fill="#fff" fill-opacity=".8" ` +
+		'transform="rotate(-35 19 17)"/></svg>', 60, 60)
+);
+/** Un rayo en zigzag de a hasta b (siempre el mismo con la misma semilla). */
+function ssbxBolt(x1: number, y1: number, x2: number, y2: number, seed: number, wild = 9) {
+	const steps = 7;
+	const len = Math.hypot(x2 - x1, y2 - y1) || 1;
+	let d = `M${x1.toFixed(1)} ${y1.toFixed(1)}`;
+	for (let i = 1; i < steps; i++) {
+		seed = (seed * 16807 + 11) % 2147483647;
+		const off = (seed % 1000 / 500 - 1) * wild;
+		const k = i / steps;
+		d += `L${(x1 + (x2 - x1) * k - (y2 - y1) / len * off).toFixed(1)} ${(y1 + (y2 - y1) * k + (x2 - x1) / len * off).toFixed(1)}`;
+	}
+	return `${d}L${x2.toFixed(1)} ${y2.toFixed(1)}`;
+}
+/** Un fotograma del orbe eléctrico: la esfera y sus rayos. */
+const ssbxOrbArt = (seed: number) => {
+	let bolts = '';
+	for (let i = 0; i < 6; i++) {
+		const a = (i / 6 + seed * 0.13) * 2 * Math.PI;
+		const b = a + 1.5 + (i % 3) * 0.5;
+		const d = ssbxBolt(80 + Math.cos(a) * 66, 80 + Math.sin(a) * 66, 80 + Math.cos(b) * 64, 80 + Math.sin(b) * 64, seed * 97 + i * 31 + 5, 13);
+		bolts += `<path d="${d}" stroke="#ffd52e" stroke-width="6" stroke-opacity=".55"/><path d="${d}" stroke="#fffce0" stroke-width="2.2"/>`;
+	}
+	return ssbxImg(SVG_HEAD + 'viewBox="0 0 160 160"><defs><radialGradient id="o"><stop offset="0" stop-color="#fffef0"/>' +
+		'<stop offset=".45" stop-color="#ffe95c" stop-opacity=".96"/><stop offset=".78" stop-color="#a6e04a" stop-opacity=".9"/>' +
+		'<stop offset="1" stop-color="#38a86b" stop-opacity=".95"/></radialGradient></defs>' +
+		'<circle cx="80" cy="80" r="70" fill="url(#o)" stroke="#fff7b0" stroke-width="3"/>' +
+		`<g fill="none" stroke-linejoin="round" stroke-linecap="round">${bolts}</g></svg>`, 160, 160);
+};
+const SSBX_ORBS = [ssbxOrbArt(1), ssbxOrbArt(2), ssbxOrbArt(3)];
+/** Chispas sueltas que salen del orbe. */
+const SSBX_SPARKS = [3, 8, 21].map(seed => {
+	const d = ssbxBolt(6, 30, 94, 30, seed, 15);
+	return ssbxImg(SVG_HEAD + 'viewBox="0 0 100 60" fill="none" stroke-linejoin="round" stroke-linecap="round">' +
+		`<path d="${d}" stroke="#ffc81e" stroke-width="7" stroke-opacity=".6"/><path d="${d}" stroke="#fffde6" stroke-width="2.6"/></svg>`, 100, 60);
+});
+/** El orbe con los rayos moviéndose (cambia de fotograma cada 90 ms) desde t0 hasta t1. */
+function ssbxCellOrb(scene: SSBXScene, poke: SSBXSprite, t0: number, t1: number, from: number, to: number, hold?: boolean) {
+	const FRAME = 90;
+	const n = Math.max(1, Math.round((t1 - t0) / FRAME));
+	for (let i = 0; i < n; i++) {
+		const scale = from + (to - from) * (i / n);
+		const at = { x: poke.x, y: poke.y, z: poke.behind(-6), scale, opacity: 1 };
+		const next = { ...at, scale: from + (to - from) * ((i + 1) / n) };
+		const $orb = scene.showEffect(SSBX_ORBS[i % 3], { ...at, time: t0 + i * FRAME }, { ...next, time: t0 + (i + 1) * FRAME + 25 }, 'linear');
+		// (El último se queda hasta el cambio de forma, que sigue con el orbe.)
+		if (!hold || i < n - 1) ssbxThen(scene, $orb, SSBX_ORBS[i % 3], next, { opacity: 0, time: 20 }, 'linear');
+	}
+}
+function ssbxSparkBurst(scene: SSBXScene, poke: SSBXSprite, t: number, n: number, reach: number) {
+	for (let i = 0; i < n; i++) {
+		const a = (i / n) * 2 * Math.PI + ssbxRand(-0.2, 0.2);
+		scene.showEffect(SSBX_SPARKS[i % 3], {
+			x: poke.x + Math.cos(a) * 42, y: poke.y + Math.sin(a) * 34, z: poke.behind(-10), scale: 0.35, opacity: 1, time: t + i * 12,
+		}, {
+			x: poke.x + Math.cos(a) * reach, y: poke.y + Math.sin(a) * reach * 0.7, scale: 0.75, opacity: 0, time: t + 330 + i * 12,
+		}, 'decel', undefined, { transform: `rotate(${(-a * 180 / Math.PI).toFixed(0)}deg)` });
+	}
+}
+const SSBX_CELL_ORB = 1500;
+SSBX_ABILITY_FX['enbuscadelaperfeccion'] = (scene, poke, foe, { args }) => {
+	if (!scene.animating || args[0] !== '-activate') return;
+	scene.backgroundEffect('linear-gradient(#06281f, #1c5a2e)', SSBX_CELL_ORB + 500, 0.55);
+	// Las primeras salen del rival al que ha golpeado; el resto, de todo el campo. Cada vez más deprisa.
+	for (let i = 0; i < 64; i++) {
+		const a = i * 2.39996;
+		const start = 1050 * Math.sqrt(i / 64);
+		const fromFoe = foe && i % 3 === 0;
+		const far = 130 + (i * 37 % 90);
+		const src = fromFoe ?
+			{ x: foe.x + ssbxRand(-30, 30), y: foe.y + ssbxRand(-25, 30), z: foe.z } :
+			{ x: poke.x + Math.cos(a) * far, y: poke.y + Math.sin(a) * far * 0.75, z: poke.z };
+		const size = 0.22 + (i * 13 % 10) / 28;
+		scene.showEffect(SSBX_CELLS[i % 3], { ...src, scale: size * 0.4, opacity: 0.2, time: start }, {
+			x: poke.x + Math.cos(a + 1.3) * 12, y: poke.y + Math.sin(a + 1.3) * 10, z: poke.z, scale: size, opacity: 1,
+			time: start + (fromFoe ? 620 : 460) - i * 2,
+		}, 'accel', 'fade');
+	}
+	// Se hincha con lo que absorbe, y el orbe eléctrico lo encierra.
+	poke.delay(250).anim({ scale: 1.12, time: 200 }, 'swing').anim({ scale: 1, time: 160 }, 'swing')
+		.anim({ scale: 1.2, time: 200 }, 'swing').anim({ scale: 1.08, time: 140 }, 'swing').anim({ scale: 0.6, opacity: 0, time: 250 }, 'accel');
+	ssbxCellOrb(scene, poke, 760, SSBX_CELL_ORB, 0.12, 1, true);
+	ssbxSparkBurst(scene, poke, 1150, 8, 120);
+	scene.wait(SSBX_CELL_ORB);
+};
+function ssbxCellReveal(scene: SSBXScene, poke: SSBXSprite, perfect: boolean) {
+	if (!scene.animating) return;
+	const BOOM = perfect ? 720 : 450;
+	const at = { x: poke.x, y: poke.y, z: poke.behind(-8) };
+	ssbxCellOrb(scene, poke, 0, BOOM, 1, perfect ? 1.35 : 1.15);
+	ssbxSparkBurst(scene, poke, 120, perfect ? 12 : 7, perfect ? 165 : 125);
+	if (perfect) {
+		// Forma perfecta: caen rayos sobre el orbe.
+		for (const [dx, t] of [[-34, 160], [30, 330], [0, 520]]) {
+			scene.showEffect('lightning', { x: at.x + dx, y: at.y + 95, z: at.z, yscale: 0, xscale: 1.3, opacity: 0.9, time: t },
+				{ y: at.y + 45, yscale: 1.1, xscale: 1.6, opacity: 1, time: t + 110 }, 'linear', 'fade');
+			scene.backgroundEffect('#ffffff', 70, 0.4, t + 60);
+		}
+	}
+	scene.backgroundEffect(perfect ? '#ffe44a' : '#b8f27a', 420, 0.55, BOOM);
+	scene.showEffect(SSBX_ORBS[0], { ...at, scale: perfect ? 1.35 : 1.15, opacity: 1, time: BOOM },
+		{ scale: perfect ? 3.4 : 2.5, opacity: 0, time: BOOM + 380 }, 'decel');
+	scene.showEffect('shine', { ...at, scale: 0.4, opacity: 1, time: BOOM }, { scale: perfect ? 3 : 2, opacity: 0, time: BOOM + 480 }, 'decel');
+	ssbxSparkBurst(scene, poke, BOOM, perfect ? 16 : 9, perfect ? 190 : 140);
+	for (let i = 0; i < 16; i++) {
+		const a = (i / 16) * 2 * Math.PI;
+		scene.showEffect(SSBX_CELLS[i % 3], { ...at, scale: 0.3, opacity: 1, time: BOOM }, {
+			x: at.x + Math.cos(a) * 130, y: at.y + Math.sin(a) * 85, scale: 0.15, opacity: 0, time: BOOM + 520,
+		}, 'decel');
+	}
+	poke.$el.css('opacity', 0);
+	poke.delay(scene.timeOffset + BOOM).anim({ opacity: 1, scale: 1.18, time: 200 }, 'decel').anim({ time: 220 }, 'accel');
+	scene.wait(BOOM + 450);
+}
+/** Dibujo de fondo de un sprite que sobresale `pad` px por cada lado sin mover el sprite. */
+const ssbxHalo = (img: { url: string }, pad: number, filter: string) => ({
+	'box-sizing': 'content-box', padding: `${pad}px`, margin: `-${pad}px 0 0 -${pad}px`,
+	'background-image': `url("${img.url}")`, 'background-size': '100% 100%', 'background-repeat': 'no-repeat', filter,
+});
+const SSBX_NO_HALO = {
+	'box-sizing': '', padding: '0', margin: '0', 'background-image': 'none', filter: 'none', transition: 'none',
+};
+/** Aura bioeléctrica de Reuniclus: arcos que saltan a su alrededor (un SVG animado detrás del sprite). */
+const SSBX_BIOELECTRIC = (() => {
+	let arcs = '';
+	for (let f = 0; f < 5; f++) {
+		let paths = '';
+		for (let i = 0; i < 3; i++) {
+			const a = f * 1.9 + i * 2.1;
+			const b = a + 0.75;
+			const d = ssbxBolt(100 + Math.cos(a) * 88, 65 + Math.sin(a) * 54, 100 + Math.cos(b) * 90, 65 + Math.sin(b) * 56, f * 53 + i * 17 + 9, 8);
+			paths += `<path d="${d}" stroke="#ffc81e" stroke-width="5" stroke-opacity=".55"/><path d="${d}" stroke="#fffbd0" stroke-width="1.8"/>`;
+		}
+		arcs += `<g style="animation-delay:-${(f * 0.22).toFixed(2)}s">${paths}</g>`;
+	}
+	return ssbxHalo(ssbxImg(SVG_HEAD + 'viewBox="0 0 200 130" preserveAspectRatio="none" fill="none" stroke-linejoin="round" ' +
+		'stroke-linecap="round"><style>g{opacity:0;animation:z 1.1s steps(1) infinite}@keyframes z{0%{opacity:1}9%{opacity:.25}' +
+		`13%{opacity:.95}20%,100%{opacity:0}}</style>${arcs}</svg>`, 200, 130), 16,
+	'drop-shadow(0 0 3px rgba(255,226,70,.95)) drop-shadow(0 0 7px rgba(255,200,20,.55))');
+})();
+
+// #Grillo» - La Verdad: Iron Valiant recibe luces celestiales, pasa a ser de tipo Luz (shiny y con rayos de luz detrás
+// hasta que sale del campo) y lanza una V de luz ancestral.
+const ssbxStar = (n: number, r1: number, r2: number, c: number) => {
+	let d = '';
+	for (let i = 0; i < n * 2; i++) {
+		const a = i / n * Math.PI;
+		const r = i % 2 ? r2 : r1;
+		d += `${i ? 'L' : 'M'}${(c + Math.cos(a) * r).toFixed(1)} ${(c + Math.sin(a) * r).toFixed(1)}`;
+	}
+	return `${d}Z`;
+};
+const SSBX_LIGHT_RAYS = (() => {
+	let rays = '';
+	for (let i = 0; i < 12; i++) {
+		const a = i / 12 * 2 * Math.PI;
+		const w = i % 2 ? 0.075 : 0.13;
+		const r = i % 2 ? 84 : 99;
+		rays += `<path d="M100 100L${(100 + Math.cos(a - w) * r).toFixed(1)} ${(100 + Math.sin(a - w) * r).toFixed(1)}L` +
+			`${(100 + Math.cos(a + w) * r).toFixed(1)} ${(100 + Math.sin(a + w) * r).toFixed(1)}Z"/>`;
+	}
+	return ssbxHalo(ssbxImg(SVG_HEAD + 'viewBox="0 0 200 200"><style>g{transform-origin:100px 100px;animation:r 16s linear infinite}' +
+		'.b{animation:p 2.4s ease-in-out infinite}@keyframes r{to{transform:rotate(360deg)}}@keyframes p{50%{opacity:.55}}</style>' +
+		'<defs><radialGradient id="g" gradientUnits="userSpaceOnUse" cx="100" cy="100" r="100"><stop offset="0" stop-color="#fff"/>' +
+		'<stop offset=".5" stop-color="#fff3b0" stop-opacity=".9"/><stop offset="1" stop-color="#ffd84a" stop-opacity="0"/></radialGradient>' +
+		'<radialGradient id="h"><stop offset="0" stop-color="#fffbe0" stop-opacity=".85"/><stop offset="1" stop-color="#ffe88a" ' +
+		`stop-opacity="0"/></radialGradient></defs><circle class="b" cx="100" cy="100" r="78" fill="url(#h)"/><g fill="url(#g)">${rays}</g></svg>`,
+	200, 200), 46, 'drop-shadow(0 0 4px rgba(255,250,210,.95)) drop-shadow(0 0 9px rgba(255,220,110,.6))');
+})();
+/** Shiny y rayos de luz mientras es de tipo Luz. `leaving`: ya ha salido del campo (la imagen se cambia al volver). */
+function ssbxLightForm(poke: any, on: boolean, leaving?: boolean) {
+	const sprite = poke?.sprite;
+	if (!sprite?.$el || (on && poke.ssbxLight) || (!on && !poke.ssbxLight)) return;
+	const scene = sprite.scene;
+	if (leaving) {
+		poke.shiny = false;
+		if (sprite.sp) sprite.sp = Dex.getSpriteData(poke, sprite.isFrontSprite, { gen: scene.gen, mod: scene.mod });
+		return;
+	}
+	poke.ssbxLight = on;
+	poke.shiny = on;
+	const sp = Dex.getSpriteData(poke, sprite.isFrontSprite, { gen: scene.gen, mod: scene.mod });
+	sprite.sp = sp;
+	const dress = () => {
+		if (sprite.$el) sprite.$el.attr('src', sp.url);
+		ssbxSetAura(poke, on ? SSBX_LIGHT_RAYS : SSBX_NO_HALO);
+	};
+	if (!on || !scene.animating) return dress();
+	// Cambia en el destello, cuando acaba de recibir las luces.
+	sprite.$el.queue((next: () => void) => {
+		dress();
+		next();
+	});
+	sprite.anim({ time: 260 }, 'swing');
+}
+
+const SSBX_HEAVEN_BEAM = ssbxImg(SVG_HEAD + 'viewBox="0 0 60 300" preserveAspectRatio="none"><defs><linearGradient id="b" x1="0" x2="1">' +
+	'<stop offset="0" stop-color="#ffe27a" stop-opacity="0"/><stop offset=".3" stop-color="#fff0b0" stop-opacity=".7"/>' +
+	'<stop offset=".5" stop-color="#fff"/><stop offset=".7" stop-color="#fff0b0" stop-opacity=".7"/><stop offset="1" ' +
+	'stop-color="#ffe27a" stop-opacity="0"/></linearGradient><linearGradient id="m" x1="0" y1="0" x2="0" y2="1"><stop offset="0" ' +
+	'stop-color="#fff" stop-opacity="0"/><stop offset=".25" stop-color="#fff"/><stop offset=".85" stop-color="#fff"/><stop offset="1" ' +
+	'stop-color="#fff" stop-opacity="0"/></linearGradient><mask id="k"><rect width="60" height="300" fill="url(#m)"/></mask></defs>' +
+	'<path d="M20 0 H40 L58 300 H2 Z" fill="url(#b)" mask="url(#k)"/></svg>', 60, 300);
+const SSBX_LIGHT_STAR = ssbxImg(SVG_HEAD + `viewBox="0 0 60 60"><path d="${ssbxStar(4, 29, 5, 30)}" fill="#ffe27a" fill-opacity=".8"/>` +
+	`<path d="${ssbxStar(4, 20, 3.5, 30)}" fill="#fff"/></svg>`, 60, 60);
+/** La V: dos trazos de luz con filo dorado, como tallados, y runas en los brazos. */
+const ssbxTruthV = (part: 'L' | 'R' | '') => {
+	const left = `<path d="M12 20 L22 10 L50 14 L80 104${part ? '' : ' L110 14 L138 10 L148 20'} L80 154 Z"/>`;
+	const right = part ? '<path d="M148 20 L138 10 L110 14 L80 104 L80 154 Z"/>' : '';
+	const runes = '<path d="M31 24 L43 58 M37 34 L48 32 M47 68 L60 104 M53 80 L64 76"/><path d="M129 24 L117 58 M123 34 L112 32 M113 68 L100 104 M107 80 L96 76"/>' +
+		'<path d="M80 118 L87 128 L80 140 L73 128 Z"/>';
+	return ssbxImg(SVG_HEAD + 'viewBox="0 0 160 160"><defs><linearGradient id="v" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/>' +
+		'<stop offset=".55" stop-color="#fff6c4"/><stop offset="1" stop-color="#ffd95a"/></linearGradient><filter id="f" x="-.3" y="-.3" ' +
+		'width="1.6" height="1.6"><feGaussianBlur stdDeviation="6"/></filter></defs>' +
+		`<g fill="#ffe27a" filter="url(#f)">${part === 'R' ? '' : left}${part === 'L' ? '' : right}</g>` +
+		`<g fill="url(#v)" stroke="#e0a92c" stroke-width="3" stroke-linejoin="round">${part === 'R' ? '' : left}${part === 'L' ? '' : right}</g>` +
+		(part ? '' : `<g fill="none" stroke="#d99a1e" stroke-width="2.4" stroke-linecap="round" stroke-opacity=".85">${runes}</g>`) + '</svg>', 160, 160);
+};
+const SSBX_V_LEFT = ssbxTruthV('L');
+const SSBX_V_RIGHT = ssbxTruthV('R');
+const SSBX_V = ssbxTruthV('');
+SSBX_MOVE_FX['laverdad'] = (scene, poke, foe, { kwArgs, pokemon }) => {
+	if (!scene.animating) return;
+	if (toID(kwArgs.ssbxmsg) === 'truthcure') {
+		for (let i = 0; i < 10; i++) {
+			const dx = -55 + i * 12;
+			scene.showEffect(SSBX_LIGHT_STAR, { x: poke.x + dx, y: poke.y - 35, z: poke.behind(-6), scale: 0.15, opacity: 0.9, time: i * 40 },
+				{ y: poke.y + 65, scale: 0.4, opacity: 0, time: 560 + i * 40 }, 'decel');
+		}
+		scene.wait(500);
+		return;
+	}
+	// (La imagen shiny, ya descargada para cuando le toque.)
+	const shiny = pokemon.shiny;
+	pokemon.shiny = true;
+	new Image().src = Dex.getSpriteData(pokemon, !!poke.isFrontSprite, { gen: scene.gen, mod: scene.mod }).url!;
+	pokemon.shiny = shiny;
+	const FLASH = 1450;
+	scene.backgroundEffect('linear-gradient(#fff6cf, #6f86c9)', FLASH + 350, 0.6);
+	// Luces celestiales: columnas que bajan del cielo una tras otra y estrellas que caen hacia él.
+	const spots = [-70, 62, -30, 84, 22, -88, 44, -10, 0];
+	for (let i = 0; i < spots.length; i++) {
+		const last = i === spots.length - 1;
+		const at = { x: poke.x + spots[i], y: poke.y + 75, z: last ? poke.behind(-4) : poke.behind(6) };
+		scene.showEffect(SSBX_HEAVEN_BEAM, { ...at, xscale: 0.1, yscale: 0.8, opacity: 0, time: i * 125 },
+			{ ...at, xscale: last ? 2.4 : 0.9, yscale: 1.05, opacity: last ? 0.95 : 0.8, time: i * 125 + 260 }, 'decel', 'fade');
+	}
+	for (let i = 0; i < 34; i++) {
+		const a = i * 2.39996;
+		scene.showEffect(SSBX_LIGHT_STAR, {
+			x: poke.x + Math.cos(a) * 95, y: poke.y + 150 + (i % 5) * 14, z: poke.z, scale: 0.12, opacity: 0, time: i * 32,
+		}, {
+			x: poke.x + Math.cos(a) * 22, y: poke.y + Math.sin(a) * 28, scale: 0.42, opacity: 1, time: i * 32 + 430,
+		}, 'accel', 'fade');
+	}
+	scene.showEffect('shine', { x: poke.x, y: poke.y, z: poke.behind(-10), scale: 0.3, opacity: 0.4, time: FLASH - 420 },
+		{ scale: 2.6, opacity: 1, time: FLASH }, 'accel', 'explode');
+	scene.backgroundEffect('#ffffff', 260, 0.85, FLASH - 90);
+	// (Baja al suelo ya de tipo Luz: ssbxLightForm.)
+	poke.anim({ y: poke.y + 14, time: FLASH - 30 }, 'swing');
+	scene.wait(FLASH);
+};
+BattleMoveAnims['laverdad'] = {
+	anim(scene, [attacker, defender]) {
+		ssbxEnsureStyle();
+		const FLY = 760;
+		const HIT = 1080;
+		scene.backgroundEffect('linear-gradient(#1b2350, #b99a3c)', HIT + 500, 0.5);
+		const at = { x: attacker.x, y: attacker.y + 38, z: attacker.behind(-12) };
+		// Traza la V, brazo a brazo...
+		const arm = (img: any, dy: number, t: number) => {
+			const on = { ...at, scale: 0.62, opacity: 1 };
+			const $arm = scene.showEffect(img, { ...at, y: at.y + dy, xscale: 0.55, yscale: 0.1, opacity: 0, time: t },
+				{ ...at, xscale: 0.62, yscale: 0.62, opacity: 1, time: t + 215 }, 'decel');
+			ssbxThen(scene, $arm, img, on, { time: 445 - t - 215 }, 'linear');
+			ssbxThen(scene, $arm, img, on, { opacity: 0, time: 20 }, 'linear');
+		};
+		arm(SSBX_V_LEFT, 45, 0);
+		arm(SSBX_V_RIGHT, -45, 215);
+		for (let i = 0; i < 12; i++) {
+			const a = i / 12 * 2 * Math.PI;
+			scene.showEffect(SSBX_LIGHT_STAR, { x: at.x + Math.cos(a) * 95, y: at.y + Math.sin(a) * 70, z: at.z, scale: 0.4, opacity: 0, time: 120 + i * 20 },
+				{ x: at.x, y: at.y, scale: 0.15, opacity: 1, time: 460 + i * 12 }, 'accel', 'fade');
+		}
+		// ...la carga y la lanza.
+		const $v = scene.showEffect(SSBX_V, { ...at, scale: 0.62, opacity: 1, time: 435 }, { ...at, scale: 0.8, time: 620 }, 'swing');
+		ssbxThen(scene, $v, SSBX_V, { ...at, scale: 0.8, opacity: 1 }, { scale: 0.72, time: FLY - 620 }, 'swing');
+		const end = { x: defender.x, y: defender.y + 8, z: defender.behind(-6) };
+		ssbxThen(scene, $v, SSBX_V, { ...at, scale: 0.72, opacity: 1 }, { ...end, scale: 1, time: HIT - FLY }, 'accel');
+		attacker.delay(FLY - 90).anim({ z: attacker.behind(-14), time: 90 }, 'accel').anim({ z: attacker.z, time: 260 }, 'decel');
+		for (let i = 1; i <= 5; i++) {
+			const k = i / 6;
+			scene.showEffect(SSBX_V, {
+				x: at.x + (end.x - at.x) * k, y: at.y + (end.y - at.y) * k, z: at.z + (end.z - at.z) * k, scale: 0.72 + 0.2 * k, opacity: 0.5,
+				time: FLY + (HIT - FLY) * Math.sqrt(k),
+			}, { scale: 0.6, opacity: 0, time: HIT + 60 + i * 30 }, 'linear');
+		}
+		// Impacto: la V se queda marcada y estalla en rayos.
+		scene.backgroundEffect('#ffffff', 220, 0.8, HIT - 20);
+		ssbxThen(scene, $v, SSBX_V, { ...end, scale: 1, opacity: 1 }, { scale: 1.25, time: 260 }, 'decel');
+		ssbxThen(scene, $v, SSBX_V, { ...end, scale: 1.25, opacity: 1 }, { scale: 2.1, opacity: 0, time: 300 }, 'accel');
+		scene.showEffect('shine', { ...end, scale: 0.5, opacity: 1, time: HIT }, { scale: 3, opacity: 0, time: HIT + 520 }, 'decel');
+		for (let i = 0; i < 18; i++) {
+			const a = i / 18 * 2 * Math.PI;
+			scene.showEffect(SSBX_LIGHT_STAR, { ...end, scale: 0.7, opacity: 1, time: HIT + (i % 3) * 40 }, {
+				x: end.x + Math.cos(a) * 135, y: end.y + Math.sin(a) * 95, scale: 0.2, opacity: 0, time: HIT + 560 + (i % 3) * 40,
+			}, 'decel');
+		}
+		ssbxShake(defender, HIT, 12);
+		scene.wait(HIT + 420);
+	},
+};
+
+// KiRU - Obsidianblade: un tajo de obsidiana que deja rastros de fuego y otro, cruzado, que deja rastros de hielo.
+const ssbxObsidian = (rim: string, glow: string) => ssbxImg(SVG_HEAD + 'viewBox="0 0 240 90"><defs><linearGradient id="k" x1="0" y1="0" x2="0" y2="1">' +
+	'<stop offset="0" stop-color="#05040a"/><stop offset=".6" stop-color="#17121f"/><stop offset="1" stop-color="#3a3148"/></linearGradient>' +
+	'<filter id="f" x="-.2" y="-.6" width="1.4" height="2.2"><feGaussianBlur stdDeviation="5"/></filter></defs>' +
+	`<path d="M4 66 C60 6 176 2 236 40 C176 26 78 34 4 66 Z" fill="${glow}" filter="url(#f)" stroke="${glow}" stroke-width="7"/>` +
+	`<path d="M4 66 C60 6 176 2 236 40 C176 26 78 34 4 66 Z" fill="url(#k)" stroke="${rim}" stroke-width="2.6" stroke-linejoin="round"/>` +
+	'<path d="M44 34 C94 12 160 10 206 26" fill="none" stroke="#fff" stroke-width="2" stroke-opacity=".75" stroke-linecap="round"/></svg>', 240, 90);
+const SSBX_SLASH_FIRE = ssbxObsidian('#ff7a1a', '#ff4a00');
+const SSBX_SLASH_ICE = ssbxObsidian('#8fe9ff', '#38b6ff');
+const SSBX_ICE_SHARD = ssbxImg(SVG_HEAD + 'viewBox="0 0 40 60" stroke-linejoin="round"><path d="M20 2 L34 24 L24 58 L10 40 L6 18 Z" fill="#c9f4ff" ' +
+	'stroke="#4bb4e6" stroke-width="2.5"/><path d="M20 2 L22 28 L24 58 M6 18 L22 28 L34 24" fill="none" stroke="#fff" stroke-width="2"/></svg>', 40, 60);
+const SSBX_EMBER = ssbxImg(SVG_HEAD + 'viewBox="0 0 40 60"><path d="M20 2 C24 16 37 24 35 41 C34 53 27 58 20 58 C12 58 5 52 5 41 C5 32 11 28 12 18 ' +
+	'C17 22 20 14 20 2 Z" fill="#ff5a0a"/><path d="M20 22 C23 31 30 35 29 45 C28 52 24 55 20 55 C15 55 11 51 12 44 C13 38 18 36 20 22 Z" ' +
+	'fill="#ffc62e"/><path d="M20 38 C22 43 25 45 24 49 C23 53 17 53 16 49 C16 45 19 43 20 38 Z" fill="#fff6cf"/></svg>', 40, 60);
+BattleMoveAnims['obsidianblade'] = {
+	anim(scene, [attacker, defender]) {
+		ssbxEnsureStyle();
+		const FIRST = 330;
+		const SECOND = 860;
+		const dir = attacker.x <= defender.x ? 1 : -1;
+		const center = { x: defender.x, y: defender.y + 4, z: defender.behind(-10) };
+		scene.backgroundEffect('linear-gradient(#0a0710, #2a1530)', 1700, 0.55);
+		const slash = (hit: number, side: number, img: any, ice: boolean) => {
+			// Barrido: el tajo crece de un lado al otro, se queda un momento y se deshace.
+			const angle = side * 24;
+			const css = { transform: `${side < 0 ? 'scaleX(-1) ' : ''}rotate(${(side < 0 ? -angle : angle).toFixed(0)}deg)` };
+			const big = { ...center, xscale: 1.05, yscale: 1.15, opacity: 1 };
+			const $s = scene.showEffect(img, { ...center, x: center.x - side * 85, y: center.y + 42, xscale: 0.1, yscale: 0.5, opacity: 0.6, time: hit - 110 },
+				{ ...big, time: hit }, 'accel', undefined, css);
+			ssbxThen(scene, $s, img, big, { time: 230 }, 'linear');
+			ssbxThen(scene, $s, img, big, { yscale: 0.25, opacity: 0, time: 200 }, 'accel');
+			scene.backgroundEffect(ice ? '#bdefff' : '#ff8a3a', 130, 0.55, hit - 10);
+			// El rastro sigue la línea del tajo.
+			for (let i = 0; i < 13; i++) {
+				const k = i / 12 - 0.5;
+				const at = { x: center.x + side * k * 205, y: center.y + 16 - k * 88 - k * k * 60, z: defender.behind(-12) };
+				const t = hit - 60 + i * 14;
+				const size = 0.42 + (i * 7 % 5) * 0.09;
+				const $t = scene.showEffect(ice ? SSBX_ICE_SHARD : SSBX_EMBER, { ...at, scale: 0.1, opacity: 0, time: t }, { ...at, scale: size, opacity: 1, time: t + 110 }, 'decel',
+					undefined, ice ? { transform: `rotate(${(i * 47) % 70 - 35}deg)` } : {});
+				const stay = { ...at, scale: size, opacity: 1 };
+				ssbxThen(scene, $t, ice ? SSBX_ICE_SHARD : SSBX_EMBER, stay, { scale: size * 1.12, time: 200 + (i % 4) * 50 }, 'swing');
+				ssbxThen(scene, $t, ice ? SSBX_ICE_SHARD : SSBX_EMBER, { ...stay, scale: size * 1.12 },
+					{ y: at.y + (ice ? -48 : 46), scale: size * 0.4, opacity: 0, time: 340 }, ice ? 'accel' : 'decel');
+			}
+		};
+		// Se planta delante y corta dos veces.
+		const near = { x: defender.leftof(dir * 34), y: defender.y, z: defender.behind(-28) };
+		attacker.anim({ ...near, time: FIRST - 60 }, 'accel');
+		attacker.anim({ ...near, x: near.x + dir * 60, y: near.y + 16, time: 150 }, 'decel');
+		attacker.delay(SECOND - FIRST - 190);
+		attacker.anim({ ...near, time: 130 }, 'accel');
+		attacker.delay(120);
+		attacker.anim({ x: attacker.x, y: attacker.y, z: attacker.z, time: 330 }, 'swing');
+		slash(FIRST, 1, SSBX_SLASH_FIRE, false);
+		slash(SECOND, -1, SSBX_SLASH_ICE, true);
+		ssbxShake(defender, FIRST, 9);
+		ssbxShake(defender, SECOND - FIRST - 300, 11);
+		scene.wait(SECOND + 460);
 	},
 };

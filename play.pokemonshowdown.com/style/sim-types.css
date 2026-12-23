@@ -394,6 +394,28 @@
 	border-color: hsl(310,41%,41%);
 }
 
+.movemenu button.type-Light {
+	/* bg: 97 to 90, border: 70 */
+	background: hsl(47,88%,93%);
+	background: linear-gradient(to bottom,  hsl(47,88%,97%),  hsl(47,88%,84%));
+	border-color: hsl(47,88%,70%);
+}
+.movemenu button.type-Light small {
+	color: hsl(47,88%,41%);
+}
+.movemenu button.type-Light:hover {
+	/* bg: 95 to 83, border: 41 */
+	background: hsl(47,88%,87%);
+	background: linear-gradient(to bottom,  hsl(47,88%,94%),  hsl(47,88%,77%));
+	border-color: hsl(47,88%,41%);
+}
+.movemenu button.type-Light:active, .movemenu button.type-Light.pressed {
+	/* bg: 83 to 88, border: 41 */
+	background: hsl(47,88%,77%);
+	background: linear-gradient(to bottom,  hsl(47,88%,77%),  hsl(47,88%,83%));
+	border-color: hsl(47,88%,41%);
+}
+
 .movemenu button.type-Stellar {
 	background: linear-gradient(90deg, hsl(330, 65%, 65%), hsl(126, 71%, 73%), hsl(231, 100%, 77%));
 	border-color: linear-gradient(90deg, hsl(330, 66%, 58%), hsl(126, 79%, 65%), hsl(231, 98%, 65%));
@@ -505,6 +527,9 @@
 .typetile-Fairy {
 	background-color:#EF70EF;
 }
+.typetile-Light {
+	background-color:#F0D060;
+}
 .typetile-Stellar {
 	background: linear-gradient(90deg, hsl(330, 66%, 58%), hsl(126, 79%, 45%) 40%, hsl(231, 98%, 65%));
 }
@@ -579,6 +604,10 @@
 .tint-Fairy.tint-Fairy {
 	background-color: #ebc7eb;
 	color: #9a409a;
+}
+.tint-Light.tint-Light {
+	background-color: #f7ebb8;
+	color: #7a5c10;
 }
 .tint-Stellar.tint-Stellar {
 	background-color: #d7d0e8;
@@ -655,6 +684,10 @@
 .dark .tint-Fairy.tint-Fairy {
 	background-color: #643f64;
 	color: #ffdfff;
+}
+.dark .tint-Light.tint-Light {
+	background-color: #5e5020;
+	color: #fff3c4;
 }
 .dark .tint-Stellar.tint-Stellar {
 	background-color: #514b62;

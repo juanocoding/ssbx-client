@@ -46,16 +46,16 @@ This license DOES NOT extend to any other files in this repository.
  */
 interface SSBXEscena { id: string; fondo: string }
 const SSBX_ESCENAS: SSBXEscena[] = [
-	'bn2', 'giratina', 'floretes', 'maximo', 'n', 'sinnoh', 'roza', 'gimnasio', 'mantis', 'grimm', 'hive', 'helio', 'dialga',
-	'final', 'smash',
+	'bn2', 'giratina', 'floretes', 'maximo', 'n', 'sinnoh', 'roza', 'gimnasio', 'mantis', 'grimm', 'hive', 'helio', 'usum',
+	'final', 'smash', 'dialga',
 ].map(id => ({ id, fondo: `/fx/ssbx/${id}.png` }));
 /** Las últimas de la lista son solo para las finales de torneo. */
-const SSBX_FINALES = 2;
+const SSBX_FINALES = 3;
 /** Colores de los tipos de La cocina del SSB (stats/stats.js) */
 const SSBX_COLOR_TIPO: { [tipo: string]: string | undefined } = {
 	Normal: '#8f98a0', Fire: '#f08030', Water: '#4a8fe0', Electric: '#e8b820', Grass: '#58ad48', Ice: '#5cc4c4',
 	Fighting: '#c8433a', Poison: '#a34fb0', Ground: '#c99a4a', Flying: '#8296e8', Psychic: '#ee5d88', Bug: '#93a821',
-	Rock: '#a99449', Ghost: '#6a5596', Dragon: '#5a48d8', Dark: '#5a4a42', Steel: '#7f95a8', Fairy: '#e388c8',
+	Rock: '#a99449', Ghost: '#6a5596', Dragon: '#5a48d8', Dark: '#5a4a42', Steel: '#7f95a8', Fairy: '#e388c8', Light: '#f0d060',
 };
 const SSBXEscenas = new class {
 	/** f: fichero; ini y fin: el bucle, en ms; vol: de 0 a 1 */
@@ -1604,7 +1604,7 @@ export class BattleScene implements BattleSceneStub {
 
 	typeAnim(pokemon: Pokemon, types: string) {
 		const result = BattleLog.escapeHTML(types).split('/').map(type =>
-			`<img src="${Dex.resourcePrefix}sprites/types/${encodeURIComponent(type)}.png" alt="${type}" class="pixelated" />`
+			`<img src="${Dex.getTypeIconURL(encodeURIComponent(type))}" alt="${type}" class="pixelated" />`
 		).join(' ');
 		this.resultAnim(pokemon, result, 'neutral');
 	}
@@ -3056,12 +3056,12 @@ export class PokemonSprite extends Sprite {
 		} else if (pokemon.volatiles.typechange?.[1]) {
 			const types = pokemon.volatiles.typechange[1].split('/');
 			for (const type of types) {
-				status += '<img src="' + Dex.resourcePrefix + 'sprites/types/' + encodeURIComponent(type) + '.png" alt="' + type + '" class="pixelated" /> ';
+				status += '<img src="' + Dex.getTypeIconURL(encodeURIComponent(type)) + '" alt="' + type + '" class="pixelated" /> ';
 			}
 		}
 		if (pokemon.volatiles.typeadd) {
 			const type = pokemon.volatiles.typeadd[1];
-			status += '+<img src="' + Dex.resourcePrefix + 'sprites/types/' + type + '.png" alt="' + type + '" class="pixelated" /> ';
+			status += '+<img src="' + Dex.getTypeIconURL(type) + '" alt="' + type + '" class="pixelated" /> ';
 		}
 		for (const stat in pokemon.boosts) {
 			if (pokemon.boosts[stat]) {

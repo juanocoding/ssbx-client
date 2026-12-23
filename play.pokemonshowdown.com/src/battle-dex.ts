@@ -478,16 +478,23 @@ function ssbxSprite(dir: string, name: string) {
  * Steelix, con una máscara de lucha libre), en todas sus versiones (2D, animado,
  * shiny y hembra), también en /fx/ssbx-sprites/. Solo en los combates de SSB X: en Time Machine son los normales.
  */
-const SSBX_RECOLORED = ['dustox', 'shaymin', 'steelix', 'sceptilemega'];
+const SSBX_RECOLORED = ['dustox', 'shaymin', 'steelix', 'sceptilemega', 'reuniclus'];
 function ssbxRecolored(url: string) {
 	const m = /\/sprites\/((?:gen5|ani|gen5ani)(?:-back)?(?:-shiny)?\/[a-z-]+\.(?:png|gif))$/.exec(url);
-	return m ? `/fx/ssbx-sprites/${m[1]}?v3` : url; // (v3: al repintarlos, para que nadie vea el guardado en su navegador)
+	return m ? `/fx/ssbx-sprites/${m[1]}?v4` : url; // (v4: al repintarlos, para que nadie vea el guardado en su navegador)
 }
-/** Animadas con margen arriba y a los lados: las antenas de radio de Dustox y los rayos de la cabeza de Sceptile-Mega. */
+/** Animadas con margen arriba y a los lados: antenas de radio de Dustox, rayos de Sceptile-Mega, espinas de roca de Shaymin. */
 const SSBX_SPRITE_MARGIN: { [id: string]: { top: number, side: number } } = {
 	dustox: { top: 14, side: 8 },
 	sceptilemega: { top: 16, side: 10 },
+	shaymin: { top: 12, side: 7 },
 };
+
+/**
+ * El tipo Luz de La Verdad (typechart.ts del servidor). Siniestro y Lucha le hacen x1/4: aquí x1/2, y el resto en
+ * battle-tooltips.ts (la tabla solo llega a x1/2).
+ */
+const SSBX_LIGHT_TAKEN: { [type: string]: number } = { Dark: 2, Fighting: 2, Fire: 2, Poison: 1, par: 3 };
 
 export const Dex = new class implements ModdedDex {
 	readonly Ability = Ability;
@@ -1307,12 +1314,16 @@ export const Dex = new class implements ModdedDex {
 		return `background:transparent url(${Dex.resourcePrefix}sprites/itemicons-sheet.png?v1) no-repeat scroll -${left}px -${top}px`;
 	}
 
+	/** SSB X: el tipo Luz (Light) no existe en Showdown, así que su icono es de este servidor. */
+	getTypeIconURL(type: string) {
+		return type === 'Light' ? '/fx/ssbx-types/Light.png' : `${Dex.resourcePrefix}sprites/types/${type}.png`;
+	}
 	getTypeIcon(type: string | null, b?: boolean) { // b is just for utilichart.js
 		type = this.types.get(type).name;
 		if (!type) type = '???';
 		let sanitizedType = type.replace(/\?/g, '%3f');
 		const alt = BattleLog.escapeHTML(TL.type[type] || type);
-		return `<img src="${Dex.resourcePrefix}sprites/types/${sanitizedType}.png" alt="${alt}" height="14" width="32" class="pixelated${b ? ' b' : ''}" />`;
+		return `<img src="${this.getTypeIconURL(sanitizedType)}" alt="${alt}" height="14" width="32" class="pixelated${b ? ' b' : ''}" />`;
 	}
 
 	getCategoryIcon(category: string | null) {
@@ -1548,6 +1559,11 @@ export class ModdedDex {
 				if (id in table.overrideTypeChart) {
 					data = { ...data, ...table.overrideTypeChart[id] };
 				}
+			}
+
+			if (this.modid === 'gen9ssbx') {
+				if (id === 'light') data = { ...data, exists: true, damageTaken: SSBX_LIGHT_TAKEN as any };
+				if (id === 'dark' || id === 'fighting') data = { ...data, damageTaken: { ...data.damageTaken, Light: 1 } as any };
 			}
 
 			this.cache.Types[id] = data;

@@ -1284,6 +1284,11 @@
 					if (poke.ssbxAstral) bases = ['cosmoem'];
 					else bases.push('cosmoem');
 				}
+				// En Busca de la Perfeccion: Duosion y Reuniclus pueden ser el Solosis del set, ya evolucionado.
+				if (!timeMachine && (bases[0] === 'duosion' || bases[0] === 'reuniclus')) {
+					if (poke.ssbxCells) bases = ['solosis'];
+					else bases.push('solosis');
+				}
 				// Por mote (el nombre del set) y especie; en la vista previa no hay mote: por especie.
 				var found = sets.filter(function (set) {
 					return toID(set.name) === toID(poke.name) && bases.indexOf(baseOf(set.species)) >= 0;

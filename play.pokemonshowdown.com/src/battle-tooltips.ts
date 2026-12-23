@@ -1771,6 +1771,8 @@ export class BattleTooltips {
 		const bases = [toID(species.baseSpecies)];
 		// Astral Conversion: Solgaleo y Lunala pueden ser el Cosmoem del set, ya transformado.
 		if (bases[0] === 'solgaleo' || bases[0] === 'lunala') bases.push('cosmoem' as ID);
+		// En Busca de la Perfeccion: Duosion y Reuniclus pueden ser el Solosis del set, ya evolucionado.
+		if (bases[0] === 'duosion' || bases[0] === 'reuniclus') bases.push('solosis' as ID);
 		const set = sets.find(s => toID(s.name) === toID(pokemon.name) &&
 			bases.includes(toID(Dex.species.get(s.species).baseSpecies)));
 		if (!set) return null;
@@ -2229,6 +2231,10 @@ export class BattleTooltips {
 			if (move.id === 'sheercold' && targetType === 'Ice') otherFactor = 0;
 		}
 
+		// SSB X: el tipo Luz (La Verdad) resiste x1/4 a Siniestro y a Lucha
+		if (this.battle.ssbx && !inverse && targetTypes.includes('Light' as Dex.TypeName) && (attackType === 'Dark' || attackType === 'Fighting')) {
+			factor *= 0.5;
+		}
 		// SSB X: Volcanic Power: el Agua le resulta poco eficaz (x0.5 como mucho)
 		if (attackType === 'Water' && target.volatiles['ssbxvolcanic'] && !inverse) factor = Math.min(factor, 0.5);
 
