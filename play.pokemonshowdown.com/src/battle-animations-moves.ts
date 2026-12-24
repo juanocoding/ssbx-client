@@ -39732,12 +39732,22 @@ export const SSBXFx = {
 			const poke = battle.getPokemon(args[1]);
 			if (poke) poke.ssbxCells = true;
 		}
-		// La Verdad: brilla y es shiny mientras sea de tipo Luz; al salir del campo vuelve a ser como al principio.
+		// La Verdad: brilla y es shiny desde que lo usa; al salir del campo vuelve a ser como al principio.
 		if (args[0] === '-start' && args[2] === 'typechange') {
 			const poke = battle.getPokemon(args[1]);
-			if (args[3] === 'Light') ssbxLightForm(poke, true);
-			else if (poke?.ssbxLight) ssbxLightForm(poke, false);
+			if (args[3] !== 'Light' && poke?.ssbxLight) ssbxLightForm(poke, false);
 		}
+		// (Si no se ha visto la animación: combate adelantado o a velocidad rápida.)
+		if (args[0] === 'move' && toID(args[2]) === 'laverdad' && !battle.ssbxKwArgs?.still) {
+			ssbxLightForm(battle.getPokemon(args[1]), true);
+		}
+		// Drive Check: lo que ha salido, para dibujarlo en la carta que lanza.
+		if (args[0] === '-activate' && toID(args[2]) === 'movedrivecheck') {
+			const poke = battle.getPokemon(args[1]);
+			const roll = battle.ssbxKwArgs?.ssbxroll;
+			if (poke && roll) poke.ssbxDrive = String(roll).split(',');
+		}
+		if ((args[0] === 'switch' || args[0] === 'drag') && toID(args[2]).startsWith('camerupt')) ssbxLoadDrive();
 		if (args[0] === 'switch' || args[0] === 'drag') {
 			const incoming = battle.getPokemon(args[1]);
 			for (const side of battle.sides) {
@@ -43287,8 +43297,8 @@ const SSBX_BIOELECTRIC = (() => {
 	'drop-shadow(0 0 3px rgba(255,226,70,.95)) drop-shadow(0 0 7px rgba(255,200,20,.55))');
 })();
 
-// #Grillo» - La Verdad: Iron Valiant recibe luces celestiales, pasa a ser de tipo Luz (shiny y con rayos de luz detrás
-// hasta que sale del campo) y lanza una V de luz ancestral.
+// #Grillo» - La Verdad: Iron Valiant recibe luces celestiales, brilla (shiny y con rayos de luz detrás hasta que sale del
+// campo) y lanza una V de luz ancestral.
 const ssbxStar = (n: number, r1: number, r2: number, c: number) => {
 	let d = '';
 	for (let i = 0; i < n * 2; i++) {
@@ -43315,7 +43325,7 @@ const SSBX_LIGHT_RAYS = (() => {
 		`stop-opacity="0"/></radialGradient></defs><circle class="b" cx="100" cy="100" r="78" fill="url(#h)"/><g fill="url(#g)">${rays}</g></svg>`,
 	200, 200), 46, 'drop-shadow(0 0 4px rgba(255,250,210,.95)) drop-shadow(0 0 9px rgba(255,220,110,.6))');
 })();
-/** Shiny y rayos de luz mientras es de tipo Luz. `leaving`: ya ha salido del campo (la imagen se cambia al volver). */
+/** Shiny y rayos de luz desde que usa La Verdad. `leaving`: ya ha salido del campo (la imagen se cambia al volver). */
 function ssbxLightForm(poke: any, on: boolean, leaving?: boolean) {
 	const sprite = poke?.sprite;
 	if (!sprite?.$el || (on && poke.ssbxLight) || (!on && !poke.ssbxLight)) return;
@@ -43367,17 +43377,18 @@ const ssbxTruthV = (part: 'L' | 'R' | '') => {
 const SSBX_V_LEFT = ssbxTruthV('L');
 const SSBX_V_RIGHT = ssbxTruthV('R');
 const SSBX_V = ssbxTruthV('');
-SSBX_MOVE_FX['laverdad'] = (scene, poke, foe, { kwArgs, pokemon }) => {
+// La cura del equipo.
+SSBX_MOVE_FX['laverdad'] = (scene, poke) => {
 	if (!scene.animating) return;
-	if (toID(kwArgs.ssbxmsg) === 'truthcure') {
-		for (let i = 0; i < 10; i++) {
-			const dx = -55 + i * 12;
-			scene.showEffect(SSBX_LIGHT_STAR, { x: poke.x + dx, y: poke.y - 35, z: poke.behind(-6), scale: 0.15, opacity: 0.9, time: i * 40 },
-				{ y: poke.y + 65, scale: 0.4, opacity: 0, time: 560 + i * 40 }, 'decel');
-		}
-		scene.wait(500);
-		return;
+	for (let i = 0; i < 10; i++) {
+		const dx = -55 + i * 12;
+		scene.showEffect(SSBX_LIGHT_STAR, { x: poke.x + dx, y: poke.y - 35, z: poke.behind(-6), scale: 0.15, opacity: 0.9, time: i * 40 },
+			{ y: poke.y + 65, scale: 0.4, opacity: 0, time: 560 + i * 40 }, 'decel');
 	}
+	scene.wait(500);
+};
+/** Antes de lanzar la V: las luces caen sobre él y se transforma. */
+function ssbxTruthLights(scene: SSBXScene, poke: SSBXSprite, pokemon: any) {
 	// (La imagen shiny, ya descargada para cuando le toque.)
 	const shiny = pokemon.shiny;
 	pokemon.shiny = true;
@@ -43404,13 +43415,20 @@ SSBX_MOVE_FX['laverdad'] = (scene, poke, foe, { kwArgs, pokemon }) => {
 	scene.showEffect('shine', { x: poke.x, y: poke.y, z: poke.behind(-10), scale: 0.3, opacity: 0.4, time: FLASH - 420 },
 		{ scale: 2.6, opacity: 1, time: FLASH }, 'accel', 'explode');
 	scene.backgroundEffect('#ffffff', 260, 0.85, FLASH - 90);
-	// (Baja al suelo ya de tipo Luz: ssbxLightForm.)
+	// Baja al suelo ya transformado (ssbxLightForm; si ya lo estaba, solo baja).
 	poke.anim({ y: poke.y + 14, time: FLASH - 30 }, 'swing');
-	scene.wait(FLASH);
-};
+	if (pokemon.ssbxLight) poke.anim({ time: 260 }, 'swing');
+	else ssbxLightForm(pokemon, true);
+	scene.wait(FLASH + 230);
+}
 BattleMoveAnims['laverdad'] = {
 	anim(scene, [attacker, defender]) {
 		ssbxEnsureStyle();
+		const pokemon = ssbxPokemonOf(scene, attacker);
+		if (pokemon) {
+			ssbxTruthLights(scene, attacker, pokemon);
+			defender.delay(scene.timeOffset);
+		}
 		const FLY = 760;
 		const HIT = 1080;
 		scene.backgroundEffect('linear-gradient(#1b2350, #b99a3c)', HIT + 500, 0.5);
@@ -43518,5 +43536,201 @@ BattleMoveAnims['obsidianblade'] = {
 		ssbxShake(defender, FIRST, 9);
 		ssbxShake(defender, SECOND - FIRST - 300, 11);
 		scene.wait(SECOND + 460);
+	},
+};
+
+// Flowey - Drive Check: aparece una carta translúcida con el "drive" de Vanguard. En el centro van pasando los cuatro
+// triggers y se para en el que ha salido (o en una X roja), dos veces; después lanza la carta con lo que ha tocado.
+type SSBXTrigger = 'critical' | 'heal' | 'stand' | 'draw';
+const SSBX_TRIGGERS: SSBXTrigger[] = ['critical', 'heal', 'stand', 'draw'];
+const ssbxTriggerImg = (name: SSBXTrigger, h: number) => ({ url: `/fx/ssbx-drive/${name}.png`, w: 66, h });
+const SSBX_TRIGGER_IMG: { [id: string]: { url: string, w: number, h: number } } = {
+	critical: ssbxTriggerImg('critical', 55),
+	heal: ssbxTriggerImg('heal', 57),
+	stand: ssbxTriggerImg('stand', 61),
+	draw: ssbxTriggerImg('draw', 59),
+	none: ssbxImg(SVG_HEAD + 'viewBox="0 0 66 66" stroke-linecap="round"><g stroke="#5a0008" stroke-width="17">' +
+		'<path d="M14 14 L52 52 M52 14 L14 52"/></g><g stroke="#ff2a2a" stroke-width="11"><path d="M14 14 L52 52 M52 14 L14 52"/></g>' +
+		'<path d="M14 13 L30 29 M52 13 L42 23" stroke="#ff9c94" stroke-width="3"/></svg>', 58, 58),
+};
+const SSBX_TRIGGER_COLOR: { [id: string]: string } = {
+	critical: '#ffd93b', heal: '#3fe07a', stand: '#4aa3ff', draw: '#ff5a4a', none: '#c01020',
+};
+const SSBX_TRIGGER_AURA: { [id: string]: ReturnType<typeof ssbxImg> } = {};
+for (const id in SSBX_TRIGGER_COLOR) SSBX_TRIGGER_AURA[id] = ssbxAura(SSBX_TRIGGER_COLOR[id]);
+const SSBX_DRIVE_CARD = ssbxImg(SVG_HEAD + 'viewBox="0 0 100 146"><style>.s{animation:s 1.5s ease-in-out infinite}' +
+	'@keyframes s{from{transform:translateX(-120px)}to{transform:translateX(150px)}}</style><defs>' +
+	'<linearGradient id="c" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d9f6ff" stop-opacity=".62"/>' +
+	'<stop offset=".5" stop-color="#7fb4ff" stop-opacity=".36"/><stop offset="1" stop-color="#c9a8ff" stop-opacity=".58"/></linearGradient>' +
+	'<linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="#8fe0ff"/>' +
+	'<stop offset="1" stop-color="#fff"/></linearGradient><linearGradient id="h"><stop offset="0" stop-color="#fff" stop-opacity="0"/>' +
+	'<stop offset=".5" stop-color="#fff" stop-opacity=".6"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>' +
+	'<clipPath id="k"><rect x="4" y="4" width="92" height="138" rx="8"/></clipPath></defs>' +
+	'<rect x="3" y="3" width="94" height="140" rx="9" fill="url(#c)" stroke="url(#b)" stroke-width="3"/>' +
+	'<g fill="none" stroke="#fff"><rect x="9" y="9" width="82" height="128" rx="5" stroke-opacity=".55" stroke-width="1.2"/>' +
+	'<circle cx="50" cy="73" r="37" stroke-opacity=".5" stroke-width="1.5"/><circle cx="50" cy="73" r="31" stroke-opacity=".28" ' +
+	'stroke-dasharray="4 5"/><path d="M50 16 V32 M50 114 V130 M20 22 L31 40 M80 22 L69 40 M20 124 L31 106 M80 124 L69 106" ' +
+	'stroke-opacity=".45" stroke-width="1.5"/></g><g fill="#fff" fill-opacity=".8"><path d="M15 15 h9 l-9 9 Z M85 15 h-9 l9 9 Z ' +
+	'M15 131 h9 l-9 -9 Z M85 131 h-9 l9 -9 Z"/></g><g clip-path="url(#k)"><path class="s" d="M-10 150 L25 -4 H50 L15 150 Z" fill="url(#h)"/></g></svg>', 100, 146);
+const SSBX_CARD_GLOW = { filter: 'drop-shadow(0 0 5px rgba(140,220,255,.9))' };
+/** Dónde está la carta mientras gira: delante del usuario, un poco más grande la del lado lejano. */
+const ssbxCardAt = (poke: SSBXSprite) => ({
+	x: poke.x, y: poke.y + (poke.isFrontSprite ? 12 : 32), z: poke.behind(-30), scale: poke.isFrontSprite ? 1.05 : 0.86,
+});
+let ssbxDriveLoaded = false;
+/** (Las cuatro cajas, ya descargadas cuando sale al campo quien lo usa.) */
+function ssbxLoadDrive() {
+	if (ssbxDriveLoaded || typeof Image === 'undefined') return;
+	ssbxDriveLoaded = true;
+	for (const name of SSBX_TRIGGERS) new Image().src = SSBX_TRIGGER_IMG[name].url;
+}
+SSBX_MOVE_FX['drivecheck'] = (scene, poke, foe, { kwArgs }) => {
+	if (!scene.animating || !kwArgs.ssbxroll) return;
+	const rolls = String(kwArgs.ssbxroll).split(',').filter(r => SSBX_TRIGGER_IMG[r]);
+	const at = ssbxCardAt(poke);
+	const S = at.scale;
+	const FIRST = 280;
+	const STEP = 62;
+	const SPIN = STEP * 7;
+	const ROLL = SPIN + 470;
+	const END = FIRST + ROLL * rolls.length;
+	scene.backgroundEffect('#0b1a3d', END, 0.4);
+	const $card = scene.showEffect(SSBX_DRIVE_CARD, { ...at, xscale: 0.02, yscale: S, opacity: 0 }, { ...at, xscale: S, yscale: S, opacity: 1, time: FIRST - 40 },
+		'decel', undefined, SSBX_CARD_GLOW);
+	ssbxThen(scene, $card, SSBX_DRIVE_CARD, { ...at, opacity: 1 }, { time: END - FIRST + 200 }, 'linear');
+	const icon = { ...at, z: poke.behind(-31) };
+	for (let r = 0; r < rolls.length; r++) {
+		const start = FIRST + ROLL * r;
+		for (let i = 0; i < 7; i++) {
+			// Pasan de una a otra, subiendo un poco como en una ruleta.
+			const img = SSBX_TRIGGER_IMG[SSBX_TRIGGERS[(i + r) % 4]];
+			const t = start + i * STEP;
+			const $i = scene.showEffect(img, { ...icon, y: icon.y - 7, scale: S * 0.92, opacity: 0.85, time: t }, { ...icon, y: icon.y + 7, scale: S * 0.92, opacity: 0.85, time: t + STEP }, 'linear');
+			ssbxThen(scene, $i, img, icon, { opacity: 0, time: 1 }, 'linear');
+		}
+		const result = rolls[r];
+		const img = SSBX_TRIGGER_IMG[result];
+		const stop = start + SPIN;
+		const $r = scene.showEffect(img, { ...icon, scale: S * 1.7, opacity: 0.4, time: stop }, { ...icon, scale: S, opacity: 1, time: stop + 130 }, 'accel',
+			undefined, { filter: `drop-shadow(0 0 5px ${SSBX_TRIGGER_COLOR[result]})` });
+		ssbxThen(scene, $r, img, { ...icon, opacity: 1 }, { time: ROLL - SPIN - 170 }, 'linear');
+		if (r < rolls.length - 1) ssbxThen(scene, $r, img, { ...icon, opacity: 1 }, { scale: S * 0.6, opacity: 0, time: 40 }, 'linear');
+		else ssbxThen(scene, $r, img, { ...icon, opacity: 1 }, { time: 240 }, 'linear');
+		if (result === 'none') continue;
+		scene.showEffect(SSBX_TRIGGER_AURA[result], { ...at, scale: S * 0.5, opacity: 0.9, time: stop + 110 }, { ...at, scale: S * 2.6, opacity: 0, time: stop + 480 }, 'decel');
+		scene.showEffect('shine', { ...icon, scale: S * 0.3, opacity: 0.9, time: stop + 110 }, { ...icon, scale: S * 1.1, opacity: 0, time: stop + 420 }, 'decel');
+	}
+	scene.wait(END);
+};
+BattleMoveAnims['drivecheck'] = {
+	anim(scene, [attacker, defender]) {
+		ssbxEnsureStyle();
+		// Lo que ha salido (sin repetir); si no se sabe, la carta sola.
+		const rolls: string[] = (ssbxPokemonOf(scene, attacker) as any)?.ssbxDrive || [];
+		const icons = rolls.filter((r, i) => r !== 'none' && SSBX_TRIGGER_IMG[r] && rolls.indexOf(r) === i);
+		const critical = icons.includes('critical');
+		const color = icons[0] || 'stand';
+		const FLY = 230;
+		const HIT = 560;
+		const at = ssbxCardAt(attacker);
+		const S = at.scale;
+		const end = { x: defender.x, y: defender.y + 4, z: defender.behind(-8) };
+		const back = { x: at.x + (at.x - end.x) * 0.06, y: at.y + 14, z: at.z };
+		scene.backgroundEffect(critical ? 'linear-gradient(#1a1440, #8a6a10)' : '#0b1a3d', HIT + 450, 0.45);
+		const fly = (img: any, dx: number, k: number, css: JQuery.PlainObject) => {
+			const on = (p: { x: number, y: number, z: number }, scale: number) => ({ x: p.x + dx * scale, y: p.y, z: p.z, scale: scale * k, opacity: 1 });
+			const $e = scene.showEffect(img, on(at, S), { ...on(back, S * 1.08), time: FLY }, 'decel', undefined, css);
+			ssbxThen(scene, $e, img, on(back, S * 1.08), { ...on(end, 0.8), time: HIT - FLY }, 'accel');
+			ssbxThen(scene, $e, img, on(end, 0.8), { ...on(end, 1.5), opacity: 0, time: 260 }, 'decel');
+		};
+		for (let i = 1; i <= 5; i++) {
+			// Estela
+			const p = ssbxAlong(back, end, i / 6);
+			scene.showEffect(SSBX_DRIVE_CARD, { ...p, scale: S * (1 - i * 0.03), opacity: 0.45, time: FLY + (HIT - FLY) * Math.sqrt(i / 6) }, { ...p, scale: S * 0.7, opacity: 0, time: HIT + 90 + i * 25 }, 'linear');
+		}
+		fly(SSBX_DRIVE_CARD, 0, 1, SSBX_CARD_GLOW);
+		icons.forEach((r, i) => fly(SSBX_TRIGGER_IMG[r], icons.length > 1 ? (i ? 20 : -20) : 0, icons.length > 1 ? 0.62 : 1, {}));
+		attacker.delay(FLY - 60).anim({ z: attacker.behind(-14), time: 100 }, 'accel').anim({ z: attacker.z, time: 260 }, 'decel');
+		// Impacto
+		scene.backgroundEffect(critical ? '#ffe680' : '#ffffff', 180, critical ? 0.75 : 0.45, HIT - 15);
+		scene.showEffect('shine', { ...end, scale: 0.4, opacity: 1, time: HIT }, { ...end, scale: critical ? 3 : 1.8, opacity: 0, time: HIT + 420 }, 'decel');
+		(icons.length ? icons : [color]).forEach((r, i) => {
+			scene.showEffect(SSBX_TRIGGER_AURA[r], { ...end, scale: 0.4, opacity: 0.95, time: HIT + i * 110 }, { ...end, scale: critical ? 3.2 : 2.3, opacity: 0, time: HIT + 480 + i * 110 }, 'decel');
+		});
+		for (let i = 0; i < (critical ? 18 : 10); i++) {
+			// Trozos de carta
+			const a = i * 2.39996;
+			const far = 70 + (i * 37) % 60;
+			scene.showEffect(SSBX_ICE_SHARD, { ...end, scale: 0.32, opacity: 0.9, time: HIT }, {
+				x: end.x + Math.cos(a) * far, y: end.y + Math.sin(a) * far * 0.8, z: end.z, scale: 0.12, opacity: 0, time: HIT + 380 + (i % 4) * 50,
+			}, 'decel', undefined, { transform: `rotate(${(i * 53) % 360}deg)` });
+		}
+		if (critical) scene.showEffect('impact', { ...end, scale: 0.5, opacity: 1, time: HIT }, { ...end, scale: 2.4, opacity: 0, time: HIT + 300 }, 'decel');
+		ssbxShake(defender, HIT, critical ? 15 : 9);
+		scene.wait(HIT + 380);
+	},
+};
+
+// Gian - Viper Sting: un aguijón de agua con cola de serpiente que se clava en el rival, y del pinchazo gotea veneno.
+const SSBX_WATER_STING = ssbxImg(SVG_HEAD + 'viewBox="0 0 220 60" stroke-linejoin="round"><defs><linearGradient id="w">' +
+	'<stop offset="0" stop-color="#2f9df0" stop-opacity="0"/><stop offset=".35" stop-color="#2f9df0"/><stop offset=".75" stop-color="#6fd6ff"/>' +
+	'<stop offset="1" stop-color="#fff"/></linearGradient></defs>' +
+	'<path d="M4 30 C20 8 34 8 50 26 C64 42 78 44 94 30 C106 18 120 17 136 20 L216 30 L136 40 C122 44 112 46 98 42 C80 56 58 56 42 40 ' +
+	'C30 27 18 24 4 30 Z" fill="url(#w)" stroke="#0d5fb8" stroke-width="2.4"/>' +
+	'<path d="M52 33 C66 47 80 46 98 33 C110 25 124 25 206 30" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-opacity=".85"/>' +
+	'<path d="M128 14 L148 21 L132 23 Z M128 46 L148 39 L132 37 Z" fill="#bff0ff" stroke="#0d5fb8" stroke-width="1.8"/></svg>', 220, 60);
+const SSBX_VENOM_DROP = ssbxImg(SVG_HEAD + 'viewBox="0 0 20 28"><path d="M10 1 C14 9 19 14 19 19 A9 9 0 0 1 1 19 C1 14 6 9 10 1 Z" ' +
+	'fill="#a24be0" stroke="#4d1080" stroke-width="1.5"/><path d="M5 18 Q5 23 9 24" fill="none" stroke="#fff" stroke-width="2" ' +
+	'stroke-linecap="round"/></svg>', 20, 28);
+BattleMoveAnims['vipersting'] = {
+	anim(scene, [attacker, defender]) {
+		ssbxEnsureStyle();
+		const AIM = 380;
+		const HIT = 500;
+		const OUT = 690;
+		const from = { x: attacker.x, y: attacker.y + 8, z: attacker.behind(-10) };
+		const to = { x: defender.x, y: defender.y + 2, z: defender.z };
+		const css = { ...ssbxFacing(ssbxAngle(scene, from, to)), filter: 'drop-shadow(0 0 5px rgba(120,220,255,.9))' };
+		scene.backgroundEffect('linear-gradient(#04284f, #0b5f9e)', OUT + 300, 0.45);
+		// El agua se junta y forma el aguijón...
+		for (let i = 0; i < 12; i++) {
+			const a = i / 12 * 2 * Math.PI;
+			scene.showEffect(SSBX_WATER_DROP, { x: from.x + Math.cos(a) * 85, y: from.y + Math.sin(a) * 60, z: from.z, scale: 0.9, opacity: 0, time: i * 14 },
+				{ x: from.x, y: from.y, scale: 0.4, opacity: 1, time: 210 + i * 8 }, 'accel', 'fade');
+		}
+		const ready = { ...ssbxAlong(from, to, 0.06), scale: 0.72, opacity: 1 };
+		const cocked = { ...ssbxAlong(from, to, -0.05), scale: 0.76, opacity: 1 };
+		const stuck = { ...ssbxAlong(from, to, 0.86), scale: 0.78, opacity: 1 };
+		const deep = { ...ssbxAlong(from, to, 0.93), scale: 0.78, opacity: 1 };
+		const $sting = scene.showEffect(SSBX_WATER_STING, { ...ready, scale: 0.2, opacity: 0, time: 130 }, { ...ready, time: 280 }, 'decel', undefined, css);
+		ssbxThen(scene, $sting, SSBX_WATER_STING, ready, { ...cocked, time: AIM - 280 }, 'decel');
+		// ...se clava de golpe, aprieta y sale.
+		ssbxThen(scene, $sting, SSBX_WATER_STING, cocked, { ...stuck, time: HIT - AIM }, 'accel');
+		ssbxThen(scene, $sting, SSBX_WATER_STING, stuck, { ...deep, time: OUT - HIT }, 'decel');
+		ssbxThen(scene, $sting, SSBX_WATER_STING, deep, { ...ssbxAlong(from, to, 0.6), scale: 0.6, opacity: 0, time: 200 }, 'swing');
+		for (let i = 1; i <= 4; i++) {
+			const p = ssbxAlong(from, to, 0.86 * i / 5);
+			scene.showEffect(SSBX_WATER_STING, { ...p, scale: 0.7, opacity: 0.45, time: AIM + (HIT - AIM) * Math.sqrt(i / 5) }, { ...p, scale: 0.6, opacity: 0, time: HIT + 60 + i * 20 }, 'linear', undefined, css);
+		}
+		attacker.delay(AIM - 20).anim({ x: attacker.x, y: attacker.y, z: attacker.behind(-18), time: 110 }, 'accel').anim({ z: attacker.z, time: 280 }, 'decel');
+		// El pinchazo: anillo pequeño y salpicadura.
+		const prick = { x: to.x, y: to.y, z: defender.behind(-8) };
+		scene.backgroundEffect('#dff8ff', 110, 0.55, HIT - 10);
+		for (let i = 0; i < 3; i++) {
+			scene.showEffect(SSBX_WATER_RING, { ...prick, scale: 0.1, opacity: 1, time: HIT + i * 90 }, { ...prick, scale: 0.75 + i * 0.35, opacity: 0, time: HIT + 330 + i * 90 }, 'decel');
+		}
+		for (let i = 0; i < 14; i++) {
+			const a = i / 14 * 2 * Math.PI;
+			scene.showEffect(SSBX_WATER_DROP, { ...prick, scale: 0.8, opacity: 1, time: HIT }, {
+				x: prick.x + Math.cos(a) * (55 + i % 3 * 18), y: prick.y + Math.sin(a) * 45 + 10, z: prick.z, scale: 0.3, opacity: 0, time: HIT + 380 + (i % 3) * 40,
+			}, 'decel');
+		}
+		// Y el veneno que deja (Heal Block).
+		for (let i = 0; i < 5; i++) {
+			const dx = -14 + i * 7;
+			scene.showEffect(SSBX_VENOM_DROP, { ...prick, x: prick.x + dx, scale: 0.35, opacity: 0, time: OUT - 40 + i * 55 }, { ...prick, x: prick.x + dx, y: prick.y - 62, scale: 0.75, opacity: 1, time: OUT + 300 + i * 55 }, 'accel', 'fade');
+		}
+		ssbxShake(defender, HIT, 10);
+		scene.wait(OUT + 330);
 	},
 };

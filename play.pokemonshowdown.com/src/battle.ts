@@ -1591,7 +1591,8 @@ export class Battle {
 		if (fromeffect.id && kwArgs.from.startsWith("move:")) {
 			callerMoveForPressure = fromeffect as Dex.Move;
 		}
-		if (!fromeffect.id || callerMoveForPressure || fromeffect.id === 'pursuit') {
+		if (!fromeffect.id || callerMoveForPressure || fromeffect.id === 'pursuit' ||
+			(this.ssbx && fromeffect.id === 'drivecheck')) {
 			let moveName = move.name;
 			if (!callerMoveForPressure) {
 				const previousLine = this.stepQueue[this.currentStep - 1];

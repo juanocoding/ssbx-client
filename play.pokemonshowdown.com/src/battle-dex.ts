@@ -494,7 +494,7 @@ const SSBX_SPRITE_MARGIN: { [id: string]: { top: number, side: number } } = {
  * El tipo Luz de La Verdad (typechart.ts del servidor). Siniestro y Lucha le hacen x1/4: aquí x1/2, y el resto en
  * battle-tooltips.ts (la tabla solo llega a x1/2).
  */
-const SSBX_LIGHT_TAKEN: { [type: string]: number } = { Dark: 2, Fighting: 2, Fire: 2, Poison: 1, par: 3 };
+const SSBX_LIGHT_TAKEN: { [type: string]: number } = { Dark: 2, Fighting: 2, Fire: 2, Poison: 1, Psychic: 1, par: 3 };
 
 export const Dex = new class implements ModdedDex {
 	readonly Ability = Ability;
