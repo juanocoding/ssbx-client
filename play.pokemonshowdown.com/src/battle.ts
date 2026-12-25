@@ -1687,6 +1687,10 @@ export class Battle {
 		// SSB X: Te voy a robar (aura antes del ataque reforzado).
 		if (this.ssbx) SSBXFx.beforeMoveAnim(this, pokemon);
 		if (!kwArgs.spread) {
+			// SSB X: Espada de Yato (el tajo blanco al acabar la animación del ataque).
+			if (this.ssbx && !kwArgs.miss && SSBXFx.yatoSlash(this, pokemon, [target], () => {
+				this.scene.runMoveAnim(usedMove.id, [pokemon, target]);
+			})) return;
 			this.scene.runMoveAnim(usedMove.id, [pokemon, target]);
 			return;
 		}
@@ -1706,6 +1710,9 @@ export class Battle {
 			}
 		}
 
+		if (this.ssbx && kwArgs.spread !== '.' && SSBXFx.yatoSlash(this, pokemon, targets.slice(1), () => {
+			this.scene.runMoveAnim(usedMove.id, targets);
+		})) return;
 		this.scene.runMoveAnim(usedMove.id, targets);
 	}
 	cantUseMove(pokemon: Pokemon, effect: Dex.Effect, move: Dex.Move, kwArgs: KWArgs) {

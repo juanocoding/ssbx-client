@@ -478,16 +478,17 @@ function ssbxSprite(dir: string, name: string) {
  * Steelix, con una máscara de lucha libre), en todas sus versiones (2D, animado,
  * shiny y hembra), también en /fx/ssbx-sprites/. Solo en los combates de SSB X: en Time Machine son los normales.
  */
-const SSBX_RECOLORED = ['dustox', 'shaymin', 'steelix', 'sceptilemega', 'reuniclus'];
+const SSBX_RECOLORED = ['dustox', 'shaymin', 'steelix', 'sceptilemega', 'reuniclus', 'floatzel'];
 function ssbxRecolored(url: string) {
 	const m = /\/sprites\/((?:gen5|ani|gen5ani)(?:-back)?(?:-shiny)?\/[a-z-]+\.(?:png|gif))$/.exec(url);
-	return m ? `/fx/ssbx-sprites/${m[1]}?v4` : url; // (v4: al repintarlos, para que nadie vea el guardado en su navegador)
+	return m ? `/fx/ssbx-sprites/${m[1]}?v5` : url; // (v5: al repintarlos, para que nadie vea el guardado en su navegador)
 }
-/** Animadas con margen arriba y a los lados: antenas de radio de Dustox, rayos de Sceptile-Mega, espinas de roca de Shaymin. */
+/** Animadas con margen arriba y a los lados: antenas de radio de Dustox, rayos de Sceptile-Mega, espinas de roca de Shaymin, espadas de Floatzel. */
 const SSBX_SPRITE_MARGIN: { [id: string]: { top: number, side: number } } = {
 	dustox: { top: 14, side: 8 },
 	sceptilemega: { top: 16, side: 10 },
 	shaymin: { top: 12, side: 7 },
+	floatzel: { top: 14, side: 30 },
 };
 
 /**

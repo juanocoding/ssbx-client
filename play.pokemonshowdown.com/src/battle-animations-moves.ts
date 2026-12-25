@@ -39805,6 +39805,46 @@ export const SSBXFx = {
 			ssbxRobarAura(battle.scene, pokemon.sprite);
 		}
 	},
+	/**
+	 * Espada de Yato: hace la animación del ataque (`run`) y, cuando acaba, un tajo blanco en cada rival. Devuelve false
+	 * (sin hacer nada) si no toca: no tiene la habilidad, el ataque es a sí mismo o el combate va a velocidad rápida.
+	 */
+	yatoSlash(battle: any, pokemon: any, targets: any[], run: () => void) {
+		const scene = battle.scene;
+		if (!scene?.animating || !scene.$fx || scene.acceleration >= 3) return false;
+		if (toID(pokemon.effectiveAbility()) !== 'espadadeyato') return false;
+		const foes = targets.filter(t => t?.sprite && t !== pokemon && t.side !== pokemon.side);
+		if (!foes.length) return false;
+		// Lo que tarda el ataque: el final del último efecto que lanza, o lo que tarda el atacante en volver a su sitio.
+		let end = 450;
+		let own = 0;
+		const sprite = pokemon.sprite;
+		const { anim, delay } = sprite;
+		sprite.anim = (to: any, ...args: any[]) => {
+			own += to.time ?? 500;
+			return anim.call(sprite, to, ...args);
+		};
+		sprite.delay = (time: number) => {
+			own += time;
+			return delay.call(sprite, time);
+		};
+		const animate = scene.animateEffect;
+		scene.animateEffect = (...args: any[]) => {
+			const result = animate.apply(scene, args);
+			end = Math.max(end, args[3]?.time || 0);
+			return result;
+		};
+		try {
+			run();
+		} finally {
+			delete scene.animateEffect;
+			delete sprite.anim;
+			delete sprite.delay;
+		}
+		ssbxEnsureStyle();
+		for (const foe of foes) ssbxYatoSlash(scene, foe.sprite, Math.min(Math.max(end, own - 120), 2600) - scene.timeOffset);
+		return true;
+	},
 	/** Ya con el sprite nuevo (escondido): la bola de fuego / la esfera oscura estalla y aparece la nueva forma. */
 	formeReveal(scene: SSBXScene, poke: SSBXSprite, speciesid: string) {
 		ssbxEnsureStyle();
@@ -43734,3 +43774,32 @@ BattleMoveAnims['vipersting'] = {
 		scene.wait(OUT + 330);
 	},
 };
+
+// ZeusCTM! - Espada de Yato: un tajo blanco que cruza al rival de arriba abajo, se abre y se apaga.
+// (Cada dibujo enseña el tajo un poco más avanzado; el último es el tajo entero.)
+const SSBX_YATO_SLASH = [0.3, 0.62, 1].map(part => ssbxImg(
+	'<svg xmlns="http://www.w3.org/2000/svg" width="220" height="190" viewBox="0 0 220 190">' +
+	`<defs><clipPath id="c"><rect x="-140" y="-60" width="${280 * part}" height="120"/></clipPath>` +
+	'<filter id="g" x="-30%" y="-80%" width="160%" height="260%"><feGaussianBlur stdDeviation="5"/></filter></defs>' +
+	'<g transform="translate(110 95) rotate(140)"><g clip-path="url(#c)">' +
+	'<path d="M-122 6Q0 -40 122 -4Q0 -8 -122 6Z" fill="#9fd4ff" opacity=".85" filter="url(#g)"/>' +
+	'<path d="M-122 6Q0 -36 122 -4Q0 -10 -122 6Z" fill="#fff" stroke="#1b1b26" stroke-width="1.6"/>' +
+	'<path d="M-96 17Q-10 -9 78 5Q-10 0 -96 17Z" fill="#fff" opacity=".9"/>' +
+	'</g></g></svg>', 220, 190));
+function ssbxYatoSlash(scene: SSBXScene, target: SSBXSprite, start: number) {
+	const at = { x: target.x, y: target.y, z: target.behind(-12) };
+	scene.showEffect(SSBX_YATO_SLASH[0], { ...at, scale: 0.68, opacity: 1, time: start }, { ...at, opacity: 1, time: start + 45 }, 'linear');
+	scene.showEffect(SSBX_YATO_SLASH[1], { ...at, scale: 0.68, opacity: 1, time: start + 45 }, { ...at, opacity: 1, time: start + 90 }, 'linear');
+	scene.showEffect(SSBX_YATO_SLASH[2], { ...at, scale: 0.68, opacity: 1, time: start + 90 }, { ...at, scale: 0.74, opacity: 1, time: start + 300 }, 'decel', 'fade');
+	scene.backgroundEffect('#ffffff', 90, 0.45, start + 80);
+	// Chispas blancas que saltan a los dos lados del corte.
+	for (let i = 0; i < 10; i++) {
+		const along = (i / 9 - 0.5) * 130;
+		const out = (i % 2 ? 1 : -1) * (22 + i % 3 * 12);
+		const x = at.x + along * 0.77;
+		const y = at.y + along * 0.64;
+		scene.showEffect('wisp', { x, y, z: at.z, scale: 0.16, opacity: 1, time: start + 90 }, {
+			x: x - out * 0.64, y: y + out * 0.77, scale: 0.03, opacity: 0, time: start + 340 + i % 3 * 40,
+		}, 'decel');
+	}
+}
