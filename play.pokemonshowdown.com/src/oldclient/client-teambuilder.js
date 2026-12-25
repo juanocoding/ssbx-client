@@ -1238,6 +1238,10 @@
 					var btnClass = 'button' + (!this.curSetList.length || app.isDisconnected ? ' disabled' : '');
 					buf += ' <button name="validate" class="' + btnClass + '"><i class="fa fa-check"></i> Validate</button></li>';
 				}
+				if (this.curTeam.format.includes('ssbx')) {
+					this.loadSSBXTiers();
+					buf += '<li class="ssbx-points">' + this.ssbxPointsHTML() + '</li>';
+				}
 				if (!this.curSetList.length) {
 					buf += '<li><em>you have no pokemon lol</em></li>';
 				}
@@ -1985,6 +1989,7 @@
 			buf += '<div class="teambar">';
 			buf += this.renderTeambar();
 			buf += '</div>';
+			if (this.curTeam.format.includes('ssbx')) this.loadSSBXTiers();
 
 			// pokemon
 			buf += '<div class="teamchartbox individual">';
@@ -2052,6 +2057,9 @@
 			}
 			if (this.curSetList.length < this.curTeam.capacity && !isAdd) {
 				buf += '<button name="addPokemon"><i class="fa fa-plus"></i></button> ';
+			}
+			if (this.curTeam.format.includes('ssbx')) {
+				buf += '<span class="ssbx-points-total" title="Puntos del equipo"><strong>' + this.ssbxTeamPoints().total + '</strong> pts</span>';
 			}
 			return buf;
 		},
@@ -3657,6 +3665,60 @@
 			if (this.curTeam.format.includes('ssbx')) this.fillSSBXSet(set, species);
 			this.updateSetTop();
 			if (selectNext) this.$(set.item || !this.$('input[name=item]').length ? (this.$('input[name=ability]').length ? 'input[name=ability]' : 'input[name=move1]') : 'input[name=item]').select();
+		},
+
+		/*
+		 * SSB X: puntos del equipo. Cada Pokémon vale lo que su tier en el Viability Ranking (S 10, A+ 9... D 0) y los que
+		 * no están rankeados, 0. Los tiers son los de La cocina en ese momento (los da el servidor); hasta que contesta, los
+		 * de la última sincronización.
+		 */
+		ssbxTiers: null,
+		ssbxTiersAt: 0,
+		loadSSBXTiers: function () {
+			if (app.isDisconnected || Date.now() - this.ssbxTiersAt < 60 * 1000) return;
+			this.ssbxTiersAt = Date.now();
+			app.off('response:ssbxtiers', null, this);
+			app.on('response:ssbxtiers', function (tiers) {
+				if (!tiers) return;
+				this.ssbxTiers = tiers;
+				if (!this.curTeam || !this.curTeam.format.includes('ssbx')) return;
+				this.$('.ssbx-points').html(this.ssbxPointsHTML());
+				this.$('.ssbx-points-total strong').text(this.ssbxTeamPoints().total);
+			}, this);
+			app.send('/cmd ssbxtiers');
+		},
+		ssbxTeamPoints: function () {
+			var order = ['D', 'C-', 'C', 'C+', 'B-', 'B', 'B+', 'A-', 'A', 'A+', 'S'];
+			var dex = this.curTeam.dex;
+			var tiers = this.ssbxTiers;
+			if (!tiers) {
+				tiers = {};
+				var table = window.BattleTeambuilderTable && BattleTeambuilderTable['gen9ssbx'];
+				var sets = table && table.sets || [];
+				for (var i = 0; i < sets.length; i++) {
+					if (sets[i].approved && sets[i].tier) tiers[dex.species.get(sets[i].species).id] = sets[i].tier;
+				}
+			}
+			var out = { total: 0, mons: [] };
+			for (var j = 0; j < this.curSetList.length; j++) {
+				var set = this.curSetList[j];
+				if (!set.species) continue;
+				var tier = tiers[dex.species.get(set.species).id];
+				var points = Math.max(0, order.indexOf(tier));
+				out.total += points;
+				out.mons.push({ set: set, tier: order.indexOf(tier) >= 0 ? tier : '', points: points });
+			}
+			return out;
+		},
+		ssbxPointsHTML: function () {
+			var team = this.ssbxTeamPoints();
+			var buf = '<strong class="ssbx-points-sum">' + team.total + (team.total === 1 ? ' punto' : ' puntos') + '</strong>';
+			for (var i = 0; i < team.mons.length; i++) {
+				var mon = team.mons[i];
+				buf += '<span class="ssbx-points-mon" title="' + BattleLog.escapeHTML(mon.set.species + ': ' + (mon.tier ? 'tier ' + mon.tier : 'sin rankear')) + '">';
+				buf += '<span class="picon" style="' + Dex.getPokemonIcon(mon.set) + '"></span>' + (mon.tier ? mon.tier + ' · ' : '') + mon.points + '</span>';
+			}
+			return buf;
 		},
 
 		/** SSB X: rellena el set aprobado de La cocina para esa especie (en los slashes, la primera opción). */

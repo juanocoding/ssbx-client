@@ -474,14 +474,16 @@ function ssbxSprite(dir: string, name: string) {
 	return `/fx/ssbx-sprites/${dir}/${name}.png`;
 }
 /**
- * SSB X: sets con el tipo cambiado cuyo sprite lleva los colores del tipo nuevo (Sceptile-Mega, con rayos en la cabeza;
- * Steelix, con una máscara de lucha libre), en todas sus versiones (2D, animado,
- * shiny y hembra), también en /fx/ssbx-sprites/. Solo en los combates de SSB X: en Time Machine son los normales.
+ * SSB X: sets con el sprite cambiado en todas sus versiones (2D, animado, shiny y hembra), también en /fx/ssbx-sprites/.
+ * Unos llevan los colores del tipo nuevo (Sceptile-Mega, con rayos en la cabeza; Steelix, con una máscara de lucha libre)
+ * y otros enseñan la stat que más les sube: Slowbro-Mega vuela tumbado (velocidad), Banette-Mega no cabe en su capa (PS)
+ * y Brute Bonnet corre con cuatro patas de araña (velocidad). Solo en los combates y el teambuilder de SSB X: en Time
+ * Machine son los normales.
  */
-const SSBX_RECOLORED = ['dustox', 'shaymin', 'steelix', 'sceptilemega', 'reuniclus', 'floatzel'];
+const SSBX_RECOLORED = ['dustox', 'shaymin', 'steelix', 'sceptilemega', 'reuniclus', 'floatzel', 'slowbromega', 'banettemega', 'brutebonnet'];
 function ssbxRecolored(url: string) {
 	const m = /\/sprites\/((?:gen5|ani|gen5ani)(?:-back)?(?:-shiny)?\/[a-z-]+\.(?:png|gif))$/.exec(url);
-	return m ? `/fx/ssbx-sprites/${m[1]}?v5` : url; // (v5: al repintarlos, para que nadie vea el guardado en su navegador)
+	return m ? `/fx/ssbx-sprites/${m[1]}?v6` : url; // (v5: al repintarlos, para que nadie vea el guardado en su navegador)
 }
 /** Animadas con margen arriba y a los lados: antenas de radio de Dustox, rayos de Sceptile-Mega, espinas de roca de Shaymin, espadas de Floatzel. */
 const SSBX_SPRITE_MARGIN: { [id: string]: { top: number, side: number } } = {
@@ -489,6 +491,9 @@ const SSBX_SPRITE_MARGIN: { [id: string]: { top: number, side: number } } = {
 	sceptilemega: { top: 16, side: 10 },
 	shaymin: { top: 12, side: 7 },
 	floatzel: { top: 14, side: 30 },
+	slowbromega: { top: 12, side: 34 },
+	banettemega: { top: 14, side: 18 },
+	brutebonnet: { top: 20, side: 12 },
 };
 
 /**
@@ -1249,6 +1254,10 @@ export const Dex = new class implements ModdedDex {
 			y: -3,
 		};
 		if (pokemon.shiny) spriteData.shiny = true;
+		// SSB X: los sprites cambiados, también en el teambuilder (el 2D, que es el que hay de todos).
+		if (dex.modid === 'gen9ssbx' as ID && SSBX_RECOLORED.includes(species.id)) {
+			return { ...spriteData, spriteDir: 'sprites/gen5', x: 10, y: 5, pixelated: true };
+		}
 		if (dex.modid === 'gen7letsgo') gen = 8;
 		if (Dex.prefs('nopastgens')) gen = 9;
 		if (Dex.prefs('bwgfx') && gen > 5) gen = 5;
@@ -1300,8 +1309,11 @@ export const Dex = new class implements ModdedDex {
 		const data = this.getTeambuilderSpriteData(pokemon, dex);
 		const shiny = (data.shiny ? '-shiny' : '');
 		const resize = (data.h ? `background-size:${data.h}px` : '');
-		const url = ssbxSprite(data.spriteDir.replace('sprites/', '') + shiny, data.spriteid) ||
+		let url = ssbxSprite(data.spriteDir.replace('sprites/', '') + shiny, data.spriteid) ||
 			`${Dex.resourcePrefix}${data.spriteDir}${shiny}/${data.spriteid}.png`;
+		if (dex?.modid === 'gen9ssbx' as ID && SSBX_RECOLORED.includes(Dex.species.get(pokemon.species || pokemon).id)) {
+			url = ssbxRecolored(url);
+		}
 		return `background-image:url(${url});background-position:${data.x + xOffset}px ${data.y + yOffset}px;background-repeat:no-repeat;${resize}`;
 	}
 

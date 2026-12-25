@@ -408,3 +408,40 @@ html.dark body .menugroup .button.disabled:hover {
 	background: #44444c;
 	background-clip: padding-box;
 }
+
+/* ---------- Teambuilder: puntos del equipo ---------- */
+.teamchart li.ssbx-points {
+	padding: 0 0 8px;
+}
+.ssbx-points-sum {
+	display: inline-block;
+	margin-right: 8px;
+	font-size: 12pt;
+	vertical-align: middle;
+}
+.ssbx-points-mon {
+	display: inline-block;
+	margin: 0 4px 4px 0;
+	padding: 0 9px 0 3px;
+	border: 1px solid #aaaaaa;
+	border-radius: 99px;
+	font-size: 9pt;
+	line-height: 28px;
+	white-space: nowrap;
+}
+.ssbx-points-mon .picon {
+	display: inline-block;
+	margin-top: -4px;
+	vertical-align: middle;
+}
+.dark .ssbx-points-mon {
+	background: var(--sx-panel-2);
+	border-color: var(--sx-border);
+}
+.ssbx-points-total {
+	position: absolute;
+	top: 47px;
+	left: 54px;
+	line-height: 20px;
+	white-space: nowrap;
+}
