@@ -443,6 +443,8 @@ export interface SpriteData {
 	url?: string;
 	rawHTML?: string;
 	pixelated?: boolean;
+	/** SSB X: sprite 2D sin versión animada; se mueve con CSS (ver spriteClass). */
+	quieto?: boolean;
 	isFrontSprite?: boolean;
 	cryurl?: string;
 	shiny?: boolean;
@@ -481,6 +483,8 @@ function ssbxSprite(dir: string, name: string) {
  * Machine son los normales.
  */
 const SSBX_RECOLORED = ['dustox', 'shaymin', 'steelix', 'sceptilemega', 'reuniclus', 'floatzel', 'slowbromega', 'banettemega', 'brutebonnet'];
+/** De los cambiados, los que tienen animación 2D propia (gen5ani) aunque Showdown no tenga ninguna. */
+const SSBX_ANIMATED_2D = ['slowbromega', 'brutebonnet'];
 function ssbxRecolored(url: string) {
 	const m = /\/sprites\/((?:gen5|ani|gen5ani)(?:-back)?(?:-shiny)?\/[a-z-]+\.(?:png|gif))$/.exec(url);
 	return m ? `/fx/ssbx-sprites/${m[1]}?v7` : url; // (v7: al repintarlos, para que nadie vea el guardado en su navegador)
@@ -1005,6 +1009,7 @@ export const Dex = new class implements ModdedDex {
 			y: 0,
 			url: Dex.resourcePrefix + 'sprites/',
 			pixelated: true,
+			quieto: false,
 			isFrontSprite: false,
 			cryurl: '',
 			shiny: options.shiny,
@@ -1119,7 +1124,10 @@ export const Dex = new class implements ModdedDex {
 		if (!animatedSprite) {
 			// There is no entry or enough data in pokedex-mini.js
 			// Handle these in case-by-case basis; either using BW sprites or matching the played gen.
-			dir = (baseDir || 'gen5') + dir;
+			const anima = !Dex.prefs('noanim') && !Dex.prefs('nogif') && spriteData.gen >= 5 && species.exists;
+			const propia = anima && ssbx && SSBX_ANIMATED_2D.includes(species.id);
+			spriteData.quieto = anima && !propia;
+			dir = (baseDir || 'gen5') + (propia ? 'ani' : '') + dir;
 
 			// Gender differences don't exist prior to Gen 4,
 			// so there are no sprites for it
@@ -1127,7 +1135,7 @@ export const Dex = new class implements ModdedDex {
 				name += '-f';
 			}
 
-			spriteData.url = ssbxSprite(dir, name) || spriteData.url + dir + '/' + name + '.png';
+			spriteData.url = ssbxSprite(dir, name) || spriteData.url + dir + '/' + name + (propia ? '.gif' : '.png');
 		}
 
 		if (ssbx && SSBX_RECOLORED.includes(species.id)) spriteData.url = ssbxRecolored(spriteData.url);
