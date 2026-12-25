@@ -114,6 +114,7 @@ const SSBX_FIELD_TEXT: { [id: string]: { [field: string]: string } } = {
 		start: "  The battlefield froze over in an ice age!",
 		upkeep: "  The ice age keeps the battlefield frozen.",
 		end: "  The ice age thawed!",
+		block: "  The ice age did not thaw at all!",
 	},
 	extremehumidity: {
 		start: "  An extreme humidity soaked the battlefield!",
