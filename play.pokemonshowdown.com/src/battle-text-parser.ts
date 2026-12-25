@@ -61,7 +61,20 @@ const SSBX_ACTIVATE_TEXT: { [id: string]: string } = {
 	drivestand: "Stand Trigger! Its next move will have +3 priority!",
 	drivenone: "But no trigger showed up...",
 	pride: "{POKEMON}'s pride won't let it be healed by others!",
-	truthcure: "The light of truth cured {POKEMON}'s team!",
+	verdad: "The light of truth descended upon {POKEMON}!",
+	ejecutor: "{POKEMON} sharpened its blade! Triple Ejecutor's power rose to 150!",
+	nahtwice: "{POKEMON} can't endure twice in a row!",
+	nahendure: "{POKEMON} hung on with 1 HP!",
+	aguapurificadora: "A pure waterfall washed over {POKEMON}!",
+	envido: "\u00A1Falta envido! {POKEMON} pulled the lever!",
+	envidonone: "It rolled {EFFECT}... Nothing happened!",
+	envidodrop: "It rolled {EFFECT}! Two of {TARGET}'s stats are going down!",
+	envidowish: "It rolled {EFFECT}! {POKEMON} made a wish!",
+	envidowishbell: "It rolled {EFFECT}! {POKEMON} made a wish and rang a healing bell!",
+	envidofail: "It rolled {EFFECT}! But there was already a wish on the way!",
+	envidobell: "The healing bell cured {POKEMON}!",
+	worryhide: "{POKEMON} vanished! Moves can't touch it, but it hits half as hard!",
+	worryshow: "{POKEMON} became visible again!",
 	tesiscut: "{POKEMON}'s thesis overwhelmed {TARGET}! It lost a quarter of its HP!",
 	tesispp: "{POKEMON} finished its thesis! Its moves no longer use PP!",
 	angelsong: "An angelic song healed {POKEMON}'s team!",
@@ -1125,6 +1138,8 @@ export class BattleTextParser {
 			let [, pokemon, effect, arg3] = args;
 			const line1 = this.maybeAbility(effect, pokemon) || this.maybeAbility(kwArgs.from, kwArgs.of || pokemon);
 			let id = BattleTextParser.effectId(effect);
+			// SSB X: Soul Drain es un Leech Seed con fantasmas.
+			if (kwArgs.ssbxsouls) return line1 + this.render('{POKEMON} is haunted by little ghosts!', { POKEMON: this.pokemon(pokemon) }) + '\n';
 			if (id === 'typechange') {
 				const template = this.template('typeChange', kwArgs.from);
 				return line1 + this.render(template, {
@@ -1377,6 +1392,7 @@ export class BattleTextParser {
 			const line1 = this.maybeAbility(effect, kwArgs.of || pokemon) ||
 				this.maybeAbility(kwArgs.from, kwArgs.of || pokemon);
 			let id = BattleTextParser.effectId(effect);
+			if (id === 'nahidwin') return line1 + this.render("{POKEMON}: \"Nah, I'd win.\"", { POKEMON: this.pokemon(pokemon) }) + '\n';
 			if (id === 'instruct') {
 				const template = this.template('activate', effect);
 				return line1 + this.render(template, {
@@ -1573,6 +1589,7 @@ export class BattleTextParser {
 			const line1 = this.maybeAbility(kwArgs.from, kwArgs.of || pokemon);
 			const id = BattleTextParser.effectId(kwArgs.from);
 			// SSB X: daño del estado Maldito (Moonstare).
+			if (kwArgs.ssbxsouls) return this.render("{POKEMON}'s energy is drained by the ghosts!", { POKEMON: this.pokemon(pokemon) });
 			if (id === 'mal') return this.render('{POKEMON} is tormented by the curse!', { POKEMON: this.pokemon(pokemon) });
 			if (template) {
 				return line1 + this.render(template, { POKEMON: this.pokemon(pokemon) });

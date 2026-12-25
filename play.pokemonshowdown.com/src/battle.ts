@@ -80,6 +80,8 @@ export class Pokemon implements PokemonDetails, PokemonHealth {
 
 	ssbxMote = '';
 	ssbxTipos: string[] | null = null;
+	/** SSB X: su Leech Seed es el de Soul Drain (fantasmas en vez de semillas). */
+	ssbxSouls = false;
 	side: Side;
 	slot = 0;
 
@@ -770,7 +772,8 @@ export class Side {
 		case 'gmaxvolcalith':
 		case 'gmaxvinelash':
 		case 'gmaxcannonade':
-			this.sideConditions[condition] = [effect.name, 1, 4, 0];
+			// (SSB X: con Falta Envido y Truco, G-Max Cannonade dura 7)
+			this.sideConditions[condition] = [effect.name, 1, 4, this.battle.ssbx && condition === 'gmaxcannonade' ? 7 : 0];
 			break;
 		case 'grasspledge':
 			// (SSB X: los de Doble Voto duran 5)
@@ -1849,7 +1852,8 @@ export class Battle {
 					this.scene.runStatusAnim('confusedselfhit' as ID, [poke]);
 					break;
 				case 'leechseed':
-					this.scene.runOtherAnim('leech' as ID, [ofpoke!, poke]);
+					if (poke.ssbxSouls) kwArgs.ssbxsouls = '.';
+					this.scene.runOtherAnim((poke.ssbxSouls ? 'ssbxsouls' : 'leech') as ID, [ofpoke!, poke]);
 					break;
 				case 'bind':
 				case 'wrap':
@@ -2751,6 +2755,7 @@ export class Battle {
 				}
 				break;
 			case 'leechseed':
+				poke.ssbxSouls = !!kwArgs.ssbxsouls;
 				this.scene.updateStatbar(poke);
 				break;
 			case 'healblock':
@@ -3009,6 +3014,7 @@ export class Battle {
 			case 'protect':
 				this.scene.resultAnim(poke, 'Protected', 'good');
 				break;
+			case 'nahidwin': // SSB X
 			case 'endure':
 				this.scene.resultAnim(poke, 'Enduring', 'good');
 				break;

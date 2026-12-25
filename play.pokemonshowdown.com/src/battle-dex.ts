@@ -443,8 +443,6 @@ export interface SpriteData {
 	url?: string;
 	rawHTML?: string;
 	pixelated?: boolean;
-	/** SSB X: sprite 2D sin versión animada; se mueve con CSS (ver spriteClass). */
-	quieto?: boolean;
 	isFrontSprite?: boolean;
 	cryurl?: string;
 	shiny?: boolean;
@@ -460,19 +458,11 @@ export interface TeambuilderSpriteData {
 	pixelated?: boolean;
 }
 
-/**
- * SSB X: sprites 2D (estilo gen 5) que Showdown aún no tiene, en /fx/ssbx-sprites/. De los primeros solo falta el de
- * espaldas; de los segundos, los dos.
- */
-const SSBX_BACK_SPRITES = ['absol-megaz', 'baxcalibur-mega', 'garchomp-megaz', 'golisopod-mega', 'lucario-megaz'];
-const SSBX_SPRITES = [
-	'barbaracle-mega', 'darkrai-mega', 'dragalge-mega', 'eelektross-mega', 'falinks-mega', 'magearna-mega',
-	'magearna-originalmega', 'malamar-mega', 'pyroar-mega', 'raichu-megax', 'raichu-megay', 'rockruff-dusk', 'scolipede-mega',
-	'scrafty-mega', 'staraptor-mega', 'zeraora-mega', 'zygarde-mega',
-];
+/** SSB X: sprites 2D (estilo gen 5) que Showdown aún no tiene, en /fx/ssbx-sprites/. */
+const SSBX_SPRITES = ['rockruff-dusk'];
 function ssbxSprite(dir: string, name: string) {
 	if (!dir.startsWith('gen5') || dir.startsWith('gen5ani')) return '';
-	if (!SSBX_SPRITES.includes(name) && !(dir.includes('-back') && SSBX_BACK_SPRITES.includes(name))) return '';
+	if (!SSBX_SPRITES.includes(name)) return '';
 	return `/fx/ssbx-sprites/${dir}/${name}.png`;
 }
 /**
@@ -483,8 +473,28 @@ function ssbxSprite(dir: string, name: string) {
  * Machine son los normales.
  */
 const SSBX_RECOLORED = ['dustox', 'shaymin', 'steelix', 'sceptilemega', 'reuniclus', 'floatzel', 'slowbromega', 'banettemega', 'brutebonnet'];
-/** De los cambiados, los que tienen animación 2D propia (gen5ani) aunque Showdown no tenga ninguna. */
+/** De los cambiados, los que tienen animación 2D propia (gen5ani) con las medidas de los sprites quietos. */
 const SSBX_ANIMATED_2D = ['slowbromega', 'brutebonnet'];
+/** De los cambiados, los que no siguen la animación 2D de Showdown: usan la propia (los de arriba) o su sprite quieto. */
+const SSBX_NO_BW: { [id: string]: string[] } = {
+	slowbromega: ['front', 'back'],
+	brutebonnet: ['front', 'back'],
+	sceptilemega: ['front', 'back'],
+	banettemega: ['back'],
+};
+/** Showdown subió su animación 3D sin la shiny (25-12-2026): de shiny se usa la animación 2D y, si no hay, la normal. */
+const SSBX_NO_3D_SHINY = (
+	'pikachuoriginal,pikachuhoenn,pikachusinnoh,pikachuunova,pikachukalos,pikachualola,pikachustarter,' +
+	'raichumegax,raichumegay,eeveestarter,chimechomega,absolmegaz,staraptormega,garchompmegaz,lucariomegaz,' +
+	'dialgaorigin,palkiaorigin,heatranmega,darkraimega,excadrillmega,scolipedemega,scraftymega,eelektrossmega,' +
+	'chandeluremega,golurkmega,chesnaughtmega,delphoxmega,greninjamega,pyroarmega,floettemega,meowsticmmega,' +
+	'meowsticfmega,malamarmega,barbaraclemega,dragalgemega,hawluchamega,zygardemega,crabominablemega,' +
+	'golisopodmega,drampamega,magearnamega,magearnaoriginalmega,zeraoramega,falinksmega,scovillainmega,' +
+	'glimmoramega,tatsugiricurlymega,tatsugiridroopymega,tatsugiristretchymega,irontreads,ironbundle,ironhands,' +
+	'ironjugulis,ironmoth,ironthorns,baxcaliburmega,ironvaliant,miraidon,ironleaves,ogerpon,ogerponwellspring,' +
+	'ogerponhearthflame,ogerponcornerstone,ogerpontealtera,ogerponwellspringtera,ogerponhearthflametera,' +
+	'ogerponcornerstonetera,ironboulder,ironcrown,pecharunt'
+).split(',');
 function ssbxRecolored(url: string) {
 	const m = /\/sprites\/((?:gen5|ani|gen5ani)(?:-back)?(?:-shiny)?\/[a-z-]+\.(?:png|gif))$/.exec(url);
 	return m ? `/fx/ssbx-sprites/${m[1]}?v7` : url; // (v7: al repintarlos, para que nadie vea el guardado en su navegador)
@@ -1009,7 +1019,6 @@ export const Dex = new class implements ModdedDex {
 			y: 0,
 			url: Dex.resourcePrefix + 'sprites/',
 			pixelated: true,
-			quieto: false,
 			isFrontSprite: false,
 			cryurl: '',
 			shiny: options.shiny,
@@ -1109,6 +1118,11 @@ export const Dex = new class implements ModdedDex {
 			}
 			for (const [animationData, animDir] of animationArray) {
 				if (!animationData) continue;
+				if (ssbx && animDir && SSBX_NO_BW[species.id]?.includes(facing)) continue;
+				if (options.shiny && !animDir && SSBX_NO_3D_SHINY.includes(speciesid)) {
+					if (window.BattlePokemonSpritesBW?.[speciesid]) continue;
+					dir = dir.replace('-shiny', '');
+				}
 				if (animationData[facing + 'f'] && options.gender === 'F') facing += 'f';
 				if (!animationData[facing]) continue;
 				if (facing.endsWith('f')) name += '-f';
@@ -1124,9 +1138,7 @@ export const Dex = new class implements ModdedDex {
 		if (!animatedSprite) {
 			// There is no entry or enough data in pokedex-mini.js
 			// Handle these in case-by-case basis; either using BW sprites or matching the played gen.
-			const anima = !Dex.prefs('noanim') && !Dex.prefs('nogif') && spriteData.gen >= 5 && species.exists;
-			const propia = anima && ssbx && SSBX_ANIMATED_2D.includes(species.id);
-			spriteData.quieto = anima && !propia;
+			const propia = ssbx && SSBX_ANIMATED_2D.includes(species.id) && !Dex.prefs('noanim') && !Dex.prefs('nogif') && spriteData.gen >= 5;
 			dir = (baseDir || 'gen5') + (propia ? 'ani' : '') + dir;
 
 			// Gender differences don't exist prior to Gen 4,

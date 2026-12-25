@@ -1316,7 +1316,7 @@
 			var buf = '<div class="ssbx-set"><div class="ssbx-set-nombre"><strong>' + esc(set.name) + '</strong> <small>' + esc(set.species) +
 				(poke.fainted ? ' · debilitado' : '') + '</small>';
 			if (set.item) {
-				buf += '<span class="ssbx-set-objeto"><span class="itemicon" style="' + Dex.getItemIcon(set.item) + '"></span>' + esc(set.item) + '</span>';
+				buf += '<span class="ssbx-set-objeto"><span class="itemicon" style="' + Dex.getItemIcon(set.items ? set.items[0] : set.item) + '"></span>' + esc((set.items || [set.item]).join(' / ')) + '</span>';
 			}
 			buf += '</div><dl>';
 			buf += '<dt>Habilidad</dt><dd>' + abilities.map(function (name) {

@@ -2059,6 +2059,7 @@ export class BattleTooltips {
 			if (move.id === 'dragonbreak' && pokemonTypes[0] && pokemonTypes[0] !== '???') moveType = pokemonTypes[0];
 			if (allowTypeOverride && category !== 'Status' && !move.isZ && !move.id.startsWith('hiddenpower')) {
 				if (moveType === 'Normal' && value.abilityModify(0, 'Arctic Resilience')) moveType = 'Ice';
+				if (moveType === 'Fairy' && value.abilityModify(0, 'La Verdad')) moveType = 'Light' as Dex.TypeName;
 				if (moveType === 'Water' && this.battle.weather === 'iceage') moveType = 'Ice';
 			}
 		}

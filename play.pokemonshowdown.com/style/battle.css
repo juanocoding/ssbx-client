@@ -1403,20 +1403,3 @@ License: GPLv2
 	.ssbx-vs * { animation-duration: 0.01s !important; animation-delay: 0s !important; }
 	.ssbx-vs-flash { display: none; }
 }
-
-/* SSB X: sprites 2D sin versión animada (de 6ª generación en adelante, megas...). Respiran apoyados en los pies. */
-.ssbx-respira {
-	transform-origin: 50% 92%;
-	animation: ssbx-respira 2s ease-in-out infinite;
-}
-.ssbx-respira-detras {
-	animation-duration: 2.3s;
-	animation-delay: -0.9s;
-}
-@keyframes ssbx-respira {
-	0%, 100% { transform: scaleY(1); }
-	50% { transform: scaleY(0.955); }
-}
-@media (prefers-reduced-motion: reduce) {
-	.ssbx-respira { animation: none; }
-}

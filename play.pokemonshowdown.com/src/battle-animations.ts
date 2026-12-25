@@ -1936,13 +1936,6 @@ interface InitScenePos {
 	display?: string;
 }
 
-/** Clases de la imagen de un sprite. Los 2D sin versión animada suben y bajan un poco, como los de Blanco y Negro. */
-function spriteClass(sp: SpriteData) {
-	const clases = [sp.pixelated && 'pixelated', sp.quieto && 'ssbx-respira', sp.quieto && !sp.isFrontSprite && 'ssbx-respira-detras'];
-	const clase = clases.filter(Boolean).join(' ');
-	return clase && ` class="${clase}"`;
-}
-
 export class Sprite {
 	scene: BattleScene;
 	$el: JQuery = null!;
@@ -1956,7 +1949,7 @@ export class Sprite {
 		if (spriteData) {
 			sp = spriteData;
 			let rawHTML = sp.rawHTML ||
-				`<img src="${sp.url!}" style="display:none;position:absolute"${spriteClass(sp)} />`;
+				`<img src="${sp.url!}" style="display:none;position:absolute"${sp.pixelated ? ' class="pixelated"' : ''} />`;
 			this.$el = $(rawHTML);
 		} else {
 			sp = {
@@ -2019,6 +2012,9 @@ export class PokemonSprite extends Sprite {
 		papacaliente: ['Hot Potato', 'bad'], // SSB X
 		soullink: ['Soul Linked', 'bad'], // SSB X
 		ssbxvolcanic: ['Resists Water', 'good'], // SSB X
+		ssbxejecutor: ['Triple Ejecutor: 150', 'good'], // SSB X
+		ssbxsouls: ['Soul Drain', 'bad'], // SSB X
+		nahidwin: ["Nah, I'd win", 'good'], // SSB X
 		confusion: ['Confused', 'bad'],
 		healblock: ['Heal Block', 'bad'],
 		yawn: ['Drowsy', 'bad'],
@@ -2211,7 +2207,6 @@ export class PokemonSprite extends Sprite {
 
 		const $el = this.isSubActive ? this.$sub! : this.$el;
 		$el.attr('src', sp.url!);
-		if (!this.isSubActive) $el.toggleClass('ssbx-respira', !!sp.quieto);
 		$el.css(this.scene.pos({
 			x: this.x,
 			y: this.y,
@@ -2227,7 +2222,7 @@ export class PokemonSprite extends Sprite {
 			mod: this.scene.mod,
 		});
 		this.subsp = subsp;
-		this.$sub = $('<img src="' + subsp.url + '" style="display:block;opacity:0;position:absolute"' + spriteClass(subsp) + ' />');
+		this.$sub = $('<img src="' + subsp.url + '" style="display:block;opacity:0;position:absolute"' + (subsp.pixelated ? ' class="pixelated"' : '') + ' />');
 		this.scene.$spritesFront[+this.isFrontSprite].append(this.$sub);
 		this.isSubActive = true;
 		if (instant) {
@@ -2359,7 +2354,7 @@ export class PokemonSprite extends Sprite {
 		if (this.$el) {
 			this.$el.stop(true, false);
 			this.$el.remove();
-			const $newEl = $(`<img src="${this.sp.url!}" style="display:none;position:absolute"${spriteClass(this.sp)} />`);
+			const $newEl = $(`<img src="${this.sp.url!}" style="display:none;position:absolute"${this.sp.pixelated ? ' class="pixelated"' : ''} />`);
 			this.$el = $newEl;
 			if (this.ssbxAura) this.$el.css(this.ssbxAura); // SSB X: auras fijas
 		}
@@ -2800,7 +2795,7 @@ export class PokemonSprite extends Sprite {
 			}
 		}
 		// Constructing here gives us 300ms extra time to preload the new sprite
-		let $newEl = $('<img src="' + sp.url + '" style="display:block;opacity:0;position:absolute"' + spriteClass(sp) + ' />');
+		let $newEl = $('<img src="' + sp.url + '" style="display:block;opacity:0;position:absolute"' + (sp.pixelated ? ' class="pixelated"' : '') + ' />');
 		$newEl.css(this.scene.pos({
 			x: this.x,
 			y: this.y,
@@ -2868,6 +2863,8 @@ export class PokemonSprite extends Sprite {
 		const spriten = +this.isFrontSprite;
 		if (id === 'substitute' || id === 'shedtail') {
 			this.animSub(instant);
+		} else if (id === 'leechseed' && this.scene.battle.sides.some(side => side.active.some(p => p?.sprite === this && p.ssbxSouls))) {
+			this.effects['leechseed'] = SSBXFx.souls(this.scene, this, instant); // SSB X: Soul Drain
 		} else if (id === 'leechseed') {
 			const pos1 = {
 				display: 'block',
@@ -3078,7 +3075,8 @@ export class PokemonSprite extends Sprite {
 		}
 
 		for (let i in pokemon.volatiles) {
-			status += PokemonSprite.getEffectTag(i);
+			// (SSB X: el Leech Seed de Soul Drain sale con su nombre)
+			status += PokemonSprite.getEffectTag(i === 'leechseed' && pokemon.ssbxSouls ? 'ssbxsouls' : i);
 		}
 		for (let i in pokemon.turnstatuses) {
 			if (i === 'roost' && !pokemon.getTypeList().includes('Flying')) continue;

@@ -39732,14 +39732,23 @@ export const SSBXFx = {
 			const poke = battle.getPokemon(args[1]);
 			if (poke) poke.ssbxCells = true;
 		}
-		// La Verdad: brilla y es shiny desde que lo usa; al salir del campo vuelve a ser como al principio.
-		if (args[0] === '-start' && args[2] === 'typechange') {
+		// La Verdad: brilla y es shiny desde la primera vez que entra hasta el final. (Aquí por si no se ha visto la animación.)
+		if (args[0] === '-activate' && toID(args[2]) === 'abilitylaverdad') ssbxLightForm(battle.getPokemon(args[1]));
+		// Triple Ejecutor: con la potencia subida, el tajo es el grande.
+		if (args[0] === '-activate' && toID(args[2]) === 'movetripleejecutor') {
 			const poke = battle.getPokemon(args[1]);
-			if (args[3] !== 'Light' && poke?.ssbxLight) ssbxLightForm(poke, false);
+			if (poke && battle.ssbxKwArgs?.ssbxready) poke.addVolatile('ssbxejecutor');
+			if (poke && battle.ssbxKwArgs?.ssbxreset) poke.removeVolatile('ssbxejecutor');
+			if (poke) battle.scene.updateStatbar(poke);
+		}
+		// Worryggius: al volver a entrar se ve normal (si entra invisible, lo dice después la habilidad).
+		if (args[0] === 'switch' || args[0] === 'drag') {
+			const poke = battle.getPokemon(args[1]);
+			if (poke?.ssbxWorry) ssbxWorryForm(poke, false);
 		}
 		// (Si no se ha visto la animación: combate adelantado o a velocidad rápida.)
-		if (args[0] === 'move' && toID(args[2]) === 'laverdad' && !battle.ssbxKwArgs?.still) {
-			ssbxLightForm(battle.getPokemon(args[1]), true);
+		if (args[0] === '-activate' && toID(args[2]) === 'abilityworryggius') {
+			ssbxWorryForm(battle.getPokemon(args[1]), battle.ssbxKwArgs?.ssbxmsg === 'worryhide');
 		}
 		// Drive Check: lo que ha salido, para dibujarlo en la carta que lanza.
 		if (args[0] === '-activate' && toID(args[2]) === 'movedrivecheck') {
@@ -39748,14 +39757,6 @@ export const SSBXFx = {
 			if (poke && roll) poke.ssbxDrive = String(roll).split(',');
 		}
 		if ((args[0] === 'switch' || args[0] === 'drag') && toID(args[2]).startsWith('camerupt')) ssbxLoadDrive();
-		if (args[0] === 'switch' || args[0] === 'drag') {
-			const incoming = battle.getPokemon(args[1]);
-			for (const side of battle.sides) {
-				for (const poke of side.pokemon) {
-					if (poke.ssbxLight && (poke === incoming || !poke.isActive())) ssbxLightForm(poke, false, poke !== incoming);
-				}
-			}
-		}
 		if (args[0] === '-activate' && toID(args[2]) === 'abilitytevoyarobar') state.robar = battle.getPokemon(args[1]);
 		if (args[0] === 'detailschange') {
 			const poke = battle.getPokemon(args[1]);
@@ -39906,6 +39907,16 @@ export const SSBXFx = {
 			if (scene.animating && !chains[id]) $layer.css('opacity', 0).delay(delay).animate({ opacity: 1 }, 700);
 		}
 	},
+	/** Soul Drain: los fantasmas que se quedan a los pies del rival (en vez de las semillas de Leech Seed). */
+	souls(scene: SSBXScene, poke: SSBXSprite, instant?: boolean) {
+		return SSBX_SOULS.map((img, i) => {
+			const to = { x: poke.x + [-36, 2, 38][i], y: poke.y - [40, 50, 38][i], z: poke.z, scale: 0.55, opacity: 0.9 };
+			const ghost = new Sprite(img, { display: 'block', ...to, ...(instant ? {} : { scale: 0.1, opacity: 0.01 }) }, scene);
+			scene.$spritesFront[+poke.isFrontSprite].append(ghost.$el);
+			if (!instant) ghost.delay(scene.timeOffset + i * 110).anim({ ...to, time: 320 }, 'decel');
+			return ghost;
+		});
+	},
 	/** Pantano (Doble Voto): charco espeso con maleza a los pies de ese lado. */
 	swamp(scene: SSBXScene, x: number, y: number, side: any, far: number, instant?: boolean) {
 		ssbxEnsureStyle();
@@ -40038,65 +40049,99 @@ const SSBX_SLOT_SYMBOLS = ['7', '🍒', '🔔', '💎', 'BAR'].map(sym => ssbxIm
 /** Movimientos "buenos" de Gambler's Fallacy: salen tres sietes. */
 const SSBX_SLOT_GOOD = ['quiverdance', 'shellsmash', 'nastyplot', 'lightthatburnsthesky', 'courtchange', 'healingwish', 'lunardance'];
 
+/** Falta Envido y Truco: el mueble con dos casillas y los números que giran. */
+const SSBX_ENVIDO_BODY = ssbxImg(SVG_HEAD + 'viewBox="0 0 160 120">' +
+	'<rect x="8" y="16" width="144" height="100" rx="14" fill="#1f6b3a" stroke="#ffd24a" stroke-width="5"/>' +
+	'<rect x="14" y="3" width="132" height="24" rx="9" fill="#ffd24a" stroke="#8a5a00" stroke-width="2"/>' +
+	'<text x="80" y="20" font-family="Arial Black,Arial,sans-serif" font-size="12.5" font-weight="900" ' +
+	'text-anchor="middle" fill="#1f4d2b">FALTA ENVIDO</text>' +
+	'<rect x="34" y="38" width="92" height="48" rx="7" fill="#1b1b1e"/>' +
+	'<rect x="42" y="43" width="34" height="38" rx="4" fill="#fff"/><rect x="84" y="43" width="34" height="38" rx="4" fill="#fff"/>' +
+	'<text x="22" y="69" font-size="17" text-anchor="middle" fill="#ffe680">\u2660</text>' +
+	'<text x="138" y="69" font-size="17" text-anchor="middle" fill="#ffe680">\u2660</text>' +
+	'<circle cx="34" cy="101" r="5" fill="#ffe680"/><circle cx="57" cy="101" r="5" fill="#fff"/>' +
+	'<circle cx="80" cy="101" r="5" fill="#ffe680"/><circle cx="103" cy="101" r="5" fill="#fff"/>' +
+	'<circle cx="126" cy="101" r="5" fill="#ffe680"/></svg>', 160, 120);
+const SSBX_ENVIDO_DIGITS = Array.from({ length: 10 }, (_, n) => ssbxImg(SVG_HEAD + 'viewBox="0 0 32 38">' +
+	'<rect width="32" height="38" rx="4" fill="#fff"/><text x="16" y="31" font-family="Arial Black,Arial,sans-serif" font-size="30" ' +
+	`font-weight="900" text-anchor="middle" fill="#17502c">${n}</text></svg>`, 32, 38));
+/**
+ * Tragaperras encima del usuario: baja la palanca, giran los rodillos y se paran uno a uno en `result` (un índice de
+ * `symbols` por rodillo). Al final, destello dorado ('good') o morado ('bad').
+ */
+function ssbxSlotMachine(
+	scene: SSBXScene, poke: SSBXSprite, bodyImg: any, symbols: any[], result: number[], seed: number, glow: string
+) {
+	const S = 0.7;
+	const at = { x: poke.x, y: poke.y + 95, z: poke.behind(-25) };
+	// (Con menos rodillos acaba antes.)
+	const END = 1200 + result.length * 300;
+	const body = scene.showEffect(bodyImg, { ...at, scale: 0.2, opacity: 0, time: 0 }, { scale: S, opacity: 1, time: 220 }, 'decel');
+	ssbxThen(scene, body, bodyImg, { ...at, scale: S, opacity: 1 }, { time: END - 220 }, 'linear');
+	ssbxThen(scene, body, bodyImg, { ...at, scale: S, opacity: 1 }, { y: at.y + 10, opacity: 0, time: 250 }, 'linear');
+	// Palanca a la derecha: baja y sube.
+	const lever = { x: at.x + 86 * S, y: at.y + 8 * S, z: at.z };
+	const $lever = scene.showEffect(SSBX_SLOT_LEVER, { ...lever, scale: S, opacity: 0, time: 120 },
+		{ scale: S, opacity: 1, time: 220 }, 'linear');
+	ssbxThen(scene, $lever, SSBX_SLOT_LEVER, { ...lever, scale: S, opacity: 1 },
+		{ y: lever.y - 26 * S, yscale: S * 0.55, time: 160 }, 'accel');
+	ssbxThen(scene, $lever, SSBX_SLOT_LEVER, { ...lever, y: lever.y - 26 * S, scale: S, yscale: S * 0.55, opacity: 1 },
+		{ y: lever.y, yscale: S, time: 220 }, 'decel');
+	ssbxThen(scene, $lever, SSBX_SLOT_LEVER, { ...lever, scale: S, opacity: 1 }, { time: END - 650 }, 'linear');
+	ssbxThen(scene, $lever, SSBX_SLOT_LEVER, { ...lever, scale: S, opacity: 1 }, { opacity: 0, time: 250 }, 'linear');
+	// Rodillos: los símbolos van cambiando, cada vez más despacio, hasta parar en el resultado.
+	const gap = result.length === 2 ? 42 : 38;
+	for (let r = 0; r < result.length; r++) {
+		const spot = { x: at.x + (r - (result.length - 1) / 2) * gap * S, y: at.y + 2 * S, z: poke.behind(-27) };
+		const stop = 900 + r * 300;
+		let t = 380;
+		let k = r * 2 + (seed % 5);
+		while (t < stop) {
+			const d = Math.min(130, 45 + (t - 380) / 9);
+			scene.showEffect(symbols[k % symbols.length], { ...spot, scale: S, opacity: 1, time: t },
+				{ ...spot, scale: S, opacity: 1, time: t + d }, 'linear', 'fade');
+			t += d;
+			k++;
+		}
+		const symbol = symbols[result[r]];
+		const final = scene.showEffect(symbol, { ...spot, y: spot.y + 4, scale: S, opacity: 1, time: t },
+			{ ...spot, scale: S, opacity: 1, time: t + 90 }, 'decel');
+		ssbxThen(scene, final, symbol, { ...spot, scale: S, opacity: 1 }, { time: END - t - 90 }, 'linear');
+		ssbxThen(scene, final, symbol, { ...spot, scale: S, opacity: 1 }, { y: spot.y + 10, opacity: 0, time: 250 }, 'linear');
+	}
+	if (glow) {
+		const T = END - 550;
+		scene.backgroundEffect(glow === 'good' ? 'radial-gradient(circle at 50% 40%, #fff3b0, #ffb800)' :
+			'radial-gradient(circle at 50% 40%, #c79bff, #3a0a5e)', 600, 0.35, T);
+		for (let i = 0; glow === 'good' && i < 5; i++) {
+			scene.showEffect('shine', {
+				x: at.x + ssbxRand(-55, 55), y: at.y + ssbxRand(-30, 40), z: at.z, scale: 0.2, opacity: 0, time: T + i * 80,
+			}, { scale: 0.7, opacity: 1, time: T + 200 + i * 80 }, 'decel', 'fade');
+		}
+	}
+	scene.wait(END);
+}
+
 /** Efectos de líneas propias de movimientos custom (ver SSBXFx.afterLine). */
 const SSBX_MOVE_FX: { [id: string]: SSBXAbilityFx } = {};
 const SSBX_ABILITY_FX: { [id: string]: SSBXAbilityFx } = {
-	// Gambler's Fallacy: sale una tragaperras encima del usuario, baja la palanca, giran los rodillos y se paran
-	// uno a uno. El resultado depende del movimiento que toca: 7-7-7 y destello dorado si es de los buenos.
+	// Gambler's Fallacy: el resultado depende del movimiento que toca (7-7-7 y destello dorado si es de los buenos).
 	gamblersfallacy(scene, poke, foe, { args }) {
 		if (!scene.animating) return;
 		const moveId = toID(args[0] === 'move' ? args[2] : '');
-		const S = 0.7;
-		const at = { x: poke.x, y: poke.y + 95, z: poke.behind(-25) };
-		const body = scene.showEffect(SSBX_SLOT_BODY, { ...at, scale: 0.2, opacity: 0, time: 0 },
-			{ scale: S, opacity: 1, time: 220 }, 'decel');
-		ssbxThen(scene, body, SSBX_SLOT_BODY, { ...at, scale: S, opacity: 1 }, { time: 1880 }, 'linear');
-		ssbxThen(scene, body, SSBX_SLOT_BODY, { ...at, scale: S, opacity: 1 }, { y: at.y + 10, opacity: 0, time: 250 }, 'linear');
-		// Palanca a la derecha: baja y sube.
-		const lever = { x: at.x + 86 * S, y: at.y + 8 * S, z: at.z };
-		const $lever = scene.showEffect(SSBX_SLOT_LEVER, { ...lever, scale: S, opacity: 0, time: 120 },
-			{ scale: S, opacity: 1, time: 220 }, 'linear');
-		ssbxThen(scene, $lever, SSBX_SLOT_LEVER, { ...lever, scale: S, opacity: 1 },
-			{ y: lever.y - 26 * S, yscale: S * 0.55, time: 160 }, 'accel');
-		ssbxThen(scene, $lever, SSBX_SLOT_LEVER, { ...lever, y: lever.y - 26 * S, scale: S, yscale: S * 0.55, opacity: 1 },
-			{ y: lever.y, yscale: S, time: 220 }, 'decel');
-		ssbxThen(scene, $lever, SSBX_SLOT_LEVER, { ...lever, scale: S, opacity: 1 }, { time: 1450 }, 'linear');
-		ssbxThen(scene, $lever, SSBX_SLOT_LEVER, { ...lever, scale: S, opacity: 1 }, { opacity: 0, time: 250 }, 'linear');
-		// Resultado.
 		const good = SSBX_SLOT_GOOD.includes(moveId);
 		let h = 0;
 		for (let i = 0; i < moveId.length; i++) h = (h * 31 + moveId.charCodeAt(i)) >>> 0;
 		const result = good ? [0, 0, 0] : [1 + (h % 4), (h >> 3) % 5, 1 + ((h >> 6) % 4)];
 		if (!good && result[0] === result[1] && result[1] === result[2]) result[2] = 1 + (result[2] % 4);
-		// Rodillos: los símbolos van cambiando, cada vez más despacio, hasta parar en el resultado.
-		for (let r = 0; r < 3; r++) {
-			const spot = { x: at.x + (r - 1) * 38 * S, y: at.y + 2 * S, z: poke.behind(-27) };
-			const stop = 900 + r * 300;
-			let t = 380;
-			let k = r * 2 + (h % 5);
-			while (t < stop) {
-				const d = Math.min(130, 45 + (t - 380) / 9);
-				scene.showEffect(SSBX_SLOT_SYMBOLS[k % 5], { ...spot, scale: S, opacity: 1, time: t },
-					{ ...spot, scale: S, opacity: 1, time: t + d }, 'linear', 'fade');
-				t += d;
-				k++;
-			}
-			const final = scene.showEffect(SSBX_SLOT_SYMBOLS[result[r]], { ...spot, y: spot.y + 4, scale: S, opacity: 1, time: t },
-				{ ...spot, scale: S, opacity: 1, time: t + 90 }, 'decel');
-			ssbxThen(scene, final, SSBX_SLOT_SYMBOLS[result[r]], { ...spot, scale: S, opacity: 1 },
-				{ time: 2100 - t - 90 }, 'linear');
-			ssbxThen(scene, final, SSBX_SLOT_SYMBOLS[result[r]], { ...spot, scale: S, opacity: 1 },
-				{ y: spot.y + 10, opacity: 0, time: 250 }, 'linear');
-		}
-		if (good) {
-			scene.backgroundEffect('radial-gradient(circle at 50% 40%, #fff3b0, #ffb800)', 600, 0.35, 1550);
-			for (let i = 0; i < 5; i++) {
-				scene.showEffect('shine', {
-					x: at.x + ssbxRand(-55, 55), y: at.y + ssbxRand(-30, 40), z: at.z, scale: 0.2, opacity: 0, time: 1550 + i * 80,
-				}, { scale: 0.7, opacity: 1, time: 1750 + i * 80 }, 'decel', 'fade');
-			}
-		}
-		scene.wait(2100);
+		ssbxSlotMachine(scene, poke, SSBX_SLOT_BODY, SSBX_SLOT_SYMBOLS, result, h, good ? 'good' : '');
+	},
+	// Falta Envido: la misma tragaperras con dos casillas de números. Dorado si sale Wish, morado si baja stats al rival.
+	faltaenvidoytruco(scene, poke, foe, { kwArgs }) {
+		const roll = Number(kwArgs.ssbxroll);
+		if (!scene.animating || !roll) return;
+		const digits = [Math.floor(roll / 10), roll % 10];
+		ssbxSlotMachine(scene, poke, SSBX_ENVIDO_BODY, SSBX_ENVIDO_DIGITS, digits, roll, roll >= 23 ? 'good' : roll >= 11 ? 'bad' : '');
 	},
 	// Draconids' Fervent Wish: al megaevolucionar se transforma como un supersaiyan (fondo dorado, aura de llamas
 	// en punta, rayos, tiembla y sube) y se queda con un brillo dorado. Con el primer Wish solo un destello.
@@ -43315,9 +43360,6 @@ const ssbxHalo = (img: { url: string }, pad: number, filter: string) => ({
 	'box-sizing': 'content-box', padding: `${pad}px`, margin: `-${pad}px 0 0 -${pad}px`,
 	'background-image': `url("${img.url}")`, 'background-size': '100% 100%', 'background-repeat': 'no-repeat', filter,
 });
-const SSBX_NO_HALO = {
-	'box-sizing': '', padding: '0', margin: '0', 'background-image': 'none', filter: 'none', transition: 'none',
-};
 /** Aura bioeléctrica de Reuniclus: arcos que saltan a su alrededor (un SVG animado detrás del sprite). */
 const SSBX_BIOELECTRIC = (() => {
 	let arcs = '';
@@ -43337,8 +43379,8 @@ const SSBX_BIOELECTRIC = (() => {
 	'drop-shadow(0 0 3px rgba(255,226,70,.95)) drop-shadow(0 0 7px rgba(255,200,20,.55))');
 })();
 
-// #Grillo» - La Verdad: Iron Valiant recibe luces celestiales, brilla (shiny y con rayos de luz detrás hasta que sale del
-// campo) y lanza una V de luz ancestral.
+// #Grillo» - La Verdad: Iron Valiant recibe luces celestiales, le sale una V en el pecho y brilla (shiny y con rayos de luz
+// detrás) el resto del combate.
 const ssbxStar = (n: number, r1: number, r2: number, c: number) => {
 	let d = '';
 	for (let i = 0; i < n * 2; i++) {
@@ -43365,25 +43407,20 @@ const SSBX_LIGHT_RAYS = (() => {
 		`stop-opacity="0"/></radialGradient></defs><circle class="b" cx="100" cy="100" r="78" fill="url(#h)"/><g fill="url(#g)">${rays}</g></svg>`,
 	200, 200), 46, 'drop-shadow(0 0 4px rgba(255,250,210,.95)) drop-shadow(0 0 9px rgba(255,220,110,.6))');
 })();
-/** Shiny y rayos de luz desde que usa La Verdad. `leaving`: ya ha salido del campo (la imagen se cambia al volver). */
-function ssbxLightForm(poke: any, on: boolean, leaving?: boolean) {
+/** La Verdad: shiny y rayos de luz, para el resto del combate. */
+function ssbxLightForm(poke: any) {
 	const sprite = poke?.sprite;
-	if (!sprite?.$el || (on && poke.ssbxLight) || (!on && !poke.ssbxLight)) return;
+	if (!sprite?.$el || poke.ssbxLight) return;
 	const scene = sprite.scene;
-	if (leaving) {
-		poke.shiny = false;
-		if (sprite.sp) sprite.sp = Dex.getSpriteData(poke, sprite.isFrontSprite, { gen: scene.gen, mod: scene.mod });
-		return;
-	}
-	poke.ssbxLight = on;
-	poke.shiny = on;
+	poke.ssbxLight = true;
+	poke.shiny = true;
 	const sp = Dex.getSpriteData(poke, sprite.isFrontSprite, { gen: scene.gen, mod: scene.mod });
 	sprite.sp = sp;
 	const dress = () => {
 		if (sprite.$el) sprite.$el.attr('src', sp.url);
-		ssbxSetAura(poke, on ? SSBX_LIGHT_RAYS : SSBX_NO_HALO);
+		ssbxSetAura(poke, SSBX_LIGHT_RAYS);
 	};
-	if (!on || !scene.animating) return dress();
+	if (!scene.animating) return dress();
 	// Cambia en el destello, cuando acaba de recibir las luces.
 	sprite.$el.queue((next: () => void) => {
 		dress();
@@ -43417,18 +43454,9 @@ const ssbxTruthV = (part: 'L' | 'R' | '') => {
 const SSBX_V_LEFT = ssbxTruthV('L');
 const SSBX_V_RIGHT = ssbxTruthV('R');
 const SSBX_V = ssbxTruthV('');
-// La cura del equipo.
-SSBX_MOVE_FX['laverdad'] = (scene, poke) => {
-	if (!scene.animating) return;
-	for (let i = 0; i < 10; i++) {
-		const dx = -55 + i * 12;
-		scene.showEffect(SSBX_LIGHT_STAR, { x: poke.x + dx, y: poke.y - 35, z: poke.behind(-6), scale: 0.15, opacity: 0.9, time: i * 40 },
-			{ y: poke.y + 65, scale: 0.4, opacity: 0, time: 560 + i * 40 }, 'decel');
-	}
-	scene.wait(500);
-};
-/** Antes de lanzar la V: las luces caen sobre él y se transforma. */
-function ssbxTruthLights(scene: SSBXScene, poke: SSBXSprite, pokemon: any) {
+// La primera vez que entra: las luces caen sobre él, le sale la V en el pecho y, al empezar a brillar, la V se expande.
+SSBX_ABILITY_FX['laverdad'] = (scene, poke, foe, { args, pokemon }) => {
+	if (!scene.animating || args[0] !== '-activate') return;
 	// (La imagen shiny, ya descargada para cuando le toque.)
 	const shiny = pokemon.shiny;
 	pokemon.shiny = true;
@@ -43455,66 +43483,31 @@ function ssbxTruthLights(scene: SSBXScene, poke: SSBXSprite, pokemon: any) {
 	scene.showEffect('shine', { x: poke.x, y: poke.y, z: poke.behind(-10), scale: 0.3, opacity: 0.4, time: FLASH - 420 },
 		{ scale: 2.6, opacity: 1, time: FLASH }, 'accel', 'explode');
 	scene.backgroundEffect('#ffffff', 260, 0.85, FLASH - 90);
-	// Baja al suelo ya transformado (ssbxLightForm; si ya lo estaba, solo baja).
+	// Baja al suelo ya transformado (ssbxLightForm).
 	poke.anim({ y: poke.y + 14, time: FLASH - 30 }, 'swing');
-	if (pokemon.ssbxLight) poke.anim({ time: 260 }, 'swing');
-	else ssbxLightForm(pokemon, true);
-	scene.wait(FLASH + 230);
-}
-BattleMoveAnims['laverdad'] = {
-	anim(scene, [attacker, defender]) {
-		ssbxEnsureStyle();
-		const pokemon = ssbxPokemonOf(scene, attacker);
-		if (pokemon) {
-			ssbxTruthLights(scene, attacker, pokemon);
-			defender.delay(scene.timeOffset);
-		}
-		const FLY = 760;
-		const HIT = 1080;
-		scene.backgroundEffect('linear-gradient(#1b2350, #b99a3c)', HIT + 500, 0.5);
-		const at = { x: attacker.x, y: attacker.y + 38, z: attacker.behind(-12) };
-		// Traza la V, brazo a brazo...
-		const arm = (img: any, dy: number, t: number) => {
-			const on = { ...at, scale: 0.62, opacity: 1 };
-			const $arm = scene.showEffect(img, { ...at, y: at.y + dy, xscale: 0.55, yscale: 0.1, opacity: 0, time: t },
-				{ ...at, xscale: 0.62, yscale: 0.62, opacity: 1, time: t + 215 }, 'decel');
-			ssbxThen(scene, $arm, img, on, { time: 445 - t - 215 }, 'linear');
-			ssbxThen(scene, $arm, img, on, { opacity: 0, time: 20 }, 'linear');
-		};
-		arm(SSBX_V_LEFT, 45, 0);
-		arm(SSBX_V_RIGHT, -45, 215);
-		for (let i = 0; i < 12; i++) {
-			const a = i / 12 * 2 * Math.PI;
-			scene.showEffect(SSBX_LIGHT_STAR, { x: at.x + Math.cos(a) * 95, y: at.y + Math.sin(a) * 70, z: at.z, scale: 0.4, opacity: 0, time: 120 + i * 20 },
-				{ x: at.x, y: at.y, scale: 0.15, opacity: 1, time: 460 + i * 12 }, 'accel', 'fade');
-		}
-		// ...la carga y la lanza.
-		const $v = scene.showEffect(SSBX_V, { ...at, scale: 0.62, opacity: 1, time: 435 }, { ...at, scale: 0.8, time: 620 }, 'swing');
-		ssbxThen(scene, $v, SSBX_V, { ...at, scale: 0.8, opacity: 1 }, { scale: 0.72, time: FLY - 620 }, 'swing');
-		const end = { x: defender.x, y: defender.y + 8, z: defender.behind(-6) };
-		ssbxThen(scene, $v, SSBX_V, { ...at, scale: 0.72, opacity: 1 }, { ...end, scale: 1, time: HIT - FLY }, 'accel');
-		attacker.delay(FLY - 90).anim({ z: attacker.behind(-14), time: 90 }, 'accel').anim({ z: attacker.z, time: 260 }, 'decel');
-		for (let i = 1; i <= 5; i++) {
-			const k = i / 6;
-			scene.showEffect(SSBX_V, {
-				x: at.x + (end.x - at.x) * k, y: at.y + (end.y - at.y) * k, z: at.z + (end.z - at.z) * k, scale: 0.72 + 0.2 * k, opacity: 0.5,
-				time: FLY + (HIT - FLY) * Math.sqrt(k),
-			}, { scale: 0.6, opacity: 0, time: HIT + 60 + i * 30 }, 'linear');
-		}
-		// Impacto: la V se queda marcada y estalla en rayos.
-		scene.backgroundEffect('#ffffff', 220, 0.8, HIT - 20);
-		ssbxThen(scene, $v, SSBX_V, { ...end, scale: 1, opacity: 1 }, { scale: 1.25, time: 260 }, 'decel');
-		ssbxThen(scene, $v, SSBX_V, { ...end, scale: 1.25, opacity: 1 }, { scale: 2.1, opacity: 0, time: 300 }, 'accel');
-		scene.showEffect('shine', { ...end, scale: 0.5, opacity: 1, time: HIT }, { scale: 3, opacity: 0, time: HIT + 520 }, 'decel');
-		for (let i = 0; i < 18; i++) {
-			const a = i / 18 * 2 * Math.PI;
-			scene.showEffect(SSBX_LIGHT_STAR, { ...end, scale: 0.7, opacity: 1, time: HIT + (i % 3) * 40 }, {
-				x: end.x + Math.cos(a) * 135, y: end.y + Math.sin(a) * 95, scale: 0.2, opacity: 0, time: HIT + 560 + (i % 3) * 40,
-			}, 'decel');
-		}
-		ssbxShake(defender, HIT, 12);
-		scene.wait(HIT + 420);
-	},
+	ssbxLightForm(pokemon);
+	// La V se traza en el pecho, brazo a brazo, y late un momento...
+	const chest = (up: number) => ({ x: poke.x, y: poke.y + 8 + up, z: poke.behind(-14) });
+	for (const [img, t] of [[SSBX_V_LEFT, 420], [SSBX_V_RIGHT, 560]] as const) {
+		const on = { ...chest(5), scale: 0.2, opacity: 1 };
+		const $arm = scene.showEffect(img, { ...chest(5), xscale: 0.18, yscale: 0.03, opacity: 0, time: t },
+			{ xscale: 0.2, yscale: 0.2, opacity: 1, time: t + 140 }, 'decel');
+		ssbxThen(scene, $arm, img, on, { time: 720 - t - 140 }, 'linear');
+		ssbxThen(scene, $arm, img, on, { opacity: 0, time: 20 }, 'linear');
+	}
+	const $v = scene.showEffect(SSBX_V, { ...chest(5), scale: 0.2, opacity: 1, time: 710 }, { scale: 0.27, time: 900 }, 'swing');
+	ssbxThen(scene, $v, SSBX_V, { ...chest(5), scale: 0.27, opacity: 1 }, { scale: 0.21, y: chest(11).y, time: 200 }, 'swing');
+	ssbxThen(scene, $v, SSBX_V, { ...chest(11), scale: 0.21, opacity: 1 }, { scale: 0.3, y: chest(14).y, time: FLASH - 1100 }, 'swing');
+	// ...y se expande hasta deshacerse en luz.
+	ssbxThen(scene, $v, SSBX_V, { ...chest(14), scale: 0.3, opacity: 1 }, { scale: 1.5, y: chest(4).y, time: 330 }, 'decel');
+	ssbxThen(scene, $v, SSBX_V, { ...chest(4), scale: 1.5, opacity: 1 }, { scale: 2.7, opacity: 0, time: 380 }, 'accel');
+	for (let i = 0; i < 16; i++) {
+		const a = i / 16 * 2 * Math.PI;
+		scene.showEffect(SSBX_LIGHT_STAR, { ...chest(4), scale: 0.5, opacity: 1, time: FLASH + 60 + (i % 3) * 40 }, {
+			x: poke.x + Math.cos(a) * 140, y: poke.y + Math.sin(a) * 100, scale: 0.2, opacity: 0, time: FLASH + 640 + (i % 3) * 40,
+		}, 'decel');
+	}
+	scene.wait(FLASH + 600);
 };
 
 // KiRU - Obsidianblade: un tajo de obsidiana que deja rastros de fuego y otro, cruzado, que deja rastros de hielo.
@@ -43803,3 +43796,251 @@ function ssbxYatoSlash(scene: SSBXScene, target: SSBXSprite, start: number) {
 		}, 'decel');
 	}
 }
+
+// ILSB - Soul Drain: Marshadow se acerca y golpea con puños fantasmales; los fantasmas que deja le drenan la energía.
+const SSBX_SOULS = [0, 0.55, 1.1].map(delay => ssbxImg(SVG_HEAD + 'viewBox="0 0 48 60"><style>g{animation:f 1.7s ease-in-out ' +
+	`-${delay}s infinite}@keyframes f{50%{transform:translateY(-6px)}}</style><defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1">` +
+	'<stop offset="0" stop-color="#cdb6ff"/><stop offset=".6" stop-color="#7a4fd0"/><stop offset="1" stop-color="#3a1a78" stop-opacity=".75"/>' +
+	'</linearGradient></defs><g><path d="M24 9 C36 9 42 19 42 31 V50 Q38 57 33 50 Q28 44 24 51 Q19 57 14 50 Q10 44 6 50 V31 C6 19 12 9 24 9 Z" ' +
+	'fill="url(#s)" stroke="#efe4ff" stroke-width="1.8" stroke-linejoin="round"/><ellipse cx="17" cy="28" rx="3.6" ry="5" fill="#160428"/>' +
+	'<ellipse cx="31" cy="28" rx="3.6" ry="5" fill="#160428"/><circle cx="18" cy="27" r="1.4" fill="#ff7ae0"/><circle cx="32" cy="27" r="1.4" ' +
+	'fill="#ff7ae0"/><path d="M19 38 Q24 43 29 38" fill="none" stroke="#160428" stroke-width="2.2" stroke-linecap="round"/></g></svg>', 48, 60));
+const SSBX_AURA_SOUL = ssbxAura('#7a3cf0');
+const SSBX_SOUL_FIST = { filter: 'grayscale(1) sepia(1) hue-rotate(215deg) saturate(6) brightness(.85) drop-shadow(0 0 7px #a86bff)' };
+BattleMoveAnims['souldrain'] = {
+	anim(scene, [attacker, defender]) {
+		ssbxEnsureStyle();
+		scene.backgroundEffect('linear-gradient(#0b0418, #35106b)', 1500, 0.6);
+		// Se acerca dejando sombras.
+		const near = { x: defender.x + (attacker.x - defender.x) * 0.16, y: defender.y - 4, z: defender.behind(-32) };
+		for (let i = 0; i < 5; i++) {
+			const k = i / 5;
+			scene.showEffect(SSBX_AURA_SOUL, {
+				x: attacker.x + (near.x - attacker.x) * k, y: attacker.y, z: attacker.z + (near.z - attacker.z) * k,
+				scale: 0.75, opacity: 0.6, time: 40 + i * 50,
+			}, { scale: 0.3, opacity: 0, time: 420 + i * 50 }, 'linear');
+		}
+		attacker.anim({ ...near, time: 300 }, 'accel');
+		// Ráfaga de puños: cada uno sale de él y estalla en el rival.
+		const punches = [[-26, 22], [24, 6], [-14, -14], [20, 30], [0, 6]];
+		punches.forEach(([dx, dy], i) => {
+			const last = i === punches.length - 1;
+			const hit = 400 + i * 130 + (last ? 130 : 0);
+			const at = { x: defender.x + dx, y: defender.y + dy, z: defender.behind(-14) };
+			const $fist = scene.showEffect('fist', {
+				x: near.x + (dx > 0 ? 34 : -34), y: near.y + 14, z: near.z, scale: 0.3, opacity: 0, time: hit - 110,
+			}, { ...at, scale: last ? 1.3 : 0.75, opacity: 1, time: hit }, 'accel', undefined, SSBX_SOUL_FIST);
+			ssbxThen(scene, $fist, 'fist', { ...at, scale: last ? 1.3 : 0.75, opacity: 1 }, { scale: last ? 1.9 : 1, opacity: 0, time: 230 }, 'decel');
+			scene.showEffect(SSBX_AURA_SOUL, { ...at, scale: 0.2, opacity: 0.9, time: hit }, { scale: last ? 1.9 : 0.95, opacity: 0, time: hit + 280 }, 'decel');
+		});
+		attacker.anim({ x: near.x + 8, y: near.y + 5, z: near.z, time: 230 }, 'swing');
+		attacker.anim({ x: near.x - 8, y: near.y, z: near.z, time: 230 }, 'swing');
+		attacker.anim({ x: near.x, y: near.y + 4, z: near.z, time: 230 }, 'swing');
+		attacker.anim({ time: 330 }, 'ballistic2Back');
+		ssbxShake(defender, 400, 6);
+		defender.delay(150);
+		defender.anim({ z: defender.behind(18), time: 110 }, 'decel').anim({ time: 260 }, 'swing');
+	},
+};
+// Cada turno: los fantasmas tiran del rival y le llevan la energía a Marshadow.
+BattleOtherAnims['ssbxsouls'] = {
+	anim(scene, [healed, drained]) {
+		ssbxEnsureStyle();
+		scene.backgroundEffect('#1c0838', 900, 0.35);
+		scene.showEffect(SSBX_AURA_SOUL, { x: drained.x, y: drained.y - 30, z: drained.behind(-6), scale: 0.4, opacity: 0.8, time: 0 },
+			{ y: drained.y, scale: 1.3, opacity: 0, time: 450 }, 'decel');
+		for (let i = 0; i < 7; i++) {
+			const from = { x: drained.x - 36 + (i % 3) * 37, y: drained.y - 30 + (i % 2) * 14, z: drained.behind(-8) };
+			scene.showEffect(i % 2 ? SSBX_AURA_SOUL : 'shadowball', { ...from, scale: 0.12, opacity: 0.2, time: 120 + i * 75 }, {
+				x: healed.x + ssbxRand(-18, 18), y: healed.y + ssbxRand(-12, 18), z: healed.z, scale: i % 2 ? 0.3 : 0.16, opacity: 0.95, time: 640 + i * 75,
+			}, 'ballistic2Under', 'fade');
+		}
+		ssbxShake(drained, 60, 4);
+		scene.wait(700);
+	},
+};
+
+// R.para ti - Triple Ejecutor: todo se oscurece en rosa y cae un tajo horizontal, seco y morado. Con la potencia subida, es
+// mucho más grande y sangriento.
+const ssbxExecution = (edge: string, glow: string, core: string) => [0.3, 0.65, 1].map(part => ssbxImg(
+	SVG_HEAD + 'viewBox="0 0 320 90"><defs>' + `<clipPath id="c"><rect width="${320 * part}" height="90"/></clipPath>` +
+	'<filter id="g" x="-10%" y="-150%" width="120%" height="400%"><feGaussianBlur stdDeviation="6"/></filter></defs><g clip-path="url(#c)">' +
+	`<path d="M4 47 Q160 18 316 43 Q160 62 4 47 Z" fill="${glow}" opacity=".9" filter="url(#g)"/>` +
+	`<path d="M4 47 Q160 26 316 43 Q160 57 4 47 Z" fill="${edge}"/><path d="M30 46 Q160 34 290 43.5 Q160 50 30 46 Z" fill="${core}"/></g></svg>`, 320, 90));
+const SSBX_EXECUTION = ssbxExecution('#7a16c9', '#b44dff', '#f3dcff');
+const SSBX_EXECUTION_BIG = ssbxExecution('#5c0a5e', '#ff1f5a', '#ffd9e6');
+BattleMoveAnims['tripleejecutor'] = {
+	anim(scene, [attacker, defender]) {
+		ssbxEnsureStyle();
+		const big = !!ssbxPokemonOf(scene, attacker)?.volatiles.ssbxejecutor;
+		const HIT = big ? 760 : 560;
+		const S = big ? 1.75 : 0.85;
+		scene.backgroundEffect(big ? 'linear-gradient(#24000f, #8c1048)' : 'linear-gradient(#2a0a20, #b0467f)', HIT + 900, big ? 0.82 : 0.7);
+		// Se prepara: un brillo en los ojos y silencio.
+		attacker.anim({ y: attacker.y + 8, time: 260 }, 'decel');
+		scene.showEffect('shine', { x: attacker.x, y: attacker.y + 26, z: attacker.behind(-10), scale: 0.1, opacity: 0, time: 200 },
+			{ scale: big ? 1.1 : 0.7, opacity: 1, time: 330 }, 'decel', 'fade', { filter: 'hue-rotate(250deg) saturate(4)' });
+		attacker.delay(HIT - 330).anim({ z: attacker.behind(-20), time: 60 }, 'accel').anim({ time: 320 }, 'decel');
+		const at = { x: defender.x, y: defender.y + 6, z: defender.behind(-12) };
+		const art = big ? SSBX_EXECUTION_BIG : SSBX_EXECUTION;
+		// El tajo cruza de golpe...
+		scene.showEffect(art[0], { ...at, scale: S, opacity: 1, time: HIT }, { ...at, opacity: 1, time: HIT + 28 }, 'linear');
+		scene.showEffect(art[1], { ...at, scale: S, opacity: 1, time: HIT + 28 }, { ...at, opacity: 1, time: HIT + 56 }, 'linear');
+		const $cut = scene.showEffect(art[2], { ...at, scale: S, opacity: 1, time: HIT + 56 }, { ...at, scale: S, opacity: 1, time: HIT + 260 }, 'linear');
+		// ...se queda quieto y se cierra.
+		ssbxThen(scene, $cut, art[2], { ...at, scale: S, opacity: 1 }, { xscale: S * 1.12, yscale: 0.02, opacity: 0, time: 170 }, 'accel');
+		scene.backgroundEffect(big ? '#ff0a3c' : '#f2c8ff', 90, big ? 0.7 : 0.5, HIT + 30);
+		if (big) {
+			for (const [dy, t] of [[34, 70], [-30, 120]]) {
+				const thin = { ...at, y: at.y + dy };
+				scene.showEffect(art[2], { ...thin, xscale: S * 0.8, yscale: 0.5, opacity: 0.95, time: HIT + t },
+					{ ...thin, xscale: S * 0.95, yscale: 0.1, opacity: 0, time: HIT + t + 320 }, 'decel');
+			}
+			ssbxBlood(scene, defender, HIT + 60);
+			ssbxBlood(scene, defender, HIT + 160);
+			ssbxBlood(scene, defender, HIT + 260);
+		}
+		ssbxShake(defender, HIT + 50, big ? 18 : 9);
+		if (big) scene.wait(HIT + 500);
+	},
+};
+
+// Loriu - Nah I'd Win: sale una cara chulesca que saca de quicio al rival.
+const SSBX_SMUG = ssbxImg(SVG_HEAD + 'viewBox="0 0 160 160" stroke-linejoin="round" stroke-linecap="round">' +
+	'<path d="M30 62 C8 40 10 10 34 8 C52 8 60 26 60 40 M130 62 C152 40 150 10 126 8 C108 8 100 26 100 40" fill="#26262e" stroke="#0e0e13" stroke-width="4"/>' +
+	'<ellipse cx="80" cy="88" rx="62" ry="58" fill="#26262e" stroke="#0e0e13" stroke-width="4"/>' +
+	'<path d="M80 60 C62 42 28 56 28 92 C28 124 54 140 80 140 C106 140 132 124 132 92 C132 56 98 42 80 60 Z" fill="#fff"/>' +
+	'<circle cx="40" cy="106" r="13" fill="#ffd21f" stroke="#c98a00" stroke-width="2.5"/><circle cx="120" cy="106" r="13" fill="#ffd21f" stroke="#c98a00" stroke-width="2.5"/>' +
+	'<path d="M42 82 Q56 74 70 82 Q68 96 56 96 Q44 96 42 82 Z M90 82 Q104 74 118 82 Q116 96 104 96 Q92 96 90 82 Z" fill="#fff" stroke="#15151b" stroke-width="3"/>' +
+	'<circle cx="62" cy="87" r="5.4" fill="#15151b"/><circle cx="110" cy="87" r="5.4" fill="#15151b"/>' +
+	'<path d="M39 82 Q56 76 73 83 M87 83 Q104 76 121 82" fill="none" stroke="#15151b" stroke-width="6"/>' +
+	'<path d="M40 64 Q55 60 70 70" fill="none" stroke="#15151b" stroke-width="6"/><path d="M90 58 Q106 44 122 56" fill="none" stroke="#15151b" stroke-width="6"/>' +
+	'<path d="M52 112 Q84 126 112 104 Q110 130 84 132 Q60 132 52 112 Z" fill="#fff" stroke="#15151b" stroke-width="4"/>' +
+	'<path d="M66 118 V129 M80 120 V132 M95 116 V130" stroke="#15151b" stroke-width="2.4"/><path d="M108 100 Q116 100 118 107" fill="none" stroke="#15151b" stroke-width="4"/></svg>', 160, 160);
+const SSBX_NAH = ssbxImg(SVG_HEAD + 'viewBox="0 0 220 80"><path d="M20 5 H200 Q214 5 214 19 V45 Q214 59 200 59 H74 L52 76 L56 59 H20 Q6 59 6 45 V19 Q6 5 20 5 Z" ' +
+	'fill="#fff" stroke="#17171d" stroke-width="4" stroke-linejoin="round"/><text x="110" y="42" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" ' +
+	'font-size="26" font-weight="900" fill="#17171d">Nah, I\'d win</text></svg>', 220, 80);
+const SSBX_AURA_ANGRY = ssbxAura('#ff2a1a');
+BattleMoveAnims['nahidwin'] = {
+	anim(scene, [attacker, defender]) {
+		ssbxEnsureStyle();
+		scene.backgroundEffect('linear-gradient(#121020, #4a2b6b)', 1900, 0.5);
+		const at = {
+			x: attacker.x + (defender.x - attacker.x) * 0.3, y: attacker.y + 48,
+			z: attacker.z + (defender.z - attacker.z) * 0.3,
+		};
+		// La cara aparece de golpe, se bambolea y se acerca al rival.
+		const $face = scene.showEffect(SSBX_SMUG, { ...at, y: at.y - 25, scale: 0.05, opacity: 0, time: 80 }, { ...at, scale: 0.72, opacity: 1, time: 260 }, 'decel');
+		ssbxThen(scene, $face, SSBX_SMUG, { ...at, scale: 0.72, opacity: 1 }, { scale: 0.62, time: 110 }, 'swing');
+		const steps = [[-7, 4], [7, -3], [-6, 3], [5, 0]];
+		let from = { ...at, scale: 0.62, opacity: 1 };
+		for (const [dx, dy] of steps) {
+			const to = { x: at.x + dx, y: at.y + dy };
+			ssbxThen(scene, $face, SSBX_SMUG, from, { ...to, time: 150 }, 'swing');
+			from = { ...from, ...to };
+		}
+		ssbxThen(scene, $face, SSBX_SMUG, from, { scale: 1.05, opacity: 0, time: 330 }, 'accel');
+		const say = { x: at.x + 34, y: at.y + 68, z: at.z };
+		const $say = scene.showEffect(SSBX_NAH, { ...say, scale: 0.1, opacity: 0, time: 380 }, { ...say, scale: 0.62, opacity: 1, time: 520 }, 'decel');
+		ssbxThen(scene, $say, SSBX_NAH, { ...say, scale: 0.62, opacity: 1 }, { y: say.y + 6, time: 560 }, 'linear');
+		ssbxThen(scene, $say, SSBX_NAH, { ...say, y: say.y + 6, scale: 0.62, opacity: 1 }, { opacity: 0, time: 180 }, 'linear');
+		// El rival se enfada: venas, humo rojo y pataleta.
+		const ANGRY = 920;
+		for (const [dx, dy, t] of [[26, 40, 0], [-24, 52, 140], [4, 68, 280]]) {
+			const spot = { x: defender.x + dx, y: defender.y + dy, z: defender.behind(-10) };
+			const mark = scene.showEffect(SSBX_ANGER, { ...spot, scale: 0.15, opacity: 0, time: ANGRY + t }, { scale: 0.6, opacity: 1, time: ANGRY + t + 110 }, 'decel');
+			ssbxThen(scene, mark, SSBX_ANGER, { ...spot, scale: 0.6, opacity: 1 }, { scale: 0.45, time: 120 }, 'swing');
+			ssbxThen(scene, mark, SSBX_ANGER, { ...spot, scale: 0.45, opacity: 1 }, { scale: 0.7, opacity: 0, time: 360 }, 'decel');
+		}
+		scene.showEffect(SSBX_AURA_ANGRY, { x: defender.x, y: defender.y, z: defender.behind(8), scale: 0.5, opacity: 0, time: ANGRY },
+			{ scale: 1.5, opacity: 0.85, time: ANGRY + 330 }, 'decel', 'fade');
+		ssbxShake(defender, ANGRY, 9);
+		ssbxShake(defender, 0, 9);
+		scene.wait(ANGRY + 560);
+	},
+};
+
+// Mery - Agua Purificadora: al curarse le cae encima una cascada de agua lisa. Con un ataque de Agua, lo absorbe en ondas.
+const SSBX_CASCADE = ssbxImg(SVG_HEAD + 'viewBox="0 0 150 260" preserveAspectRatio="none"><style>.w{animation:c .7s linear infinite}' +
+	'@keyframes c{to{transform:translateY(130px)}}</style><defs><linearGradient id="a" x1="0" x2="1"><stop offset="0" stop-color="#3aa8ee" stop-opacity=".35"/>' +
+	'<stop offset=".18" stop-color="#7fd4ff" stop-opacity=".78"/><stop offset=".5" stop-color="#d6f5ff" stop-opacity=".82"/><stop offset=".82" stop-color="#7fd4ff" ' +
+	'stop-opacity=".78"/><stop offset="1" stop-color="#3aa8ee" stop-opacity=".35"/></linearGradient><clipPath id="k"><path d="M12 0 H138 Q134 130 146 260 H4 Q16 130 12 0 Z"/>' +
+	'</clipPath></defs><g clip-path="url(#k)"><rect width="150" height="260" fill="url(#a)"/><g class="w" fill="#fff" fill-opacity=".5">' +
+	Array.from({ length: 12 }, (_, i) => `<rect x="${16 + i * 10.4}" y="${-130 + (i * 53) % 130}" width="2.6" height="70" rx="1.3"/>` +
+		`<rect x="${16 + i * 10.4}" y="${(i * 53) % 130}" width="2.6" height="70" rx="1.3"/>` +
+		`<rect x="${16 + i * 10.4}" y="${130 + (i * 53) % 130}" width="2.6" height="70" rx="1.3"/>`).join('') + '</g></g></svg>', 150, 260);
+SSBX_ABILITY_FX['aguapurificadora'] = (scene, poke, foe, { args }) => {
+	if (!scene.animating) return;
+	if (args[0] !== '-activate') {
+		for (let i = 0; i < 3; i++) {
+			scene.showEffect(SSBX_WATER_RING, { x: poke.x, y: poke.y, z: poke.behind(-8), scale: 1.7, opacity: 0, time: i * 110 },
+				{ scale: 0.2, opacity: 0.95, time: 380 + i * 110 }, 'accel', 'fade');
+		}
+		return;
+	}
+	const top = { x: poke.x, y: poke.y + 165, z: poke.behind(-6) };
+	const full = { x: poke.x, y: poke.y + 55, z: poke.behind(-6), xscale: 0.8, yscale: 0.92, opacity: 0.78 };
+	scene.backgroundEffect('linear-gradient(#0d4f8c, #8fdcff)', 1700, 0.4);
+	const $water = scene.showEffect(SSBX_CASCADE, { ...top, xscale: 0.8, yscale: 0.05, opacity: 0.5, time: 0 }, { ...full, time: 330 }, 'accel');
+	ssbxThen(scene, $water, SSBX_CASCADE, full, { time: 760 }, 'linear');
+	// Se corta por arriba y acaba de caer.
+	ssbxThen(scene, $water, SSBX_CASCADE, full, { y: poke.y - 50, yscale: 0.05, opacity: 0, time: 330 }, 'accel');
+	for (let i = 0; i < 22; i++) {
+		const t = 310 + i * 36;
+		const dir = i % 2 ? 1 : -1;
+		scene.showEffect(SSBX_WATER_DROP, { x: poke.x + dir * ssbxRand(5, 40), y: poke.y - 50, z: poke.behind(-10), scale: 0.4, opacity: 1, time: t },
+			{ x: poke.x + dir * ssbxRand(55, 105), y: poke.y - ssbxRand(10, 45), scale: 0.25, opacity: 0, time: t + 330 }, 'decel');
+	}
+	for (let i = 0; i < 4; i++) {
+		scene.showEffect(SSBX_WATER_RING, { x: poke.x, y: poke.y - 52, z: poke.behind(-9), xscale: 0.5, yscale: 0.14, opacity: 0.9, time: 330 + i * 200 },
+			{ xscale: 1.9, yscale: 0.5, opacity: 0, time: 830 + i * 200 }, 'decel');
+	}
+	for (let i = 0; i < 6; i++) {
+		scene.showEffect('shine', { x: poke.x + ssbxRand(-45, 45), y: poke.y + ssbxRand(-30, 45), z: poke.behind(-12), scale: 0.1, opacity: 0, time: 1200 + i * 60 },
+			{ scale: 0.55, opacity: 1, time: 1400 + i * 60 }, 'decel', 'fade');
+	}
+	scene.wait(1350);
+};
+
+// %Dipu - Falta Envido: lo que ha salido en la tragaperras. El deseo sube al cielo (con campana si lleva Heal Bell).
+SSBX_MOVE_FX['faltaenvido'] = (scene, poke, foe, { kwArgs }) => {
+	const msg = String(kwArgs.ssbxmsg || '');
+	const bell = (t: number) => {
+		const at = { x: poke.x, y: poke.y + 62, z: poke.behind(-14) };
+		scene.showEffect(SSBX_BELL, { ...at, scale: 0.2, opacity: 0, time: t }, { ...at, scale: 0.6, opacity: 1, time: t + 160 }, 'decel', 'fade');
+		for (const dir of [-1, 1]) {
+			scene.showEffect(SSBX_DING, { ...at, x: at.x + dir * 30, scale: 0.4, opacity: 0, time: t + 140 }, { x: at.x + dir * 58, scale: 0.75, opacity: 1, time: t + 420 },
+				'decel', 'fade', dir > 0 ? { transform: 'scaleX(-1)' } : undefined);
+		}
+	};
+	if (msg === 'envidowish' || msg === 'envidowishbell') {
+		for (let i = 0; i < 5; i++) {
+			scene.showEffect(SSBX_LIGHT_STAR, { x: poke.x - 10 + i * 5, y: poke.y + 10, z: poke.behind(-10), scale: 0.2, opacity: 1, time: i * 60 },
+				{ x: poke.x - 40 + i * 20, y: poke.y + 190, scale: i === 2 ? 1 : 0.45, opacity: 0, time: 700 + i * 60 }, 'accel');
+		}
+		if (msg === 'envidowishbell') bell(150);
+		scene.wait(650);
+	} else if (msg === 'envidobell') {
+		bell(0);
+		scene.wait(350);
+	}
+};
+
+// Lalo - Worryggius: blanco y casi transparente mientras los movimientos no le dan.
+const SSBX_WORRY = {
+	filter: 'grayscale(1) brightness(2.3) contrast(.8) opacity(.3) drop-shadow(0 0 3px rgba(255,255,255,.55))', transition: 'filter .55s ease',
+};
+function ssbxWorryForm(poke: any, on: boolean) {
+	if (!poke || !!poke.ssbxWorry === on) return;
+	poke.ssbxWorry = on;
+	ssbxSetAura(poke, on ? SSBX_WORRY : { filter: 'none', transition: poke.isActive() ? 'filter .55s ease' : 'none' });
+}
+SSBX_ABILITY_FX['worryggius'] = (scene, poke, foe, { args }) => {
+	if (!scene.animating || args[0] !== '-activate') return;
+	for (let i = 0; i < 8; i++) {
+		const a = i / 8 * 2 * Math.PI;
+		scene.showEffect('wisp', { x: poke.x + Math.cos(a) * 20, y: poke.y + Math.sin(a) * 18, z: poke.behind(-6), scale: 0.5, opacity: 0.5, time: i * 25 },
+			{ x: poke.x + Math.cos(a) * 75, y: poke.y + 15 + Math.sin(a) * 55, scale: 1.1, opacity: 0, time: 520 + i * 25 }, 'decel');
+	}
+	scene.wait(350);
+};

@@ -1072,7 +1072,7 @@ abstract class BattleTypedSearch<T extends SearchType> {
 	}
 	/** SSB X: sets aprobados (todos, o solo los de la especie elegida). */
 	ssbxSets(all = false): {
-		name: string, species: string, item: string, ability: string, abilities: string[] | null, moves: string[][],
+		name: string, species: string, item: string, items: string[] | null, ability: string, abilities: string[] | null, moves: string[][],
 	}[] {
 		const sets = BattleTeambuilderTable['gen9ssbx']?.sets || [];
 		if (all || !this.species) return sets;
@@ -1517,7 +1517,7 @@ class BattleItemSearch extends BattleTypedSearch<'item'> {
 	getBaseResults(): SearchRow[] {
 		if (!this.species) return this.getDefaultResults();
 		if (this.formatType === 'ssbx') {
-			return ssbxUnique(this.ssbxSets().map(s => toID(s.item))).filter(Boolean).map(id => ['item', id] as SearchRow);
+			return ssbxUnique(this.ssbxSets().flatMap(s => (s.items || [s.item]).map(toID))).filter(Boolean).map(id => ['item', id] as SearchRow);
 		}
 		const speciesName = this.dex.species.get(this.species).name;
 		const results = this.getDefaultResults();
