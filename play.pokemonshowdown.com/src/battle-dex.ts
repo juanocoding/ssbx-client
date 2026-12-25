@@ -483,7 +483,7 @@ function ssbxSprite(dir: string, name: string) {
 const SSBX_RECOLORED = ['dustox', 'shaymin', 'steelix', 'sceptilemega', 'reuniclus', 'floatzel', 'slowbromega', 'banettemega', 'brutebonnet'];
 function ssbxRecolored(url: string) {
 	const m = /\/sprites\/((?:gen5|ani|gen5ani)(?:-back)?(?:-shiny)?\/[a-z-]+\.(?:png|gif))$/.exec(url);
-	return m ? `/fx/ssbx-sprites/${m[1]}?v6` : url; // (v5: al repintarlos, para que nadie vea el guardado en su navegador)
+	return m ? `/fx/ssbx-sprites/${m[1]}?v7` : url; // (v7: al repintarlos, para que nadie vea el guardado en su navegador)
 }
 /** Animadas con margen arriba y a los lados: antenas de radio de Dustox, rayos de Sceptile-Mega, espinas de roca de Shaymin, espadas de Floatzel. */
 const SSBX_SPRITE_MARGIN: { [id: string]: { top: number, side: number } } = {
