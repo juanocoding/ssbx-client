@@ -549,7 +549,8 @@
 			return buf;
 		}
 
-		buf += '<span class="col abilitydesccol">' + BattleLog.escapeHTML(this.dex().text.get(ability).shortDesc) + '</span> ';
+		var desc = BattleLog.escapeHTML(this.dex().text.get(ability).shortDesc);
+		buf += '<span class="col abilitydesccol" title="' + desc + '">' + desc + '</span> ';
 
 		buf += '</a></li>';
 
@@ -606,7 +607,8 @@
 		buf += '<span class="col pplabelcol"><em>PP</em><br />' + pp + '</span> ';
 
 		// desc
-		buf += '<span class="col movedesccol">' + BattleLog.escapeHTML(this.dex().text.get(move).shortDesc) + '</span> ';
+		var desc = BattleLog.escapeHTML(this.dex().text.get(move).shortDesc);
+		buf += '<span class="col movedesccol" title="' + desc + '">' + desc + '</span> ';
 
 		buf += '</a></li>';
 
@@ -647,7 +649,8 @@
 		buf += '<span class="col pplabelcol"><em>PP</em><br />' + pp + '</span> ';
 
 		// desc
-		buf += '<span class="col movedesccol">' + BattleLog.escapeHTML(this.dex().text.get(move).shortDesc) + '</span> ';
+		var desc = BattleLog.escapeHTML(this.dex().text.get(move).shortDesc);
+		buf += '<span class="col movedesccol" title="' + desc + '">' + desc + '</span> ';
 
 		buf += '</a>';
 
@@ -690,7 +693,8 @@
 		buf += '<span class="col pplabelcol"><em>PP</em><br />' + pp + '</span> ';
 
 		// desc
-		buf += '<span class="col movedesccol">' + BattleLog.escapeHTML(this.dex().text.get(move).shortDesc) + '</span> ';
+		var desc = BattleLog.escapeHTML(this.dex().text.get(move).shortDesc);
+		buf += '<span class="col movedesccol" title="' + desc + '">' + desc + '</span> ';
 
 		buf += '</a></li>';
 

@@ -295,6 +295,7 @@
 	width: 488px;
 	height: 21px;
 	overflow: hidden;
+	text-overflow: ellipsis;
 	color: #777777;
 }
 .utilichart .movedesccol {
