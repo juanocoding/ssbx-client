@@ -495,6 +495,8 @@ const SSBX_NO_3D_SHINY = (
 	'ogerponhearthflame,ogerponcornerstone,ogerpontealtera,ogerponwellspringtera,ogerponhearthflametera,' +
 	'ogerponcornerstonetera,ironboulder,ironcrown,pecharunt'
 ).split(',');
+/** Panchitada Histórica: Wormadam-Sandy fusionada con las otras dos, desde que su familia entra en ella (pokemon.ssbxFused). */
+const SSBX_FUSED = 'wormadamsandy';
 function ssbxRecolored(url: string) {
 	const m = /\/sprites\/((?:gen5|ani|gen5ani)(?:-back)?(?:-shiny)?\/[a-z-]+\.(?:png|gif))$/.exec(url);
 	return m ? `/fx/ssbx-sprites/${m[1]}?v7` : url; // (v7: al repintarlos, para que nadie vea el guardado en su navegador)
@@ -991,6 +993,7 @@ export const Dex = new class implements ModdedDex {
 		const mechanicsGen = options.gen || 6;
 		let isDynamax = !!options.dynamax;
 		const ssbx = pokemon instanceof Pokemon && pokemon.side.battle.ssbx;
+		const fused = ssbx && !!(pokemon as any).ssbxFused && !(pokemon as Pokemon).volatiles.transform;
 		if (pokemon instanceof Pokemon) {
 			if (pokemon.volatiles.transform) {
 				options.shiny = pokemon.volatiles.transform[2];
@@ -1151,6 +1154,16 @@ export const Dex = new class implements ModdedDex {
 		}
 
 		if (ssbx && SSBX_RECOLORED.includes(species.id)) spriteData.url = ssbxRecolored(spriteData.url);
+		if (fused && species.id === SSBX_FUSED) {
+			spriteData.url = ssbxRecolored(spriteData.url);
+			if (animatedSprite) {
+				// (El dibujo crece por los lados y por abajo: el tallo se queda donde estaba.)
+				const bw = spriteData.url.includes('/gen5ani');
+				spriteData.w += bw ? 16 : 24;
+				spriteData.h += bw ? 9 : 14;
+				spriteData.y += bw ? 4.5 : 7;
+			}
+		}
 		const margin = ssbx && animatedSprite && SSBX_SPRITE_MARGIN[species.id];
 		if (margin) {
 			spriteData.w += margin.side * 2;

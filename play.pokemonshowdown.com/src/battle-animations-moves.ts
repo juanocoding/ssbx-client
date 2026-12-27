@@ -39754,6 +39754,7 @@ export const SSBXFx = {
 		}
 		// La Verdad: brilla y es shiny desde la primera vez que entra hasta el final. (Aquí por si no se ha visto la animación.)
 		if (args[0] === '-activate' && toID(args[2]) === 'abilitylaverdad') ssbxLightForm(battle.getPokemon(args[1]));
+		if (args[0] === '-ability' && toID(args[2]) === 'panchitadahistrica') ssbxFuse(battle.getPokemon(args[1]));
 		// Tr.iple Ejecutor: con la potencia subida, el tajo es el grande.
 		if (args[0] === '-activate' && toID(args[2]) === 'movetripleejecutor') {
 			const poke = battle.getPokemon(args[1]);
@@ -44551,34 +44552,206 @@ SSBX_ABILITY_FX['selloroto'] = (scene, poke, foe, { args, kwArgs, pokemon }) => 
 	scene.wait(SPIN + GROW + 60);
 };
 
-// Rafaxsg - Flood: el agua sube e inunda el campo entero, pasa la ola sobre los rivales y vuelve a bajar.
-const SSBX_WATERLINE = SVG_HEAD + 'viewBox="0 0 160 24" preserveAspectRatio="none"><path d="M0 14 Q20 0 40 12 T80 12 T120 12 T160 14 V24 H0 Z" ' +
-	'fill="#3f9cf0"/><path d="M0 14 Q20 0 40 12 T80 12 T120 12 T160 14" fill="none" stroke="#e6f8ff" stroke-width="4"/></svg>';
+// AminitraboTTT - Panchitada Histórica: la primera vez que entra, Wormadam Basura y Planta aparecen a su lado y se funden con ella.
+/** ¿Le toca fusionarse? (Solo Wormadam-Sandy de verdad, una vez por combate.) */
+function ssbxCanFuse(poke: any) {
+	return !!poke?.sprite?.$el && !poke.ssbxFused && !poke.volatiles.transform && toID(poke.getSpeciesForme()) === 'wormadamsandy';
+}
+/** Le pone el sprite fusionado, para el resto del combate. */
+function ssbxFuse(poke: any) {
+	if (!ssbxCanFuse(poke)) return;
+	poke.ssbxFused = true;
+	const sprite = poke.sprite;
+	const scene = sprite.scene;
+	const sp = Dex.getSpriteData(poke, sprite.isFrontSprite, { gen: scene.gen, mod: scene.mod });
+	sprite.sp = sp;
+	if (sprite.oldsp) sprite.oldsp = sp;
+	const spot = scene.pos({ x: sprite.x, y: sprite.y, z: sprite.z }, sp);
+	const dress = () => sprite.$el?.attr('src', sp.url).css({ left: spot.left, top: spot.top, width: spot.width, height: spot.height });
+	if (!scene.animating) return void dress();
+	sprite.$el.queue((next: () => void) => {
+		dress();
+		next();
+	});
+}
+const SSBX_FUSION_GLOW = ssbxImg(SVG_HEAD + 'viewBox="0 0 100 100"><defs><radialGradient id="g"><stop offset="0" stop-color="#fff"/>' +
+	'<stop offset=".45" stop-color="#fff6cf" stop-opacity=".95"/><stop offset=".75" stop-color="#ffc9dc" stop-opacity=".5"/>' +
+	'<stop offset="1" stop-color="#9be27a" stop-opacity="0"/></radialGradient></defs><circle cx="50" cy="50" r="50" fill="url(#g)"/></svg>', 100, 100);
+const ssbxScrap = (color: string, dark: string, d: string) =>
+	ssbxImg(SVG_HEAD + `viewBox="0 0 24 24"><path d="${d}" fill="${color}" stroke="${dark}" stroke-width="2" stroke-linejoin="round"/></svg>`, 24, 24);
+const SSBX_FUSION_BITS = [
+	ssbxScrap('#5aa83a', '#23551c', 'M3 21 Q2 6 21 3 Q21 19 3 21 Z'),
+	ssbxScrap('#f5aaae', '#7a3a4c', 'M4 8 L13 3 L21 9 L17 20 L6 19 Z'),
+	ssbxScrap('#b48a54', '#4d3518', 'M5 7 L14 4 L21 12 L15 20 L4 17 Z'),
+];
+SSBX_ABILITY_FX['panchitadahistrica'] = (scene, poke, foe, { args, pokemon }) => {
+	if (!scene.animating || args[0] !== '-ability' || !ssbxCanFuse(pokemon)) return;
+	const front = !!poke.isFrontSprite;
+	const options = { gen: scene.gen, mod: scene.mod, shiny: pokemon.shiny };
+	// (La imagen fusionada, ya descargada para cuando le toque.)
+	pokemon.ssbxFused = true;
+	new Image().src = Dex.getSpriteData(pokemon, front, options).url!;
+	pokemon.ssbxFused = false;
+	const ARRIVE = 380;
+	const GREET = 520;
+	const JOIN = 520;
+	const flash = ARRIVE + GREET + JOIN;
+	scene.backgroundEffect('linear-gradient(#26351c, #6b4a2a)', flash + 500, 0.5);
+	for (const [name, dir, at] of [['Wormadam-Trash', -1, 0], ['Wormadam', 1, 130]] as [string, number, number][]) {
+		const sp: any = Dex.getSpriteData(name, front, { ...options });
+		// Baja colgando de su hilo, se balancea para saludar y se lanza hacia ella.
+		const beside = { x: poke.x + dir * (front ? 88 : 60), y: poke.y, z: poke.behind(-3), scale: 1, opacity: 1 };
+		const $worm = scene.showEffect(sp, { ...beside, y: poke.y + 120, opacity: 0, time: at }, { ...beside, time: at + ARRIVE }, 'ballistic2Back');
+		ssbxThen(scene, $worm, sp, beside, { x: beside.x + dir * 14, y: beside.y + 12, time: (GREET - at) / 2 }, 'swing');
+		ssbxThen(scene, $worm, sp, { ...beside, x: beside.x + dir * 14, y: beside.y + 12 }, { x: beside.x + dir * 24, y: beside.y, time: (GREET - at) / 2 }, 'swing');
+		ssbxThen(scene, $worm, sp, { ...beside, x: beside.x + dir * 24 }, { x: poke.x, y: poke.y, scale: 0.75, opacity: 0.9, time: JOIN }, 'accel');
+		ssbxThen(scene, $worm, sp, { ...beside, x: poke.x, scale: 0.75, opacity: 0.9 }, { opacity: 0, scale: 0.6, time: 90 }, 'linear');
+	}
+	// El destello crece cuando llegan; dentro de él cambia el sprite.
+	const glow = { x: poke.x, y: poke.y, z: poke.behind(-6), scale: 0.3, opacity: 0 };
+	const $glow = scene.showEffect(SSBX_FUSION_GLOW, { ...glow, time: flash - 260 }, { scale: 2.1, opacity: 1, time: flash + 40 }, 'accel');
+	ssbxThen(scene, $glow, SSBX_FUSION_GLOW, { ...glow, scale: 2.1, opacity: 1 }, { opacity: 1, time: 140 }, 'linear');
+	ssbxThen(scene, $glow, SSBX_FUSION_GLOW, { ...glow, scale: 2.1, opacity: 1 }, { scale: 3, opacity: 0, time: 420 }, 'decel');
+	for (let i = 0; i < 18; i++) {
+		const a = i / 18 * 2 * Math.PI + ssbxRand(-0.15, 0.15);
+		const far = ssbxRand(95, 150);
+		scene.showEffect(SSBX_FUSION_BITS[i % 3], { x: poke.x, y: poke.y, z: poke.behind(-7), scale: 0.6, opacity: 0, time: flash + 90 }, {
+			x: poke.x + Math.cos(a) * far, y: poke.y + Math.sin(a) * far * 0.75, scale: 0.9, opacity: 1, time: flash + 620,
+		}, 'decel', 'fade', { animation: `ssbx-spin ${(0.7 + (i % 4) * 0.2).toFixed(1)}s linear infinite` });
+	}
+	poke.delay(flash + 80);
+	ssbxFuse(pokemon);
+	poke.anim({ xscale: 1.22, yscale: 1.22, time: 150 }, 'swing');
+	poke.anim({ time: 260 }, 'swing');
+	scene.wait(flash + 560);
+};
+
+// Rafaxsg - Flood: un chorro de agua lento cae en el campo rival y se va acumulando en una piscina; al acabar el ataque se vacía.
 BattleMoveAnims['flood'] = {
 	anim(scene, [attacker, ...defenders]) {
+		if (!defenders.length) return;
 		const speed = scene.acceleration || 1;
-		const RISE = 620;
-		const STAY = 520;
-		const line = `url('data:image/svg+xml,${encodeURIComponent(SSBX_WATERLINE).replace(/'/g, '%27')}')`;
-		scene.backgroundEffect('#0a3a7a', RISE + STAY + 500, 0.45);
-		for (const [height, opacity, shift] of [[205, 0.55, 0], [170, 0.6, -70]]) {
-			const $water = $(`<div style="position:absolute;left:${shift - 160}px;bottom:-24px;width:1000px;height:0;opacity:${opacity}">` +
-				`<div style="position:absolute;left:0;right:0;top:-22px;height:24px;background:${line} repeat-x;background-size:160px 24px"></div>` +
-				`<div style="position:absolute;inset:0;background:linear-gradient(#3f9cf0,#1250a8)"></div></div>`);
-			scene.$fx.append($water);
-			$water.delay(scene.timeOffset / speed).animate({ height, left: shift - 80 }, RISE / speed, 'swing')
-				.animate({ left: shift }, STAY / speed, 'linear').animate({ height: 0, opacity: 0, left: shift + 60 }, 480 / speed, 'swing');
-			scene.waitFor($water);
-		}
-		for (const defender of defenders) {
-			for (let i = 0; i < 10; i++) {
-				scene.showEffect('waterwisp', {
-					x: defender.x + ssbxRand(-60, 60), y: defender.y - 45, z: defender.behind(-6), scale: 0.35, opacity: 0.9, time: RISE - 60 + i * 35,
-				}, { x: defender.x + ssbxRand(-80, 80), y: defender.y + ssbxRand(30, 95), scale: 0.8, opacity: 0, time: RISE + 380 + i * 35 }, 'decel');
+		const REACH = 650; // el chorro llega al suelo
+		const FILL = 1550; // la piscina se llena
+		const HOLD = 350;
+		const DRAIN = 750;
+		const TOTAL = REACH + FILL + HOLD + DRAIN;
+		const box = (sprite: any) => scene.pos({ x: sprite.x, y: sprite.y, z: sprite.z }, sprite.sp) as any;
+		const mid = (b: any) => ({ x: b.left + b.width / 2, y: b.top + b.height / 2 });
+		const feet = defenders.map(d => {
+			const b = box(d);
+			return { x: mid(b).x, y: mid(b).y + Math.min(b.height * 0.44, (d as any).isFrontSprite ? 46 : 66) };
+		});
+		const near = !(defenders[0] as any).isFrontSprite;
+		const cx = feet.reduce((sum, f) => sum + f.x, 0) / feet.length;
+		const cy = Math.min(near ? 292 : 400, feet.reduce((sum, f) => sum + f.y, 0) / feet.length);
+		const rx = (near ? 128 : 98) + (Math.max(...feet.map(f => f.x)) - Math.min(...feet.map(f => f.x))) / 2;
+		const ry = near ? 30 : 23;
+		const deep = near ? 52 : 40;
+		const start = mid(box(attacker));
+		const toRight = cx > start.x;
+		start.x += toRight ? 27 : -14;
+		start.y -= toRight ? 26 : 12;
+		const top = { x: (start.x + cx) / 2, y: Math.min(start.y, cy) - 105 };
+		const id = `ssbxflood${Math.floor(Math.random() * 1e6)}`;
+		const $flood = $(`<div style="position:absolute;left:0;top:0;width:640px;height:360px"><svg width="640" height="360" viewBox="0 0 640 360" style="display:block;overflow:visible">` +
+			`<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#55b4ff" stop-opacity=".62"/><stop offset="1" stop-color="#1450b4" stop-opacity=".88"/></linearGradient></defs>` +
+			`<g class="pool"><path class="body" fill="url(#${id})"/><ellipse class="face" fill="#8fd6ff" fill-opacity=".5" stroke="#e8f9ff" stroke-width="2.5"/>` +
+			`<g class="waves" fill="none" stroke="#fff"></g></g>` +
+			`<g class="jet" stroke-linejoin="round"><path fill="#3d97ee" fill-opacity=".88" stroke="#1d66c6" stroke-width="1.5"/><path fill="#8fd0ff" fill-opacity=".85"/>` +
+			`<path fill="#fff" fill-opacity=".8"/></g><g class="drops" fill="#cfeeff" stroke="#3f9cf0" stroke-width="1"></g></svg></div>`);
+		const part = (name: string) => $flood.find(name)[0];
+		const jets = $flood.find('.jet path').toArray();
+		const draw = (now: number) => {
+			const fill = Math.max(0, Math.min(1, (now - REACH) / FILL));
+			const drain = Math.max(0, Math.min(1, (now - REACH - FILL - HOLD) / DRAIN));
+			// Se extiende deprisa y sube poco a poco; al final baja y se escurre.
+			const wide = Math.pow(fill, 0.45) * (1 + drain * 0.12);
+			const high = deep * fill * Math.pow(1 - drain, 1.6);
+			const w = rx * wide;
+			const h = ry * wide;
+			const level = cy - high;
+			part('.pool').setAttribute('opacity', String(fill ? 1 - drain * drain : 0));
+			part('.body').setAttribute('d', `M${cx - w} ${level} V${cy} A${w} ${h} 0 0 0 ${cx + w} ${cy} V${level} A${w} ${h} 0 0 1 ${cx - w} ${level} Z`);
+			const face = part('.face');
+			face.setAttribute('cx', String(cx));
+			face.setAttribute('cy', String(level));
+			face.setAttribute('rx', String(w));
+			face.setAttribute('ry', String(h));
+			let waves = '';
+			for (let i = 0; i < 3; i++) {
+				const k = (now / 620 + i / 3) % 1;
+				waves += `<ellipse cx="${cx}" cy="${level}" rx="${w * k}" ry="${h * k}" stroke-opacity="${(0.85 * (1 - k)).toFixed(2)}" stroke-width="2"/>`;
 			}
-			ssbxShake(defender, RISE - 40, 10);
+			part('.waves').innerHTML = waves;
+			// El chorro sale despacio de la boca, corre mientras se llena y se corta por detrás.
+			const head = Math.min(1, now / REACH);
+			const tail = Math.max(0, Math.min(1, (now - REACH - FILL + 380) / 380));
+			// (Es una cinta de agua: ancho irregular que corre hacia abajo, más ancha cuanto más cae.)
+			const at = (t: number, off: number) => {
+				const u = 1 - t;
+				const dx = 2 * u * (top.x - start.x) + 2 * t * (cx - top.x);
+				const dy = 2 * u * (top.y - start.y) + 2 * t * (level - top.y);
+				const len = Math.hypot(dx, dy) || 1;
+				return [u * u * start.x + 2 * u * t * top.x + t * t * cx - dy / len * off, u * u * start.y + 2 * u * t * top.y + t * t * level + dx / len * off];
+			};
+			const STEPS = 34;
+			const ribbon = (size: number, shift: number, phase: number) => {
+				const one: string[] = [];
+				const two: string[] = [];
+				for (let i = 0; i <= STEPS; i++) {
+					const t = tail + (head - tail) * i / STEPS;
+					const ends = Math.min(1, (t - tail) * 14 + (tail ? 0.1 : 0.55), (head - t) * 14 + (head < 1 ? 0.1 : 0.9));
+					const wide = size * (0.6 + 0.6 * t) * ends;
+					const wave = Math.sin(t * 24 - now / 62 + phase) * 0.2 + Math.sin(t * 53 - now / 41 + phase * 2) * 0.13;
+					const wave2 = Math.sin(t * 29 - now / 55 + phase + 2) * 0.2 + Math.sin(t * 47 - now / 38) * 0.13;
+					one.push(at(t, wide * (shift - 1 - wave)).map(v => v.toFixed(1)).join(' '));
+					two.unshift(at(t, wide * (shift + 1 + wave2)).map(v => v.toFixed(1)).join(' '));
+				}
+				return `M${one.concat(two).join(' L')} Z`;
+			};
+			if (head > tail) {
+				jets[0].setAttribute('d', ribbon(10, 0, 0));
+				jets[1].setAttribute('d', ribbon(5.5, -0.35, 1.3));
+				jets[2].setAttribute('d', ribbon(1.7, -2.4, 2.6));
+			}
+			part('.jet').setAttribute('opacity', head > tail ? '1' : '0');
+			// Salpicaduras donde cae.
+			let drops = '';
+			if (now > REACH - 40 && !tail) {
+				for (let i = 0; i < 12; i++) {
+					const k = (now / 480 + i * 0.381) % 1;
+					const out = (i % 2 ? 1 : -1) * (12 + (i * 17) % 38) * k;
+					drops += `<circle cx="${(cx + out).toFixed(1)}" cy="${(level - Math.sin(k * Math.PI) * (16 + (i * 11) % 26)).toFixed(1)}" r="${(3.6 * (1 - k * 0.6)).toFixed(1)}"/>`;
+				}
+			}
+			// Gotas que se sueltan del chorro por el camino.
+			for (let i = 0; i < 9; i++) {
+				const k = (now / 900 + i * 0.271) % 1;
+				if (k < tail || k > head || tail >= 1) continue;
+				const [x, y] = at(k, (i % 2 ? 1 : -1) * (11 + 9 * k + (i * 7) % 6));
+				drops += `<circle cx="${x.toFixed(1)}" cy="${(y + 10 * k).toFixed(1)}" r="${(1.6 + i % 3 * 0.7).toFixed(1)}"/>`;
+			}
+			part('.drops').innerHTML = drops;
+		};
+		draw(0);
+		scene.$fx.append($flood);
+		scene.backgroundEffect('#0a3a7a', TOTAL - 300, 0.3);
+		$flood.css('opacity', 0).delay(scene.timeOffset / speed).animate({ opacity: 1 }, 1);
+		$flood.animate({ textIndent: TOTAL }, { duration: TOTAL / speed, easing: 'linear', step: draw as any });
+		$flood.queue(() => { $flood.remove(); });
+		attacker.anim({ x: attacker.x + (toRight ? -6 : 6), time: 200 }, 'swing');
+		attacker.delay(REACH + FILL - 380);
+		attacker.anim({ time: 200 }, 'swing');
+		for (const defender of defenders) {
+			// El agua lo mece mientras sube.
+			defender.delay(REACH + 150);
+			for (let i = 0; i < 3; i++) {
+				defender.anim({ x: defender.x + (i % 2 ? -5 : 5), y: defender.y + 2 + i * 2, time: 440 }, 'swing');
+			}
+			defender.anim({ time: 260 }, 'swing');
 		}
-		scene.wait(RISE + 200);
+		scene.wait(REACH + FILL + HOLD);
 	},
 };
 SSBX_MOVE_FX['flood'] = (scene, poke, foe, { kwArgs }) => {
