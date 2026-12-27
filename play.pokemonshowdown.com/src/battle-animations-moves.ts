@@ -40194,22 +40194,6 @@ const SSBX_SLOT_SYMBOLS = ['7', '🍒', '🔔', '💎', 'BAR'].map(sym => ssbxIm
 /** Movimientos "buenos" de Gambler's Fallacy: salen tres sietes. */
 const SSBX_SLOT_GOOD = ['quiverdance', 'shellsmash', 'nastyplot', 'lightthatburnsthesky', 'courtchange', 'healingwish', 'lunardance'];
 
-/** Falta Envido y Truco: el mueble con dos casillas y los números que giran. */
-const SSBX_ENVIDO_BODY = ssbxImg(SVG_HEAD + 'viewBox="0 0 160 120">' +
-	'<rect x="8" y="16" width="144" height="100" rx="14" fill="#1f6b3a" stroke="#ffd24a" stroke-width="5"/>' +
-	'<rect x="14" y="3" width="132" height="24" rx="9" fill="#ffd24a" stroke="#8a5a00" stroke-width="2"/>' +
-	'<text x="80" y="20" font-family="Arial Black,Arial,sans-serif" font-size="12.5" font-weight="900" ' +
-	'text-anchor="middle" fill="#1f4d2b">FALTA ENVIDO</text>' +
-	'<rect x="34" y="38" width="92" height="48" rx="7" fill="#1b1b1e"/>' +
-	'<rect x="42" y="43" width="34" height="38" rx="4" fill="#fff"/><rect x="84" y="43" width="34" height="38" rx="4" fill="#fff"/>' +
-	'<text x="22" y="69" font-size="17" text-anchor="middle" fill="#ffe680">\u2660</text>' +
-	'<text x="138" y="69" font-size="17" text-anchor="middle" fill="#ffe680">\u2660</text>' +
-	'<circle cx="34" cy="101" r="5" fill="#ffe680"/><circle cx="57" cy="101" r="5" fill="#fff"/>' +
-	'<circle cx="80" cy="101" r="5" fill="#ffe680"/><circle cx="103" cy="101" r="5" fill="#fff"/>' +
-	'<circle cx="126" cy="101" r="5" fill="#ffe680"/></svg>', 160, 120);
-const SSBX_ENVIDO_DIGITS = Array.from({ length: 10 }, (_, n) => ssbxImg(SVG_HEAD + 'viewBox="0 0 32 38">' +
-	'<rect width="32" height="38" rx="4" fill="#fff"/><text x="16" y="31" font-family="Arial Black,Arial,sans-serif" font-size="30" ' +
-	`font-weight="900" text-anchor="middle" fill="#17502c">${n}</text></svg>`, 32, 38));
 /**
  * Tragaperras encima del usuario: baja la palanca, giran los rodillos y se paran uno a uno en `result` (un índice de
  * `symbols` por rodillo). Al final, destello dorado ('good') o morado ('bad').
@@ -40235,7 +40219,7 @@ function ssbxSlotMachine(
 	ssbxThen(scene, $lever, SSBX_SLOT_LEVER, { ...lever, scale: S, opacity: 1 }, { time: END - 650 }, 'linear');
 	ssbxThen(scene, $lever, SSBX_SLOT_LEVER, { ...lever, scale: S, opacity: 1 }, { opacity: 0, time: 250 }, 'linear');
 	// Rodillos: los símbolos van cambiando, cada vez más despacio, hasta parar en el resultado.
-	const gap = result.length === 2 ? 42 : 38;
+	const gap = 38;
 	for (let r = 0; r < result.length; r++) {
 		const spot = { x: at.x + (r - (result.length - 1) / 2) * gap * S, y: at.y + 2 * S, z: poke.behind(-27) };
 		const stop = 900 + r * 300;
@@ -40280,13 +40264,6 @@ const SSBX_ABILITY_FX: { [id: string]: SSBXAbilityFx } = {
 		const result = good ? [0, 0, 0] : [1 + (h % 4), (h >> 3) % 5, 1 + ((h >> 6) % 4)];
 		if (!good && result[0] === result[1] && result[1] === result[2]) result[2] = 1 + (result[2] % 4);
 		ssbxSlotMachine(scene, poke, SSBX_SLOT_BODY, SSBX_SLOT_SYMBOLS, result, h, good ? 'good' : '');
-	},
-	// Falta Envido: la misma tragaperras con dos casillas de números. Dorado si sale Wish, morado si baja stats al rival.
-	faltaenvidoytruco(scene, poke, foe, { kwArgs }) {
-		const roll = Number(kwArgs.ssbxroll);
-		if (!scene.animating || !roll) return;
-		const digits = [Math.floor(roll / 10), roll % 10];
-		ssbxSlotMachine(scene, poke, SSBX_ENVIDO_BODY, SSBX_ENVIDO_DIGITS, digits, roll, roll >= 23 ? 'good' : roll >= 11 ? 'bad' : '');
 	},
 	// Draconids' Fervent Wish: al megaevolucionar se transforma como un supersaiyan (fondo dorado, aura de llamas
 	// en punta, rayos, tiembla y sube) y se queda con un brillo dorado. Con el primer Wish solo un destello.
@@ -44067,7 +44044,7 @@ SSBX_ABILITY_FX['aguapurificadora'] = (scene, poke, foe, { args }) => {
 	scene.wait(1350);
 };
 
-// %Dipu - Falta Envido: lo que ha salido en la tragaperras. El deseo sube al cielo (con campana si lleva Heal Bell).
+// %Dipu - Falta Envido: lo que ha salido en las cartas. Las espadas vuelan al rival o el deseo sube al cielo (con campana si cura el estado).
 SSBX_MOVE_FX['faltaenvido'] = (scene, poke, foe, { kwArgs }) => {
 	const msg = String(kwArgs.ssbxmsg || '');
 	const bell = (t: number) => {
@@ -44078,7 +44055,9 @@ SSBX_MOVE_FX['faltaenvido'] = (scene, poke, foe, { kwArgs }) => {
 				'decel', 'fade', dir > 0 ? { transform: 'scaleX(-1)' } : undefined);
 		}
 	};
-	if (msg === 'envidowish' || msg === 'envidowishbell') {
+	if (msg === 'envidodrop') {
+		if (foe) ssbxThrowSwords(scene, poke, foe);
+	} else if (msg === 'envidowish' || msg === 'envidowishbell') {
 		for (let i = 0; i < 5; i++) {
 			scene.showEffect(SSBX_LIGHT_STAR, { x: poke.x - 10 + i * 5, y: poke.y + 10, z: poke.behind(-10), scale: 0.2, opacity: 1, time: i * 60 },
 				{ x: poke.x - 40 + i * 20, y: poke.y + 190, scale: i === 2 ? 1 : 0.45, opacity: 0, time: 700 + i * 60 }, 'accel');
@@ -45430,3 +45409,148 @@ SSBX_MOVE_FX['liberationbeat'] = (scene, poke, foe, { kwArgs }) => {
 	for (const at of [0, 60]) poke.delay(at || scene.timeOffset).anim({ xscale: 1.16, yscale: 0.85, time: 60 }, 'linear').anim({ time: 110 }, 'swing');
 	scene.wait(520);
 };
+
+// %Dipu - Falta Envido y Truco: una baraja española. Las cartas de espadas que salen suman el número que ha tocado.
+/** Una espada de la baraja (centro, largo y giro en grados). */
+const ssbxCardSword = (x: number, y: number, len: number, angle: number) => {
+	const w = len * 0.085;
+	const h = len / 2;
+	const p = (points: number[][], fill: string) => `<polygon points="${points.map(([a, b]) => `${a.toFixed(1)},${b.toFixed(1)}`).join(' ')}" fill="${fill}"/>`;
+	return `<g transform="translate(${x} ${y}) rotate(${angle})">` +
+		p([[0, -h], [w * 1.25, -h * 0.72], [w * 1.1, h * 0.42], [-w * 1.1, h * 0.42], [-w * 1.25, -h * 0.72]], '#12305f') +
+		p([[0, -h * 0.93], [w * 0.8, -h * 0.7], [w * 0.7, h * 0.42], [0, h * 0.42]], '#3f86d6') +
+		p([[0, -h * 0.93], [-w * 0.8, -h * 0.7], [-w * 0.7, h * 0.42], [0, h * 0.42]], '#a9d4ff') +
+		`<rect x="${-w * 3}" y="${h * 0.4}" width="${w * 6}" height="${w * 1.5}" rx="${w * 0.7}" fill="#e8a413" stroke="#7a4b05" stroke-width="${w * 0.3}"/>` +
+		`<rect x="${-w * 0.75}" y="${h * 0.4 + w * 1.4}" width="${w * 1.5}" height="${h * 0.36}" fill="#c4242b" stroke="#6d0f14" stroke-width="${w * 0.25}"/>` +
+		`<circle cx="0" cy="${h * 0.9}" r="${w * 1.15}" fill="#e8a413" stroke="#7a4b05" stroke-width="${w * 0.3}"/></g>`;
+};
+/** Las figuras: sota (10), caballo (11) y rey (12), a base de manchas de color plano como las de la baraja. */
+const SSBX_CARD_FIGURES: { [n: number]: string } = {
+	10: '<path d="M22 84L24 60H37L39 84H33L31 66L28 84Z" fill="#c4242b"/><path d="M20 84h9v3h-10zM32 84h9v3h-9z" fill="#5a3512"/><path d="M19 62L23 37H38L42 62Q30 67 19 62Z" fill="#2f66b5"/>' +
+		'<path d="M27 37h7l-1 28h-5z" fill="#f2c230"/><path d="M38 39l7 11-4 4-6-9z" fill="#2f66b5"/><path d="M23 39l-7 13 4 3 6-10z" fill="#1d4584"/><circle cx="30.500" cy="28" r="7.500" fill="#f5cfa6"/>' +
+		'<path d="M22 32Q20 19 30 18Q41 19 39 32L36 26H25Z" fill="#a5611c"/><path d="M21 21Q30 12 40 21L38 23Q30 18 23 23Z" fill="#c4242b"/><path d="M38 19q6-6 5-9q-7 2-8 8z" fill="#f2c230"/><path d="M27.500 28h1.500M32 28h1.500M29 32h3" stroke="#4a2a10" stroke-width="1.200"/>',
+	11: '<path d="M9 62Q8 52 17 51H38L44 40L52 43L54 52L48 54L45 66V85H40L39 70H21L18 85H13L14 68Z" fill="#fff" stroke="#6d5a48" stroke-width="1.600" stroke-linejoin="round"/><path d="M44 40L40 55L45 53ZM10 60Q4 66 7 77Q11 70 13 66Z" fill="#8a6a4c"/>' +
+		'<circle cx="48.500" cy="46" r="1" fill="#22160c"/><path d="M19 52H37L35 60H20Z" fill="#c4242b"/><path d="M22 53L24 34H34L36 53Z" fill="#2f66b5"/><path d="M27 34h4v19h-4z" fill="#f2c230"/><path d="M26 53L23 70H29L32 53Z" fill="#1d4584"/>' +
+		'<circle cx="29" cy="27" r="6.500" fill="#f5cfa6"/><path d="M21 25Q29 14 38 25L35 27H23Z" fill="#c4242b"/><path d="M34 37l9 3-2 4-8-3z" fill="#2f66b5"/><path d="M26.500 27h1.300M30.500 27h1.300" stroke="#4a2a10" stroke-width="1.200"/>',
+	12: '<path d="M14 87L21 38H40L47 87Z" fill="#c4242b" stroke="#6d0f14" stroke-width="1"/><path d="M25 38H36L38 87H23Z" fill="#2f66b5"/><path d="M29 40h3.500l1 47h-5.500z" fill="#f2c230"/><path d="M20 40Q30 50 41 40L42 47Q30 56 19 47Z" fill="#fff"/>' +
+		'<path d="M24 45h1.500M29.500 48h1.500M35 46h1.500" stroke="#222" stroke-width="2"/><circle cx="30.500" cy="28" r="7.500" fill="#f5cfa6"/><path d="M23 29Q24 43 30.500 44Q37 43 38 29Q34 35 30.500 33Q27 35 23 29Z" fill="#8a5a24"/>' +
+		'<path d="M21 22L20 11L25 16L30.500 9L36 16L41 11L40 22Z" fill="#f2c230" stroke="#7a4b05" stroke-width="1.200" stroke-linejoin="round"/><circle cx="30.500" cy="18.500" r="1.600" fill="#c4242b"/><path d="M27.300 27h1.500M32.200 27h1.500" stroke="#4a2a10" stroke-width="1.200"/>',
+};
+/** Carta de espadas del 1 al 12 (marco con los dos cortes del palo). */
+function ssbxSwordCard(n: number) {
+	const frame = 'M10 6H23M37 6H50Q54 6 54 10V83Q54 87 50 87H37M23 87H10Q6 87 6 83V10Q6 6 10 6M27 6H33M27 87H33';
+	const cols = [19, 41];
+	const spots: { [n: number]: number[][] } = {
+		2: [[30, 28], [30, 65]], 3: [[30, 22], [30, 46.5], [30, 71]], 4: [[cols[0], 28], [cols[1], 28], [cols[0], 65], [cols[1], 65]],
+		5: [[cols[0], 25], [cols[1], 25], [30, 46.5], [cols[0], 68], [cols[1], 68]],
+		6: [22, 46.5, 71].flatMap(y => cols.map(x => [x, y])), 7: [...[22, 46.5, 71].flatMap(y => cols.map(x => [x, y])), [30, 34]],
+		8: [19, 37.5, 56, 74].flatMap(y => cols.map(x => [x, y])), 9: [...[19, 37.5, 56, 74].flatMap(y => cols.map(x => [x, y])), [30, 46.5]],
+	};
+	const sizes: { [n: number]: number } = { 2: 32, 3: 23, 4: 31, 5: 26, 6: 22, 7: 20, 8: 17, 9: 16.5 };
+	let inner: string;
+	if (n === 1) inner = '<path d="M14 58Q30 40 46 58Q38 54 30 62Q22 54 14 58Z" fill="#c4242b" stroke="#6d0f14"/>' + ssbxCardSword(30, 46.5, 66, 0);
+	else if (n > 9) inner = `<g transform="translate(-1.500 0)">${SSBX_CARD_FIGURES[n]}</g>` + (n === 11 ? ssbxCardSword(45, 25, 27, 20) : ssbxCardSword(n === 10 ? 45 : 48, n === 10 ? 38 : 44, 34, n === 10 ? 12 : 8));
+	else inner = spots[n].map(([x, y]) => ssbxCardSword(x, y, sizes[n], x < 30 ? -14 : x > 30 ? 14 : 0)).join('');
+	const num = `<text x="4.500" y="13" font-family="Georgia,serif" font-weight="700" font-size="10" fill="#1d4584">${n}</text>`;
+	return '<rect x=".75" y=".75" width="58.500" height="91.500" rx="5.500" fill="#fbf6e6" stroke="#8d7f60" stroke-width="1.500"/>' +
+		`<path d="${frame}" fill="none" stroke="#2f66b5" stroke-width="1"/>${inner}` +
+		`<rect x="3" y="4" width="${n > 9 ? 13 : 8}" height="11" fill="#fbf6e6"/>${num}<g transform="rotate(180 30 46.500)"><rect x="3" y="4" width="${n > 9 ? 13 : 8}" height="11" fill="#fbf6e6"/>${num}</g>`;
+}
+const SSBX_CARD_BACK = '<defs><pattern id="ssbxback" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#a51d2a"/><path d="M0 0H8M0 0V8" stroke="#f3d9a4" stroke-width="1.300"/><circle cx="4" cy="4" r="1.200" fill="#f3d9a4"/></pattern></defs>' +
+	'<rect x=".75" y=".75" width="58.500" height="91.500" rx="5.500" fill="#fbf6e6" stroke="#8d7f60" stroke-width="1.500"/><rect x="5" y="5" width="50" height="83" rx="3" fill="url(#ssbxback)" stroke="#6d0f14"/>';
+/** Qué cartas salen: tres distintas (o menos, si el número es muy bajo) que suman `total`. */
+function ssbxSwordHand(total: number, seed: number) {
+	const hands: number[][] = [];
+	for (let a = 1; a <= 12; a++) {
+		for (let b = a + 1; b <= 12; b++) {
+			const c = total - a - b;
+			if (c > b && c <= 12) hands.push([a, b, c]);
+		}
+	}
+	const hand = hands.length ? hands[(seed * 7 + total) % hands.length] : total < 3 ? [total] : [1, total - 1];
+	// (Que no salgan siempre de menor a mayor.)
+	return seed % 2 ? hand : [...hand].reverse();
+}
+SSBX_ABILITY_FX['faltaenvidoytruco'] = (scene, poke, foe, { kwArgs, battle }) => {
+	const total = Number(kwArgs.ssbxroll);
+	if (!scene.animating || !total) return;
+	const me = ssbxBox(scene, poke);
+	const near = !(poke as any).isFrontSprite;
+	const hand = ssbxSwordHand(total, battle.turn || 0);
+	const good = total >= 25;
+	const bad = total >= 18 && !good;
+	const S = near ? 0.86 : 0.74;
+	const FLIP = 520;
+	const SHOWN = FLIP + hand.length * 210 + 130;
+	const END = SHOWN + 620;
+	const at = { x: me.x, y: Math.max(48, me.top - (near ? 16 : 4)) };
+	const glow = good ? '#ffd23a' : bad ? '#a45cff' : '';
+	const $all = ssbxCanvas(hand.map(n => `<g class="card" opacity="0"><rect class="lit" x="-5" y="-5" width="70" height="103" rx="9" ` +
+		`fill="${glow || 'none'}" fill-opacity="0"/><g class="back">${SSBX_CARD_BACK}</g><g class="face" display="none">${ssbxSwordCard(n)}</g></g>`).join(''));
+	const cards = $all.find('.card').toArray().map((el, i) => ({
+		el, lit: $(el).children('.lit')[0], back: $(el).children('.back')[0], face: $(el).children('.face')[0],
+		x: at.x + (i - (hand.length - 1) / 2) * 60 * S, tilt: (i - (hand.length - 1) / 2) * 7,
+		drop: Math.abs(i - (hand.length - 1) / 2) * 5 * S,
+	}));
+	ssbxPlay(scene, $all, END + 260, now => {
+		cards.forEach((card, i) => {
+			// Sale de la mano dando una vuelta y se queda en abanico.
+			const deal = ssbxEase(ssbxClamp((now - i * 110) / 300));
+			const turn = ssbxClamp((now - FLIP - i * 210) / 240);
+			const out = ssbxClamp((now - END) / 260);
+			const flip = Math.cos(turn * Math.PI);
+			const lift = Math.sin(turn * Math.PI) * 9;
+			const beat = glow && now > SHOWN ? Math.sin(ssbxClamp((now - SHOWN) / 300) * Math.PI) * 0.1 : 0;
+			const x = me.x + (card.x - me.x) * deal;
+			let y = me.y + (at.y + card.drop - me.y) * deal - lift;
+			let angle = card.tilt * deal + (1 - deal) * -200;
+			// Nada: se caen. Si no, suben con lo que hayan sacado.
+			if (glow) {
+				y -= out * 22;
+			} else {
+				y += out * out * 46;
+				angle += out * (i % 2 ? 24 : -24);
+			}
+			const size = S * (0.35 + 0.65 * deal) * (1 + beat);
+			card.el.setAttribute('opacity', (Math.min(1, deal * 3) * (1 - out)).toFixed(2));
+			card.el.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${angle.toFixed(1)}) ` +
+				`scale(${(size * Math.max(0.02, Math.abs(flip))).toFixed(3)} ${size.toFixed(3)}) translate(-30 -46.5)`);
+			card.back.setAttribute('display', flip > 0 ? 'inline' : 'none');
+			card.face.setAttribute('display', flip > 0 ? 'none' : 'inline');
+			card.lit.setAttribute('fill-opacity', (ssbxClamp((now - SHOWN) / 160) * 0.85).toFixed(2));
+		});
+	});
+	if (glow) {
+		scene.backgroundEffect(good ? 'radial-gradient(circle at 50% 40%, #fff3b0, #ffb800)' :
+			'radial-gradient(circle at 50% 40%, #c79bff, #3a0a5e)', 600, 0.35, SHOWN);
+	}
+	scene.wait(END + 60);
+};
+/** Bajan las stats: tres espadas de la baraja salen girando y se clavan en el rival. */
+function ssbxThrowSwords(scene: SSBXScene, poke: SSBXSprite, foe: SSBXSprite) {
+	if (!scene.animating) return;
+	const me = ssbxBox(scene, poke);
+	const to = ssbxBox(scene, foe);
+	const near = !(poke as any).isFrontSprite;
+	const from = { x: me.x, y: Math.max(48, me.top - (near ? 16 : 4)) };
+	const FLY = 330;
+	const $all = ssbxCanvas([0, 1, 2].map(() => `<g class="sword" opacity="0">${ssbxCardSword(0, 0, 62, 0)}</g>`).join(''));
+	const swords = $all.find('.sword').toArray();
+	ssbxPlay(scene, $all, 1150, now => {
+		swords.forEach((el, i) => {
+			const k = ssbxClamp((now - i * 110) / FLY);
+			const goal = { x: to.x + (i - 1) * to.w * 0.24, y: to.y + (i === 1 ? -0.12 : 0.06) * to.h };
+			const start = { x: from.x + (i - 1) * 46, y: from.y };
+			// La punta mira hacia donde va.
+			const aim = Math.atan2(goal.y - start.y, goal.x - start.x) * 180 / Math.PI + 90;
+			const stuck = now - i * 110 - FLY;
+			const shake = stuck > 0 ? Math.sin(stuck / 22) * 9 * Math.max(0, 1 - stuck / 260) : 0;
+			const size = near ? 1.15 - k * 0.35 : 0.8 + k * 0.4;
+			el.setAttribute('opacity', (ssbxClamp((now - i * 110) / 70) * (1 - ssbxClamp((now - 900) / 240))).toFixed(2));
+			el.setAttribute('transform', `translate(${(start.x + (goal.x - start.x) * k * k).toFixed(1)} ${(start.y + (goal.y - start.y) * k * k).toFixed(1)}) ` +
+				`rotate(${(aim + (1 - k) * -360 + shake).toFixed(1)}) scale(${size.toFixed(2)})`);
+		});
+	});
+	for (let i = 0; i < 3; i++) ssbxShake(foe, i ? 0 : FLY, 5);
+	scene.wait(820);
+}
