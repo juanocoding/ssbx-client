@@ -46,9 +46,9 @@ This license DOES NOT extend to any other files in this repository.
  */
 interface SSBXEscena { id: string; fondo: string }
 const SSBX_ESCENAS: SSBXEscena[] = [
-	'bn2', 'giratina', 'floretes', 'maximo', 'n', 'sinnoh', 'roza', 'gimnasio', 'mantis', 'grimm', 'hive', 'helio', 'usum',
+	'bn2', 'giratina', 'floretes', 'maximo', 'n', 'sinnoh', 'roza', 'gimnasio', 'mantis', 'grimm', 'hive', 'helio', 'usum', 'bowser',
 	'final', 'smash', 'dialga',
-].map(id => ({ id, fondo: `/fx/ssbx/${id}.png` }));
+].map(id => ({ id, fondo: `/fx/ssbx/${id}.png${id === 'floretes' ? '?2' : ''}` })); // (?2: fondo cambiado, para la caché)
 /** Las últimas de la lista son solo para las finales de torneo. */
 const SSBX_FINALES = 3;
 /** Colores de los tipos de La cocina del SSB (stats/stats.js) */
@@ -2012,7 +2012,8 @@ export class PokemonSprite extends Sprite {
 		papacaliente: ['Hot Potato', 'bad'], // SSB X
 		soullink: ['Soul Linked', 'bad'], // SSB X
 		ssbxvolcanic: ['Resists Water', 'good'], // SSB X
-		ssbxejecutor: ['Triple Ejecutor: 150', 'good'], // SSB X
+		ssbxejecutor: ['Tr.iple Ejecutor: 150', 'good'], // SSB X
+		ssbxsituation: null, // SSB X: The Situation (updateStatbar pone el multiplicador)
 		ssbxsouls: ['Soul Drain', 'bad'], // SSB X
 		nahidwin: ["Nah, I'd win", 'good'], // SSB X
 		confusion: ['Confused', 'bad'],
@@ -3074,6 +3075,10 @@ export class PokemonSprite extends Sprite {
 			}
 		}
 
+		// SSB X: The Situation: lo que ganan o pierden sus ataques.
+		if (pokemon.volatiles.ssbxsituation && pokemon.ssbxFactor !== 1) {
+			status += `<span class="${pokemon.ssbxFactor > 1 ? 'good' : 'bad'}">Attacks&nbsp;x${pokemon.ssbxFactor}</span> `;
+		}
 		for (let i in pokemon.volatiles) {
 			// (SSB X: el Leech Seed de Soul Drain sale con su nombre)
 			status += PokemonSprite.getEffectTag(i === 'leechseed' && pokemon.ssbxSouls ? 'ssbxsouls' : i);

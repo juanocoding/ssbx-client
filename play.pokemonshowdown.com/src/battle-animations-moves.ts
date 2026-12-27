@@ -39427,6 +39427,10 @@ filter:invert(1) hue-rotate(45deg) saturate(1.6) contrast(2.4) brightness(.75);o
 box-shadow:0 0 6px #bff0ff;animation:ssbx-twinkle ease-in-out infinite}
 .ssbx-spin{animation:ssbx-spin .28s linear infinite}
 .ssbx-spin-slow{animation:ssbx-spin .7s linear infinite}
+@keyframes ssbx-ceteris{from{transform:scale(.02);opacity:1}70%{opacity:1}to{transform:scale(1);opacity:.85}}
+.ssbx-ceteris{position:absolute;width:1700px;height:1700px;margin:-850px 0 0 -850px;border-radius:50%;opacity:.85;
+background:radial-gradient(circle,rgba(255,170,70,.34),rgba(255,140,40,.2) 30%,rgba(255,130,30,.16) 60%,rgba(255,190,90,.42) 69%,rgba(255,140,40,0) 71%);
+animation:ssbx-ceteris 1.4s ease-out}
 .weather.ssbx-darkfield{color:#eadcff}
 .ssbx-dark-veil{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 115%,rgba(60,10,90,.55),rgba(0,0,0,0) 60%),
 linear-gradient(rgba(4,0,10,.6),rgba(10,2,20,.38) 45%,rgba(18,3,32,.75))}
@@ -39477,6 +39481,9 @@ function ssbxBuildLayer(id: string) {
 	const $layer = $('<div class="ssbx-layer"></div>');
 	let html = '';
 	switch (id) {
+	case 'ceteris': // Ceteris Paribus: halo naranja tenue
+		html = '<div class="ssbx-ceteris"></div>';
+		break;
 	case 'leaves': // November Rain: hojas de otoño cayendo con la lluvia
 		for (let i = 0; i < 16; i++) {
 			const size = ssbxRand(14, 24);
@@ -39734,7 +39741,7 @@ export const SSBXFx = {
 		}
 		// La Verdad: brilla y es shiny desde la primera vez que entra hasta el final. (Aquí por si no se ha visto la animación.)
 		if (args[0] === '-activate' && toID(args[2]) === 'abilitylaverdad') ssbxLightForm(battle.getPokemon(args[1]));
-		// Triple Ejecutor: con la potencia subida, el tajo es el grande.
+		// Tr.iple Ejecutor: con la potencia subida, el tajo es el grande.
 		if (args[0] === '-activate' && toID(args[2]) === 'movetripleejecutor') {
 			const poke = battle.getPokemon(args[1]);
 			if (poke && battle.ssbxKwArgs?.ssbxready) poke.addVolatile('ssbxejecutor');
@@ -39750,6 +39757,27 @@ export const SSBXFx = {
 		if (args[0] === '-activate' && toID(args[2]) === 'abilityworryggius') {
 			ssbxWorryForm(battle.getPokemon(args[1]), battle.ssbxKwArgs?.ssbxmsg === 'worryhide');
 		}
+		// The Situation: el aura crece y se va lo que llevara de la habilidad robada antes.
+		if (args[0] === '-activate' && toID(args[2]) === 'abilitythesituation' && battle.ssbxKwArgs?.ssbxsouls) {
+			ssbxSituationState(battle, battle.getPokemon(args[1]), Number(battle.ssbxKwArgs.ssbxsouls));
+		}
+		// Frío Yugular y Ceteris Paribus: se acaban al salir del campo (si toca, la habilidad vuelve a avisar).
+		if (args[0] === 'switch' || args[0] === 'drag') {
+			const poke = battle.getPokemon(args[1]);
+			if (poke?.ssbxCold) {
+				poke.ssbxCold = false;
+				ssbxSetAura(poke, SSBX_NO_AURA);
+			}
+			if (poke) poke.ssbxCeteris = false;
+		}
+		// Cleptomano: el inventario, para el tooltip.
+		if (args[0] === '-activate' && battle.ssbxKwArgs?.ssbxbag) {
+			const poke = battle.getPokemon(args[1]);
+			if (poke) poke.ssbxBag = battle.ssbxKwArgs.ssbxbag === '-' ? '' : battle.ssbxKwArgs.ssbxbag.replace(/,/g, ', ');
+		}
+		// Enotomy: desde el segundo golpe, cabezas de Falinks (ver beforeDamage).
+		if (args[0] === 'move') state.falinks = null;
+		if (args[0] === '-activate' && toID(args[2]) === 'abilityenotomy') state.falinks = { user: battle.getPokemon(args[1]), hits: {} };
 		// Drive Check: lo que ha salido, para dibujarlo en la carta que lanza.
 		if (args[0] === '-activate' && toID(args[2]) === 'movedrivecheck') {
 			const poke = battle.getPokemon(args[1]);
@@ -39795,6 +39823,21 @@ export const SSBXFx = {
 		if (pokemon?.ssbxAstral && (speciesid === 'solgaleo' || speciesid === 'lunala')) return true;
 		if (pokemon?.ssbxCells && (speciesid === 'duosion' || speciesid === 'reuniclus')) return true;
 		return !!pokemon?.ssbxHellHot && (speciesid === 'moltres' || speciesid === 'moltresgalar');
+	},
+	/** Justo antes de que un golpe quite PS: con Enotomy, del segundo en adelante los dan las cabezas de Falinks. */
+	beforeDamage(battle: any, pokemon: any, kwArgs: any) {
+		const falinks = battle.ssbxState?.falinks;
+		if (!falinks || kwArgs.from || pokemon === falinks.user || !falinks.user?.sprite) return;
+		const n = falinks.hits[pokemon.ident] = (falinks.hits[pokemon.ident] || 0) + 1;
+		if (n < 2 || !battle.scene?.animating || !battle.scene.$fx || !pokemon.sprite) return;
+		ssbxFalinksHead(battle.scene, falinks.user.sprite, pokemon.sprite, n - 1);
+	},
+	/** Si hay un Pokémon con Ceteris Paribus activa en el campo. */
+	ceteris(battle: any) {
+		for (const side of battle.sides) {
+			for (const p of side.active) if (p && !p.fainted && p.ssbxCeteris) return p;
+		}
+		return null;
 	},
 	/** Justo antes de la animación de un ataque (en el mismo paso, para que no se borre). */
 	beforeMoveAnim(battle: any, pokemon: any) {
@@ -39869,11 +39912,18 @@ export const SSBXFx = {
 		if (pseudo.includes('darkterrain')) add('darkfog');
 		if (pseudo.includes('downburstterrain')) add('gale');
 		if (pseudo.includes('purplevoid')) add('space');
+		// Ceteris Paribus: su halo, y nada de los campos y Rooms que está anulando (los de Showdown se ven apagados).
+		const equal = SSBXFx.ceteris(battle);
+		if (equal) {
+			for (const id of ['eclipse', 'darkfog', 'gale']) if (want.includes(id)) want.splice(want.indexOf(id), 1);
+			add('ceteris');
+		}
+		scene.$terrain?.css('filter', equal ? 'grayscale(1) opacity(.35)' : '');
 		// Sobre el fondo del espacio, el texto de climas y campos en claro para que se lea.
 		scene.$weather.toggleClass('ssbx-darkfield', want.includes('space') || want.includes('darkfog'));
 		// Soul Linker: una cadena por cada Pokémon encadenado (se va cuando él o el de la habilidad salen del campo).
 		const chains: { [id: string]: any } = {};
-		if (pseudo.includes('wonderroom') && battle.ssbxState.icyWonder) add('icyfog');
+		if (pseudo.includes('wonderroom') && battle.ssbxState.icyWonder && !equal) add('icyfog');
 		for (const side of battle.sides) {
 			for (const p of side.active) {
 				if (p && !p.fainted && p.volatiles.mist && p.volatiles.luckychant) add('greenfog');
@@ -39903,6 +39953,12 @@ export const SSBXFx = {
 			const $layer = chains[id] ? ssbxBuildChains(scene, chains[id][0], chains[id][1], scene.animating) : ssbxBuildLayer(id);
 			layers[id] = $layer;
 			$field.append($layer);
+			// Se expande desde Blaziken hasta cubrir todo el campo.
+			if (id === 'ceteris') {
+				const own = !equal.sprite?.isFrontSprite;
+				$layer.children().css({ left: own ? '30%' : '69%', top: own ? '72%' : '45%', animation: scene.animating ? '' : 'none' });
+				continue;
+			}
 			const delay = id === 'eclipse' ? 900 : id === 'space' ? 300 : 0;
 			if (scene.animating && !chains[id]) $layer.css('opacity', 0).delay(delay).animate({ opacity: 1 }, 700);
 		}
@@ -39988,7 +40044,12 @@ function ssbxAngelAt(poke: SSBXSprite, k: number, i: number, steps: number) {
  */
 function ssbxSetAura(pokemon: any, css: { [k: string]: string }) {
 	if (!pokemon) return;
-	pokemon.ssbxAura = css;
+	pokemon.ssbxOwnAura = css;
+	// The Situation: el aura azul de Haxorus va siempre, además de lo que le ponga la habilidad robada.
+	const glow = pokemon.ssbxGlow;
+	const own: { [k: string]: string } = {};
+	for (const k in css) if (!glow || !(k in glow) || !['none', '0'].includes(css[k])) own[k] = css[k];
+	pokemon.ssbxAura = glow ? { ...glow, ...own, filter: own.filter ? `${own.filter} ${glow.filter}` : glow.filter } : css;
 	ssbxApplyAura(pokemon);
 }
 /** Escama Elemental: la misma imagen de Dragonite-Mega (2D o 3D) con las alas pintadas; '' si es otro sprite. */
@@ -41230,88 +41291,8 @@ BattleMoveAnims['cantoangelical'] = {
 	},
 };
 
-// #faku - Chiqui Tapia (Magma Storm siniestro): el campo se oscurece y de repente un tornado oscuro lleno de caras
-// envuelve al rival, girando y subiendo, hasta que se cierra sobre él.
+// #faku - Chiqui Tapia: su cara (la usa la habilidad).
 const SSBX_CHIQUI_FACE = { url: '/fx/ssbx-chiqui-face.png', w: 130, h: 180 };
-const SSBX_TORNADO = ssbxImg(SVG_HEAD + 'viewBox="0 0 160 200"><defs><linearGradient id="g" x1="0" x2="1">' +
-	'<stop offset="0" stop-color="#14051f" stop-opacity=".2"/><stop offset=".5" stop-color="#3b1452" stop-opacity=".85"/>' +
-	'<stop offset="1" stop-color="#14051f" stop-opacity=".2"/></linearGradient></defs>' +
-	'<path d="M0 0 H160 Q120 80 96 200 H64 Q40 80 0 0 Z" fill="url(#g)"/>' +
-	'<g fill="none" stroke="#b97fe0" stroke-opacity=".8" stroke-width="5" stroke-linecap="round">' +
-	'<path d="M8 14 Q80 34 152 14"/><path d="M22 52 Q80 70 138 52"/><path d="M38 96 Q80 112 122 96"/>' +
-	'<path d="M52 140 Q80 152 108 140"/><path d="M62 180 Q80 188 98 180"/></g></svg>', 160, 200);
-/** Una cara del tornado: sube en espiral alrededor del rival (delante grande, detrás pequeña y apagada). */
-function ssbxTornadoFace(scene: SSBXScene, defender: SSBXSprite, phase: number, start: number, dur: number) {
-	const STEPS = 18;
-	const tick = dur / STEPS;
-	const at = (i: number) => {
-		const t = i / STEPS;
-		const angle = phase + 2 * Math.PI * 2.2 * t; // ~2 vueltas
-		const height = -35 + 80 * t; // de los pies hacia arriba
-		const radius = 26 + 34 * t; // embudo: estrecho abajo, ancho arriba
-		const front = Math.sin(angle); // 1 = delante del rival, -1 = detrás
-		return {
-			x: defender.x + radius * Math.cos(angle),
-			y: defender.y + height,
-			z: defender.behind(-front * 25),
-			scale: 0.2 + 0.08 * front + 0.05 * t,
-			opacity: (front > -0.2 ? 1 : 0.45) * (t > 0.9 ? (1 - t) * 10 : 1),
-		};
-	};
-	let $face = scene.showEffect(SSBX_CHIQUI_FACE, { ...at(0), opacity: 0, time: start },
-		{ ...at(1), time: start + tick }, 'linear');
-	for (let i = 1; i < STEPS; i++) {
-		$face = ssbxThen(scene, $face, SSBX_CHIQUI_FACE, at(i), { ...at(i + 1), time: tick }, 'linear');
-	}
-	// al final se cierra sobre el rival
-	ssbxThen(scene, $face, SSBX_CHIQUI_FACE, at(STEPS), {
-		x: defender.x, y: defender.y + 10, z: defender.behind(-30), scale: 0.15, opacity: 0, time: 220,
-	}, 'accel');
-}
-BattleMoveAnims['chiquitapia'] = {
-	anim(scene, [attacker, defender]) {
-		const DARK = 450; // el campo se oscurece
-		const SPIN = 1500; // duración del tornado
-		const END = DARK + SPIN;
-		scene.backgroundEffect('#000000', END + 350, 0.8);
-		// pulso oscuro que sale del usuario (es un ataque Pulso)
-		scene.showEffect('blackwisp', { x: attacker.x, y: attacker.y, z: attacker.z, scale: 0.4, opacity: 0.7, time: 0 },
-			{ scale: 2.2, opacity: 0, time: DARK }, 'decel');
-		// cuerpo del tornado: dos capas que se alternan para que parezca que gira
-		for (let k = 0; k < 2; k++) {
-			const base = { x: defender.x, y: defender.y + 5, z: defender.behind(k ? -12 : 12) };
-			const $t = scene.showEffect(SSBX_TORNADO, { ...base, y: defender.y - 40, scale: 0.2, xscale: 0.2, opacity: 0, time: DARK },
-				{ ...base, scale: 0.7, xscale: 0.7, opacity: k ? 0.6 : 0.9, time: DARK + 250 }, 'decel');
-			const n = 10;
-			for (let i = 0; i < n; i++) {
-				const wide = (i + k) % 2 ? 0.55 : 0.8;
-				ssbxThen(scene, $t, SSBX_TORNADO, { ...base, scale: 0.7, opacity: k ? 0.6 : 0.9 },
-					{ xscale: wide, time: (SPIN - 450) / n }, 'swing');
-			}
-			ssbxThen(scene, $t, SSBX_TORNADO, { ...base, scale: 0.7, opacity: k ? 0.6 : 0.9 },
-				{ y: defender.y + 5, scale: 0.4, xscale: 0.15, opacity: 0, time: 300 }, 'accel');
-		}
-		// remolinos oscuros
-		for (let i = 0; i < 6; i++) {
-			const t = DARK + 100 + i * 200;
-			const s = i % 2 ? 1 : -1;
-			scene.showEffect('blackwisp', {
-				x: defender.x + s * 45, y: defender.y - 30 + i * 12, z: defender.behind(-s * 20), scale: 0.5, opacity: 0.6, time: t,
-			}, {
-				x: defender.x - s * 45, y: defender.y + i * 14, scale: 0.9, opacity: 0, time: t + 450,
-			}, 'swing');
-		}
-		// las caras, repartidas alrededor del embudo y saliendo una tras otra
-		const FACES = 7;
-		for (let i = 0; i < FACES; i++) {
-			ssbxTornadoFace(scene, defender, (2 * Math.PI * i) / FACES, DARK + i * 90, SPIN - 300 - i * 90);
-		}
-		// el tornado se cierra: golpe oscuro y sacudida
-		scene.showEffect('shadowball', { x: defender.x, y: defender.y, z: defender.z, scale: 0.3, opacity: 0.9, time: END - 80 },
-			{ scale: 1.6, opacity: 0, time: END + 300 }, 'decel');
-		ssbxShake(defender, END - 50, 12);
-	},
-};
 
 // Dids - Diddy Party (Facade volador): dos manos blancas enguantadas llegan desde los lados, atrapan al rival,
 // lo aprietan y lo sueltan con un golpe de viento.
@@ -43860,7 +43841,7 @@ BattleOtherAnims['ssbxsouls'] = {
 	},
 };
 
-// R.para ti - Triple Ejecutor: todo se oscurece en rosa y cae un tajo horizontal, seco y morado. Con la potencia subida, es
+// R.para ti - Tr.iple Ejecutor: todo se oscurece en rosa y cae un tajo horizontal, seco y morado. Con la potencia subida, es
 // mucho más grande y sangriento.
 const ssbxExecution = (edge: string, glow: string, core: string) => [0.3, 0.65, 1].map(part => ssbxImg(
 	SVG_HEAD + 'viewBox="0 0 320 90"><defs>' + `<clipPath id="c"><rect width="${320 * part}" height="90"/></clipPath>` +
@@ -44043,4 +44024,226 @@ SSBX_ABILITY_FX['worryggius'] = (scene, poke, foe, { args }) => {
 			{ x: poke.x + Math.cos(a) * 75, y: poke.y + 15 + Math.sin(a) * 55, scale: 1.1, opacity: 0, time: 520 + i * 25 }, 'decel');
 	}
 	scene.wait(350);
+};
+
+// Cloud ☁️ - The Situation: Haxorus absorbe el alma del que ha debilitado y se queda con un aura azul (Sung Jin-woo) que
+// crece con cada debilitado.
+const SSBX_BLUE_SOUL = ssbxImg(SVG_HEAD + 'viewBox="0 0 60 60"><defs><radialGradient id="s" cx=".5" cy=".55">' +
+	'<stop offset="0" stop-color="#eef8ff"/><stop offset=".35" stop-color="#3d8bff"/><stop offset="1" stop-color="#1020b0" ' +
+	'stop-opacity="0"/></radialGradient></defs><circle cx="30" cy="32" r="27" fill="url(#s)"/>' +
+	'<path d="M30 3 Q45 22 42 37 Q40 51 30 51 Q20 51 18 37 Q16 26 24 18 Q25 26 29 24 Q33 16 30 3 Z" fill="#2f7bff" ' +
+	'fill-opacity=".9" stroke="#bfe0ff" stroke-width="1.5"/><path d="M21 34 l7 3 M39 34 l-7 3" stroke="#eaf6ff" stroke-width="3" ' +
+	'stroke-linecap="round"/></svg>', 60, 60);
+const SSBX_AURA_SHADOW = ssbxAura('#2f7bff');
+/**
+ * Llamas que suben por detrás del sprite. `power` de 0 a 1: más altas y más densas. `colors`: punta, cuerpo y base. Por
+ * abajo y por los lados se desvanecen, para que no se note el borde de la imagen.
+ */
+function ssbxFlames(power: number, colors: string[]) {
+	const n = 9 + Math.round(4 * power);
+	const point = (x: number, up: number) => `${x.toFixed(0)} ${(188 - up).toFixed(0)}`;
+	let flames = '';
+	for (let i = 0; i < n; i++) {
+		const side = i / (n - 1) - 0.5;
+		const x = 100 + side * 124;
+		const h = (112 + 66 * power) * (1 - Math.abs(side) * 0.75) * (i % 2 ? 0.8 : 1);
+		const w = 14 + 7 * power;
+		flames += `<path style="animation-delay:-${(i * 0.37 % 1.1).toFixed(2)}s;transform-origin:${x.toFixed(0)}px 188px" ` +
+			`d="M${point(x - w, 0)}Q${point(x - w * 1.4, h * 0.45)} ${point(x - 3, h * 0.68)}Q${point(x + 3, h * 0.84)} ${point(x - 4, h)}Q${point(x + w * 0.9, h * 0.86)} ${point(x + w * 0.7, h * 0.62)}` +
+			`Q${point(x + w * 1.5, h * 0.3)} ${point(x + w, 0)}Z"/>`;
+	}
+	return ssbxImg(SVG_HEAD + 'viewBox="0 0 200 200"><style>path{animation:f 1.1s ease-in-out infinite}' +
+		'@keyframes f{0%,100%{transform:scaleY(.84) skewX(-3deg)}50%{transform:scaleY(1.04) skewX(4deg)}}</style><defs>' +
+		`<linearGradient id="a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${colors[0]}" stop-opacity=".25"/><stop offset=".4" ` +
+		`stop-color="${colors[1]}" stop-opacity="${(0.6 + 0.3 * power).toFixed(2)}"/><stop offset="1" stop-color="${colors[2]}" ` +
+		`stop-opacity="${(0.6 + 0.3 * power).toFixed(2)}"/></linearGradient><filter id="b" x="-.2" y="-.2" width="1.4" height="1.4">` +
+		'<feGaussianBlur stdDeviation="2.5"/></filter><radialGradient id="r" cx=".5" cy=".5" r=".5" gradientTransform="translate(.5 .5) ' +
+		'scale(1.02 1.05) translate(-.5 -.52)"><stop offset=".62" stop-color="#fff"/><stop offset=".97" stop-color="#fff" ' +
+		'stop-opacity="0"/></radialGradient><mask id="m"><rect width="200" height="200" fill="url(#r)"/></mask></defs>' +
+		`<g mask="url(#m)"><g fill="url(#a)" filter="url(#b)">${flames}</g></g></svg>`, 200, 200);
+}
+function ssbxShadowAura(souls: number) {
+	// Con el primero ya se nota; sigue creciendo hasta los 5 (los que puede haber sin contar aliados).
+	const power = Math.min(1, (souls - 1) / 4);
+	const r = 3 + 6 * power;
+	return ssbxHalo(ssbxFlames(power, ['#1b45ff', '#2f7bff', power > 0.6 ? '#c4e6ff' : '#6cb4ff']), Math.round(24 + 22 * power),
+		`drop-shadow(0 0 ${r.toFixed(1)}px #2f7bff) drop-shadow(0 ${(-r / 2).toFixed(1)}px ${(r * 1.4).toFixed(1)}px ` +
+		`rgba(60,120,255,${(0.55 + 0.4 * power).toFixed(2)}))`);
+}
+/** Quita del sprite lo que le dejara la habilidad anterior (color, tamaño, imagen, halo). */
+const SSBX_NO_AURA = {
+	filter: 'none', transform: 'none', content: 'normal', 'background-image': 'none', padding: '0', margin: '0',
+	animation: 'none', transition: 'none',
+};
+/** Lo que cambia de The Situation en el Pokémon, se vea o no la animación. */
+function ssbxSituationState(battle: any, poke: any, souls: number) {
+	if (!poke || !souls) return;
+	poke.ssbxKills = souls;
+	poke.ssbxLight = poke.ssbxTide = false;
+	poke.ssbxSnowball = 0;
+	poke.ssbxGlow = ssbxShadowAura(souls);
+	const dress = () => ssbxSetAura(poke, SSBX_NO_AURA);
+	if (!battle.scene?.animating || !poke.sprite?.$el) return dress();
+	poke.sprite.delay(900);
+	poke.sprite.$el.queue((next: () => void) => {
+		// (Si mientras tanto la habilidad robada ya le ha puesto la suya, se queda.)
+		if (poke.ssbxOwnAura === poke.ssbxAuraBefore) dress();
+		next();
+	});
+	poke.ssbxAuraBefore = poke.ssbxOwnAura;
+}
+SSBX_ABILITY_FX['thesituation'] = (scene, poke, foe, { args, kwArgs, battle }) => {
+	if (!scene.animating || args[0] !== '-activate') return;
+	const souls = Number(kwArgs.ssbxsouls) || 1;
+	const power = Math.min(1, (souls - 1) / 4);
+	if (toID(kwArgs.ssbxmsg) === 'situationfear') {
+		// Dobles: una onda azul que encoge a los que tiene al lado.
+		for (let i = 0; i < 3; i++) {
+			scene.showEffect(SSBX_AURA_SHADOW, { x: poke.x, y: poke.y, z: poke.z, scale: 0.5, opacity: 0.8, time: i * 120 },
+				{ scale: 4.5, opacity: 0, time: 650 + i * 120 }, 'decel');
+		}
+		for (const side of battle.sides) {
+			for (const p of side.active) if (p && !p.fainted && p.sprite !== poke) ssbxShake(p.sprite, 250, 7);
+		}
+		scene.wait(700);
+		return;
+	}
+	const victim = battle.getPokemon(kwArgs.of)?.sprite || foe;
+	// (El debilitado ya se ha hundido: el alma sale de donde estaba.)
+	const at = victim ? { x: victim.x, y: victim.y, z: victim.z } : { x: poke.x, y: poke.y + 90, z: poke.z };
+	const HIT = 850;
+	scene.backgroundEffect('linear-gradient(#02030f, #0b1c5c)', HIT + 850, 0.6 + 0.2 * power);
+	const up = { ...at, y: at.y + 45 };
+	const $soul = scene.showEffect(SSBX_BLUE_SOUL, { ...at, y: at.y - 25, scale: 0.4, opacity: 0, time: 0 },
+		{ ...up, scale: 1.25, opacity: 1, time: 400 }, 'decel');
+	ssbxThen(scene, $soul, SSBX_BLUE_SOUL, { ...up, scale: 1.25, opacity: 1 },
+		{ x: poke.x, y: poke.y, z: poke.z, scale: 0.35, opacity: 0.8, time: HIT - 400 }, 'ballistic2Under', 'fade');
+	for (let i = 0; i < 12; i++) {
+		scene.showEffect('wisp', {
+			x: up.x + ssbxRand(-28, 28), y: up.y + ssbxRand(-28, 22), z: up.z, scale: 0.3, opacity: 0, time: 330 + i * 28,
+		}, { x: poke.x, y: poke.y, z: poke.z, scale: 0.12, opacity: 0.9, time: HIT + i * 22 }, 'accel', 'fade',
+		{ filter: 'sepia(1) hue-rotate(180deg) saturate(7)' });
+	}
+	// Al absorberla estalla el aura: más anillos y más llamas cuantas más almas lleve.
+	for (let i = 0; i < 2 + Math.round(3 * power); i++) {
+		scene.showEffect(SSBX_AURA_SHADOW, { x: poke.x, y: poke.y, z: poke.behind(-4), scale: 0.4, opacity: 0.95, time: HIT + i * 90 },
+			{ scale: 1.7 + 0.45 * i, opacity: 0, time: HIT + 480 + i * 90 }, 'decel');
+	}
+	for (let i = 0; i < 10 + Math.round(12 * power); i++) {
+		const dx = ssbxRand(-48, 48);
+		scene.showEffect(SSBX_BLUE_SOUL, {
+			x: poke.x + dx, y: poke.y - 45, z: poke.behind(i % 2 ? 6 : -6), scale: 0.18, opacity: 0.85, time: HIT + i * 26,
+		}, { x: poke.x + dx * 0.7, y: poke.y + 55 + 45 * power, scale: 0.5, yscale: 1.1, opacity: 0, time: HIT + 430 + i * 26 }, 'linear');
+	}
+	scene.wait(HIT + 550);
+};
+
+// Kjinno - Enotomy: el primer golpe es el ataque de siempre; los demás, cabezas de Falinks que embisten una tras otra.
+const SSBX_FALINKS_HEAD = ssbxImg(SVG_HEAD + 'viewBox="0 0 100 110" stroke="#2b2116" stroke-width="3" stroke-linejoin="round"><defs>' +
+	'<radialGradient id="y" cx=".38" cy=".3" r=".8"><stop offset="0" stop-color="#ffee7a"/><stop offset=".6" stop-color="#f2c21e"/>' +
+	'<stop offset="1" stop-color="#b57a0c"/></radialGradient></defs>' +
+	'<path d="M46 42 Q36 18 47 2 Q58 14 66 40 Z" fill="#e0261f"/><path d="M62 40 Q64 22 78 20 Q82 32 74 46 Z" fill="#b81712"/>' +
+	'<path d="M8 70 L-1 66 L8 60 Z" fill="#e0261f"/><circle cx="50" cy="68" r="37" fill="url(#y)"/>' +
+	'<path d="M16 60 Q30 50 40 58 L45 68 L51 58 Q62 50 73 62 Q74 84 58 88 L45 83 L30 88 Q15 80 16 60 Z" fill="#231f22"/>' +
+	'<g stroke="none"><ellipse cx="29" cy="68" rx="6" ry="9" fill="#5fd0ff"/><ellipse cx="60" cy="68" rx="6" ry="9" fill="#5fd0ff"/>' +
+	'<ellipse cx="30" cy="66" rx="2.6" ry="4.5" fill="#fff"/><ellipse cx="59" cy="66" rx="2.6" ry="4.5" fill="#fff"/></g>' +
+	'<path d="M20 57 L38 63 M69 57 L52 63" stroke-width="5" stroke-linecap="round"/>' +
+	'<ellipse cx="84" cy="70" rx="12" ry="17" fill="#f6f1e4"/><ellipse cx="86" cy="70" rx="6" ry="9" fill="#e0261f"/>' +
+	'<path d="M30 101 q-9 8 2 8 h12 q4 -4 0 -8 Z M58 101 q-6 8 4 8 h12 q4 -5 -4 -9 Z" fill="#3a3336"/></svg>', 100, 110);
+function ssbxFalinksHead(scene: SSBXScene, attacker: SSBXSprite, defender: SSBXSprite, n: number) {
+	const HIT = 230;
+	const side = n % 2 ? 1 : -1;
+	const spot = { x: defender.x + side * (n < 3 ? 14 : 24), y: defender.y + [6, -14, 24, 2][(n - 1) % 4], z: defender.behind(-10) };
+	const flip = attacker.isFrontSprite ? undefined : { transform: 'scaleX(-1)' };
+	const $head = scene.showEffect(SSBX_FALINKS_HEAD, {
+		x: attacker.x + side * 26, y: attacker.y - 8, z: attacker.z, scale: 0.42, opacity: 0.2, time: 0,
+	}, { ...spot, scale: 0.62, opacity: 1, time: HIT }, n % 2 ? 'accel' : 'ballistic', undefined, flip);
+	// Rebota contra el rival y sale despedida.
+	ssbxThen(scene, $head, SSBX_FALINKS_HEAD, { ...spot, scale: 0.62, opacity: 1 },
+		{ x: spot.x + side * 75, y: spot.y + 45, z: attacker.z, scale: 0.4, opacity: 0, time: 330 }, 'ballistic');
+	scene.showEffect('impact', { ...spot, scale: 0.25, opacity: 1, time: HIT }, { scale: 0.85, opacity: 0, time: HIT + 220 }, 'decel');
+	defender.delay(HIT - 20);
+	defender.anim({ x: defender.x + side * 7, z: defender.behind(9), time: 70 }, 'swing').anim({ time: 110 }, 'swing');
+	scene.wait(HIT);
+}
+
+// Titi~Wii - Cleptomano: un guante (los de Dids Party) sale de Scrafty, le quita el objeto al rival y vuelve con él.
+const ssbxItemIcon = (name: string) => ({
+	url: `${Dex.resourcePrefix}sprites/itemicons/${name.toLowerCase().replace(/[^a-z0-9 -]+/g, '').replace(/ /g, '-')}.png`, w: 24, h: 24,
+});
+SSBX_ABILITY_FX['cleptomano'] = (scene, poke, foe, { args, kwArgs, battle }) => {
+	if (!scene.animating || args[0] !== '-activate' || !kwArgs.ssbxeffect) return;
+	const target = battle.getPokemon(kwArgs.of)?.sprite || foe;
+	if (!target) return;
+	const GRAB = 420;
+	const BACK = 480;
+	const s = target.x < poke.x ? -1 : 1; // hacia qué lado va el guante
+	const open = SSBX_GLOVES.open[s > 0 ? 0 : 1];
+	const grab = SSBX_GLOVES.grab[s > 0 ? 0 : 1];
+	const from = { x: poke.x + s * 20, y: poke.y, z: poke.z, scale: 0.35 };
+	const item = { x: target.x, y: target.y - 4, z: target.behind(-16), scale: 1.5, opacity: 1 };
+	const near = { x: target.x - s * 62, y: item.y, z: item.z, scale: 0.72, opacity: 1 };
+	const held = { ...near, x: target.x - s * 34 };
+	const icon = ssbxItemIcon(kwArgs.ssbxeffect);
+	// Llega abierto, se cierra sobre el objeto y da un tirón antes de volver.
+	const $open = scene.showEffect(open, { ...from, opacity: 0, time: 0 }, { ...near, time: GRAB - 80 }, 'decel');
+	ssbxThen(scene, $open, open, near, { x: held.x, opacity: 0, time: 90 }, 'linear');
+	const $grab = scene.showEffect(grab, { ...near, opacity: 0, time: GRAB - 80 }, { ...held, time: GRAB }, 'accel');
+	const $item = scene.showEffect(icon, { ...item, scale: 0.9, opacity: 0, time: 60 }, { ...item, time: GRAB }, 'decel');
+	const tug = { x: held.x + s * 8, time: 90 };
+	ssbxThen(scene, $grab, grab, held, tug, 'swing');
+	ssbxThen(scene, $item, icon, item, { x: item.x + s * 8, time: 90 }, 'swing');
+	const back = { y: poke.y + 5, z: poke.z, time: BACK };
+	ssbxThen(scene, $grab, grab, { ...held, x: tug.x }, { ...back, x: from.x, scale: 0.5, opacity: 0.8 }, 'ballistic', 'fade');
+	ssbxThen(scene, $item, icon, { ...item, x: item.x + s * 8 }, { ...back, x: from.x + s * 20, scale: 1.3 }, 'ballistic', 'fade');
+	ssbxShake(target, GRAB, 7);
+	scene.wait(GRAB + BACK + 150);
+};
+
+// Heres - Frío Yugular: al recibir el golpe supereficaz se envuelve en un aura azul muy oscura (hasta que cambie).
+const SSBX_AURA_NAVY = ssbxAura('#0b1a8c');
+const SSBX_COLD_AURA = ssbxHalo(ssbxFlames(1, ['#0a1fd0', '#0a1690', '#03072e']), 44,
+	'drop-shadow(0 0 2px #5b7dff) drop-shadow(0 0 7px #0d22c8) drop-shadow(0 -3px 14px #060f70)');
+SSBX_ABILITY_FX['froyugular'] = (scene, poke, foe, { args, kwArgs, pokemon }) => {
+	if (args[0] !== '-activate') return;
+	const off = kwArgs.ssbxcold === 'off';
+	pokemon.ssbxCold = !off;
+	if (off) return ssbxSetAura(pokemon, SSBX_NO_AURA);
+	if (!scene.animating || !poke.$el) return ssbxSetAura(pokemon, SSBX_COLD_AURA);
+	const BURST = 620;
+	scene.backgroundEffect('linear-gradient(#01020f, #0a1550)', BURST + 700, 0.75);
+	for (let i = 0; i < 16; i++) {
+		const a = i * 2.4;
+		scene.showEffect(i % 3 ? 'iceball' : 'blackwisp', {
+			x: poke.x + Math.cos(a) * 130, y: poke.y + Math.sin(a) * 85, z: poke.z, scale: 0.35, opacity: 0, time: i * 22,
+		}, { x: poke.x, y: poke.y, scale: 0.1, opacity: 0.9, time: 330 + i * 18 }, 'accel', 'fade');
+	}
+	for (let i = 0; i < 4; i++) {
+		scene.showEffect(SSBX_AURA_NAVY, { x: poke.x, y: poke.y, z: poke.behind(-4), scale: 0.3, opacity: 1, time: BURST + i * 90 },
+			{ scale: 2 + i * 0.6, opacity: 0, time: BURST + 520 + i * 90 }, 'decel');
+	}
+	ssbxShake(poke, BURST - 160, 5);
+	poke.delay(180);
+	poke.$el.queue(next => {
+		if (pokemon.ssbxCold) ssbxSetAura(pokemon, SSBX_COLD_AURA);
+		next();
+	});
+	scene.wait(BURST + 550);
+};
+
+// JuanS13 - Ceteris Paribus: un halo naranja tenue sale de Blaziken y se extiende por todo el campo (la capa 'ceteris').
+SSBX_ABILITY_FX['ceterisparibus'] = (scene, poke, foe, { args, kwArgs, pokemon }) => {
+	if (args[0] !== '-activate') return;
+	pokemon.ssbxCeteris = toID(kwArgs.ssbxmsg) === 'ceteris';
+	if (!scene.animating || !pokemon.ssbxCeteris) return;
+	const ring = ssbxAura('#ff9a3c');
+	for (let i = 0; i < 3; i++) {
+		scene.showEffect(ring, { x: poke.x, y: poke.y - 10, z: poke.z, scale: 0.3, yscale: 0.2, opacity: 0.55, time: i * 220 },
+			{ scale: 8, yscale: 5, opacity: 0, time: 1100 + i * 220 }, 'decel');
+	}
+	for (let i = 0; i < 8; i++) {
+		scene.showEffect('fireball', { x: poke.x + ssbxRand(-35, 35), y: poke.y - 40, z: poke.behind(-4), scale: 0.2, opacity: 0.6, time: i * 60 },
+			{ y: poke.y + 45, scale: 0.05, opacity: 0, time: 450 + i * 60 }, 'linear');
+	}
+	scene.wait(900);
 };

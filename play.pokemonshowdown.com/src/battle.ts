@@ -82,6 +82,12 @@ export class Pokemon implements PokemonDetails, PokemonHealth {
 	ssbxTipos: string[] | null = null;
 	/** SSB X: su Leech Seed es el de Soul Drain (fantasmas en vez de semillas). */
 	ssbxSouls = false;
+	/** The Situation: multiplicador de sus ataques. */
+	ssbxFactor = 1;
+	/** Cleptomano: el inventario, separado por comas. */
+	ssbxBag = '';
+	/** Ceteris Paribus activa. */
+	ssbxCeteris = false;
 	side: Side;
 	slot = 0;
 
@@ -1286,6 +1292,8 @@ export class Battle {
 		this.scene.updateWeather();
 	}
 	hasPseudoWeather(weather: string) {
+		// SSB X: con Ceteris Paribus, como si no hubiera campos, Trick Room, Gravity...
+		if (this.ssbx && weather !== 'Purple Void' && SSBXFx.ceteris(this)) return false;
 		for (const [pseudoWeatherName] of this.pseudoWeather) {
 			if (weather === pseudoWeatherName) {
 				return true;
@@ -1686,7 +1694,8 @@ export class Battle {
 
 		let usedMove = kwArgs.anim ? Dex.moves.get(kwArgs.anim) : move;
 		// SSB X: el Leech Seed de Plantera son raíces que crecen hasta el rival.
-		if (this.ssbx && kwArgs.from === 'ability: Plantera') usedMove = { id: 'planteraroots' as ID } as Dex.Move;
+		// (Robada por Haxorus, el Leech Seed normal.)
+		if (this.ssbx && kwArgs.from === 'ability: Plantera' && !(pokemon as any).ssbxKills) usedMove = { id: 'planteraroots' as ID } as Dex.Move;
 		// SSB X: Te voy a robar (aura antes del ataque reforzado).
 		if (this.ssbx) SSBXFx.beforeMoveAnim(this, pokemon);
 		if (!kwArgs.spread) {
@@ -1821,6 +1830,7 @@ export class Battle {
 		switch (args[0]) {
 		case '-damage': {
 			let poke = this.getPokemon(args[1])!;
+			if (this.ssbx) SSBXFx.beforeDamage(this, poke, kwArgs);
 			let damage = poke.healthParse(args[2], true);
 			if (damage === null) break;
 			let range = poke.getDamageRange(damage);
@@ -2709,6 +2719,7 @@ export class Battle {
 
 			this.activateAbility(poke, effect);
 			this.activateAbility(ofpoke || poke, fromeffect);
+			if (effect.id === 'ssbxsituation') poke.ssbxFactor = Number(kwArgs.ssbxfactor) || 1;
 			switch (effect.id) {
 			case 'typechange':
 				if (poke.terastallized) break;

@@ -936,6 +936,13 @@ License: GPLv2
 	opacity: 1;
 }
 
+/* SSB X: en los torneos, los campos (y las Rooms) tiñen la escena en vez de taparla: más en el suelo que al fondo. */
+.backdrop.ssbx-escena + .weather {
+	-webkit-mask-image: linear-gradient(rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0.55) 40%, rgba(0, 0, 0, 0.8) 60%, rgba(0, 0, 0, 0.86));
+	mask-image: linear-gradient(rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0.55) 40%, rgba(0, 0, 0, 0.8) 60%, rgba(0, 0, 0, 0.86));
+	filter: saturate(1.7);
+}
+
 /* SSB X: sets del equipo, en la barra lateral (BattleRoom.renderSsbxSets) */
 .ssbx-sets-boton {
 	position: absolute;

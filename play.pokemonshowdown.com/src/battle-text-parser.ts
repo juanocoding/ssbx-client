@@ -62,7 +62,7 @@ const SSBX_ACTIVATE_TEXT: { [id: string]: string } = {
 	drivenone: "But no trigger showed up...",
 	pride: "{POKEMON}'s pride won't let it be healed by others!",
 	verdad: "The light of truth descended upon {POKEMON}!",
-	ejecutor: "{POKEMON} sharpened its blade! Triple Ejecutor's power rose to 150!",
+	ejecutor: "{POKEMON} sharpened its blade! Tr.iple Ejecutor's power rose to 150!",
 	nahtwice: "{POKEMON} can't endure twice in a row!",
 	nahendure: "{POKEMON} hung on with 1 HP!",
 	aguapurificadora: "A pure waterfall washed over {POKEMON}!",
@@ -106,6 +106,14 @@ const SSBX_ACTIVATE_TEXT: { [id: string]: string } = {
 	valar: "Valar dohaeris... {TARGET}'s life force lives on in {POKEMON}!",
 	scale: "{POKEMON}'s scales took on the power of fire, lightning and water!",
 	tarjetaroja: "Negreira te ha expulsado del combate",
+	situation: "{POKEMON} absorbed {TARGET}'s soul and took its {EFFECT}! Its attacks got stronger!",
+	situationfear: "The Pok\u00E9mon around {POKEMON} are shaken! Their attacks got weaker!",
+	enotomy: "The whole Falinks squad joined the attack!",
+	cleptosteal: "{POKEMON} stole {TARGET}'s {EFFECT} and put it in its bag!",
+	cleptoswap: "{POKEMON}'s bag was full! It swapped one of its items for {TARGET}'s {EFFECT}!",
+	yugular: "{POKEMON}'s blood ran cold! Its Attack doubled!",
+	ceteris: "All other things being equal... {POKEMON} suppressed stat changes, terrains, rooms and screens!",
+	ceterisend: "The balance was broken! Stat changes, terrains, rooms and screens work again!",
 	snowball: "{POKEMON} keeps growing like a snowball! All of its stats rose!",
 };
 /** SSB X: textos de habilidades custom que no son "-activate" (al entrar, al acabar). */
@@ -120,9 +128,6 @@ const SSBX_ABILITY_TEXT: { [id: string]: { [field: string]: string } } = {
 };
 /** SSB X: al empezar, en cada turno y al acabar los climas y campos custom. */
 const SSBX_FIELD_TEXT: { [id: string]: { [field: string]: string } } = {
-	chiquitapia: {
-		start: "  {POKEMON} became trapped by a corrupt league!",
-	},
 	iceage: {
 		start: "  The battlefield froze over in an ice age!",
 		upkeep: "  The ice age keeps the battlefield frozen.",
@@ -301,7 +306,6 @@ export class BattleTextParser {
 			}
 			if ([
 				'bind', 'wrap', 'clamp', 'whirlpool', 'firespin', 'magmastorm', 'sandtomb', 'infestation', 'snaptrap', 'thundercage', 'trapped',
-				'chiquitapia', // SSB X
 			].includes(id)) {
 				return { args: ['-start', pokemon, effect], kwArgs: { of: target } };
 			}

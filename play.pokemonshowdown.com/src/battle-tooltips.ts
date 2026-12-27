@@ -14,6 +14,7 @@ import type { BattleScene } from "./battle-animations";
 import { BattleLog } from "./battle-log";
 import { Move, BattleNatures } from "./battle-dex-data";
 import { BattleTextParser } from "./battle-text-parser";
+import { SSBXFx } from "./battle-animations-moves";
 
 export class ModifiableValue {
 	value = 0;
@@ -1055,6 +1056,9 @@ export class BattleTooltips {
 			if (item) itemText = `<small>${TL.label(TL`Item`)}</small>` + item + itemEffect;
 		}
 
+		// SSB X: Cleptomano: todo lo que lleva en el inventario.
+		if (clientPokemon?.ssbxBag) itemText = `<small>${TL.label(TL`Item`)}</small>` + BattleLog.escapeHTML(clientPokemon.ssbxBag);
+
 		if (abilityText || itemText) {
 			text += '<p>';
 			text += abilityText;
@@ -1260,7 +1264,7 @@ export class BattleTooltips {
 
 			const clientStatName = clientPokemon.boosts.spc && (statName === 'spa' || statName === 'spd') ? 'spc' : statName;
 			const boostLevel = clientPokemon.boosts[clientStatName];
-			if (boostLevel) {
+			if (boostLevel && !(this.battle.ssbx && SSBXFx.ceteris(this.battle))) {
 				let boostTable = [1, 1.5, 2, 2.5, 3, 3.5, 4];
 				if (boostLevel > 0) {
 					stats[statName] *= boostTable[boostLevel];
@@ -1618,7 +1622,12 @@ export class BattleTooltips {
 			}
 		}
 
-		const sideConditions = this.battle.mySide.sideConditions;
+		// SSB X: Ceteris Paribus también anula los del lado; The Situation multiplica los ataques.
+		const sideConditions = this.battle.ssbx && SSBXFx.ceteris(this.battle) ? {} : this.battle.mySide.sideConditions;
+		if (clientPokemon?.volatiles.ssbxsituation) {
+			stats.atk = Math.floor(stats.atk * clientPokemon.ssbxFactor);
+			stats.spa = Math.floor(stats.spa * clientPokemon.ssbxFactor);
+		}
 		if (sideConditions['tailwind']) {
 			speedModifiers.push(2);
 		}
