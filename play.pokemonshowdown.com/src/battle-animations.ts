@@ -48,7 +48,7 @@ interface SSBXEscena { id: string; fondo: string }
 const SSBX_ESCENAS: SSBXEscena[] = [
 	'bn2', 'giratina', 'floretes', 'maximo', 'n', 'sinnoh', 'roza', 'gimnasio', 'mantis', 'grimm', 'hive', 'helio', 'usum', 'bowser',
 	'final', 'smash', 'dialga',
-].map(id => ({ id, fondo: `/fx/ssbx/${id}.png${id === 'floretes' ? '?2' : ''}` })); // (?2: fondo cambiado, para la caché)
+].map(id => ({ id, fondo: `/fx/ssbx/${id}.png${id === 'floretes' || id === 'n' ? '?2' : ''}` })); // (?2: fondo cambiado, para la caché)
 /** Las últimas de la lista son solo para las finales de torneo. */
 const SSBX_FINALES = 3;
 /** Colores de los tipos de La cocina del SSB (stats/stats.js) */
