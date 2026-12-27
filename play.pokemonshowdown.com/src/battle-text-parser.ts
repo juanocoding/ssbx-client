@@ -124,6 +124,7 @@ const SSBX_ACTIVATE_TEXT: { [id: string]: string } = {
 	selfdestruct: "{POKEMON} won't let {TARGET} leave in peace!",
 	colormatch: "{POKEMON}'s color matched its move! Nothing can lower its stats or give it a status this turn!",
 	colormiss: "{POKEMON}'s color didn't match its move...",
+	latido: "The drums of liberation set {POKEMON} free!",
 	razon: "{POKEMON} reviewed its side of the field and fixed the mistakes ({EFFECT})!",
 	snowball: "{POKEMON} keeps growing like a snowball! All of its stats rose!",
 };

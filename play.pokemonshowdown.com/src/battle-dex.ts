@@ -472,7 +472,7 @@ function ssbxSprite(dir: string, name: string) {
  * y Brute Bonnet corre con cuatro patas de araña (velocidad). Solo en los combates y el teambuilder de SSB X: en Time
  * Machine son los normales.
  */
-const SSBX_RECOLORED = ['dustox', 'shaymin', 'steelix', 'sceptilemega', 'reuniclus', 'floatzel', 'slowbromega', 'banettemega', 'brutebonnet'];
+const SSBX_RECOLORED = ['dustox', 'shaymin', 'steelix', 'sceptilemega', 'reuniclus', 'floatzel', 'slowbromega', 'banettemega', 'brutebonnet', 'infernape'];
 /** De los cambiados, los que tienen animación 2D propia (gen5ani) con las medidas de los sprites quietos. */
 const SSBX_ANIMATED_2D = ['slowbromega', 'brutebonnet'];
 /** De los cambiados, los que no siguen la animación 2D de Showdown: usan la propia (los de arriba) o su sprite quieto. */

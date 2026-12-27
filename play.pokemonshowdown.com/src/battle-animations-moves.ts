@@ -45130,3 +45130,303 @@ SSBX_MOVE_FX['tienestodalarazn'] = (scene, poke, foe, { kwArgs }) => {
 	$diff.queue(() => { $diff.remove(); });
 	scene.wait(HOLD + 250);
 };
+
+/** Un dibujo que se repinta en cada paso: `draw(ms)` va de 0 a `life`; al acabar (o si se corta) se quita solo. */
+function ssbxPlay(scene: SSBXScene, $el: JQuery, life: number, draw: (now: number) => void, done?: () => void) {
+	const speed = scene.acceleration || 1;
+	scene.$fx.append($el);
+	draw(0);
+	$el.delay(scene.timeOffset / speed).animate({ textIndent: life }, { duration: life / speed, easing: 'linear', step: draw, always: () => done?.() });
+	$el.queue(() => { $el.remove(); });
+}
+const ssbxCanvas = (inner: string) => $('<div style="position:absolute;left:0;top:0;width:640px;height:360px;overflow:hidden">' +
+	`<svg width="640" height="360" viewBox="0 0 640 360" style="display:block;overflow:visible">${inner}</svg></div>`);
+/** Dónde se ve un Pokémon en la pantalla (en píxeles). */
+function ssbxBox(scene: SSBXScene, sprite: SSBXSprite) {
+	const b = scene.pos({ x: sprite.x, y: sprite.y, z: sprite.z }, sprite.sp) as any;
+	return { x: b.left + b.width / 2, y: b.top + b.height / 2, top: b.top, foot: b.top + b.height, w: b.width, h: b.height };
+}
+/** Un rayo en zigzag entre dos puntos. */
+function ssbxZigzag(x1: number, y1: number, x2: number, y2: number, parts: number, amp: number) {
+	let d = `M${x1.toFixed(1)} ${y1.toFixed(1)}`;
+	for (let i = 1; i <= parts; i++) {
+		const k = i / parts;
+		const off = i === parts ? 0 : amp;
+		d += `L${(x1 + (x2 - x1) * k + ssbxRand(-off, off)).toFixed(1)} ${(y1 + (y2 - y1) * k + ssbxRand(-off, off)).toFixed(1)}`;
+	}
+	return d;
+}
+const ssbxEase = (k: number) => k * k * (3 - 2 * k);
+const ssbxClamp = (k: number) => Math.max(0, Math.min(1, k));
+
+// ddex - Bug Taser: un Vikavolt de cromo cruza el campo a toda velocidad, engancha al rival con las mandíbulas y lo electrocuta.
+BattleMoveAnims['bugtaser'] = {
+	anim(scene, [attacker, defender]) {
+		ssbxEnsureStyle();
+		const speed = scene.acceleration || 1;
+		const me = ssbxBox(scene, attacker);
+		const foe = ssbxBox(scene, defender);
+		const near = !(attacker as any).isFrontSprite;
+		const dir = near ? 1 : -1;
+		const CALL = 380; // Charjabug lo llama
+		const HIT = CALL + 520;
+		const ZAP = 820;
+		const OUT = HIT + ZAP;
+		const LIFE = OUT + 300;
+		const from = { x: near ? -190 : 830, y: near ? 330 : -10, size: near ? 2.3 : 0.8 };
+		const over = { x: me.x, y: me.top - (near ? 34 : 22), size: near ? 1.75 : 0.95 };
+		// (La punta de las mandíbulas queda clavada en el rival.)
+		const bite = near ? 1.15 : 1.75;
+		const grab = { x: foe.x - dir * 50 * bite, y: foe.y - 10 * bite, size: bite };
+		const gone = { x: foe.x + dir * 420, y: foe.y - 230, size: near ? 0.7 : 2.4 };
+		const mix = (a: typeof from, b: typeof from, k: number) => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, size: a.size + (b.size - a.size) * k });
+		const where = (now: number) => {
+			if (now < CALL) return from;
+			if (now < HIT) {
+				const k = (now - CALL) / (HIT - CALL);
+				return k < 0.42 ? mix(from, over, k / 0.42) : mix(over, grab, Math.pow((k - 0.42) / 0.58, 1.5));
+			}
+			if (now < OUT) return { ...grab, x: grab.x + ssbxRand(-3, 3), y: grab.y + ssbxRand(-2.5, 2.5) };
+			return mix(grab, gone, Math.pow((now - OUT) / (LIFE - OUT), 1.4));
+		};
+		const $all = ssbxCanvas('<g class="lines" stroke="#fff" stroke-linecap="round"></g><path class="trail" fill="none" stroke="#5fd8ff" stroke-width="7" stroke-opacity=".55" stroke-linejoin="round"/>' +
+			'<path class="core" fill="none" stroke="#fffbd0" stroke-width="2.5" stroke-linejoin="round"/><g class="bolts" fill="none" stroke-linejoin="round"></g><circle class="ball" fill="#fff7b0"/>');
+		const $bug = $('<img alt="" />').attr('src', '/fx/ssbx/vikavolt.gif').css({ position: 'absolute', left: 0, top: 0, width: 123, height: 78, filter: 'drop-shadow(0 0 5px #ffe23a)' });
+		$all.append($bug);
+		const part = (name: string) => $all.find(name)[0];
+		const track: { x: number, y: number }[] = [];
+		const $foe: JQuery = (defender as any).isSubActive ? (defender as any).$sub : defender.$el;
+		const oldFilter = $foe[0]?.style.filter || '';
+		let last = -100;
+		const draw = (now: number) => {
+			const spot = where(now);
+			const flying = now >= CALL && now < HIT || now >= OUT;
+			// El morro sube o baja según hacia dónde vuela.
+			const tilt = now >= HIT && now < OUT ? (near ? -8 : 10) + ssbxRand(-3, 3) : near ? -20 : 16;
+			$bug.css('transform', `translate(${(spot.x - 61).toFixed(1)}px,${(spot.y - 39).toFixed(1)}px) scale(${(-dir * spot.size).toFixed(3)},${spot.size.toFixed(3)}) rotate(${(-dir * tilt).toFixed(1)}deg)`);
+			if (flying) track.push({ x: spot.x - dir * 30 * spot.size, y: spot.y });
+			while (track.length > 9 || (!flying && track.length)) track.shift();
+			if (now - last < 45 && now < LIFE) return;
+			last = now;
+			const zig = track.slice(1).map((p, i) => ssbxZigzag(track[i].x, track[i].y, p.x, p.y, 3, 7)).join('');
+			part('.trail').setAttribute('d', zig);
+			part('.core').setAttribute('d', zig);
+			let lines = '';
+			if (flying) {
+				for (let i = 0; i < 9; i++) {
+					const y = spot.y + ssbxRand(-75, 75);
+					const x = spot.x - dir * ssbxRand(40, 260);
+					const long = ssbxRand(60, 170);
+					lines += `<path d="M${x} ${y}l${-dir * long} ${long * 0.32}" stroke-width="${ssbxRand(1, 3.5)}" stroke-opacity="${ssbxRand(0.3, 0.85)}"/>`;
+				}
+			}
+			part('.lines').innerHTML = lines;
+			let bolts = '';
+			let ball = 0;
+			const ray = (d: string, w: number) => `<path d="${d}" stroke="#ffd21a" stroke-width="${w * 2.6}" stroke-opacity=".6"/><path d="${d}" stroke="#fff" stroke-width="${w}"/>`;
+			if (now < CALL) {
+				// Chispas de Charjabug, que piden refuerzos.
+				for (let i = 0; i < 4; i++) {
+					const a = ssbxRand(0, 6.28);
+					bolts += ray(ssbxZigzag(me.x + Math.cos(a) * 14, me.y + Math.sin(a) * 10, me.x + Math.cos(a) * ssbxRand(34, 58), me.y + Math.sin(a) * ssbxRand(24, 44), 4, 6), 1.5);
+				}
+			} else if (now >= HIT && now < OUT) {
+				const k = (now - HIT) / ZAP;
+				const big = near ? 1 : 1.35;
+				const power = 1 - k * 0.35;
+				for (let i = 0; i < 9; i++) {
+					const a = i / 9 * 6.28 + ssbxRand(-0.3, 0.3);
+					const r = ssbxRand(60, 105) * big * power;
+					bolts += ray(ssbxZigzag(foe.x, foe.y, foe.x + Math.cos(a) * r, foe.y + Math.sin(a) * r * 0.85, 6, 11), ssbxRand(1.5, 3.2));
+				}
+				// Y uno que baja del cielo a cada golpe de corriente.
+				if (Math.floor(k * 9) % 3 === 0) bolts += ray(ssbxZigzag(foe.x + ssbxRand(-40, 40), -10, foe.x, foe.y, 9, 17), 5);
+				ball = (26 + ssbxRand(-6, 10)) * big * power;
+			}
+			part('.bolts').innerHTML = bolts;
+			const $ball = $(part('.ball'));
+			$ball.attr({ cx: foe.x - dir * 6, cy: foe.y, r: ball, opacity: 0.6 });
+			// El rival parpadea en negativo mientras le pasa la corriente.
+			const flash = now >= HIT && now < OUT ? ['brightness(0)', 'brightness(3) sepia(1) saturate(4)', 'invert(1)'][Math.floor(now / 110) % 3] : oldFilter;
+			$foe.css('filter', flash);
+		};
+		scene.backgroundEffect('#0b1030', LIFE, 0.6);
+		scene.backgroundEffect('#fff', 110, 0.55, HIT);
+		scene.backgroundEffect('#8a6a00', ZAP - 200, 0.45, HIT + 100);
+		ssbxPlay(scene, $all, LIFE, draw, () => { $foe.css('filter', oldFilter); });
+		attacker.anim({ y: attacker.y + 14, yscale: 1.12, time: 120 }, 'decel').anim({ time: 110 }, 'accel');
+		// Lo empuja al engancharlo y lo sacude hasta soltarlo.
+		defender.delay(HIT);
+		defender.anim({ x: defender.behindx(16), time: 60 }, 'swing');
+		for (let i = 0; i < 9; i++) defender.anim({ x: defender.behindx(i % 2 ? 20 : 10), y: defender.y + (i % 3) * 3, time: 80 }, 'linear');
+		defender.anim({ time: 160 }, 'swing');
+		(scene as any).$bg?.delay((scene.timeOffset + HIT) / speed).animate({ marginTop: 6 }, 45 / speed).animate({ marginTop: -5 }, 60 / speed).animate({ marginTop: 0 }, 60 / speed);
+		scene.wait(LIFE);
+	},
+};
+
+// #TheJesucristoOsAm - Liberation Beat: el corazón de Infernape suena como los tambores de la liberación y suelta un pulso de hada.
+const ssbxHeart = (x: number, y: number, r: number) => (
+	`M${x} ${y + r * 0.95}C${x - r * 1.7} ${y - r * 0.1} ${x - r * 0.95} ${y - r * 1.25} ${x} ${y - r * 0.45}C${x + r * 0.95} ${y - r * 1.25} ${x + r * 1.7} ${y - r * 0.1} ${x} ${y + r * 0.95}Z`
+);
+/** Aro de goma: una circunferencia que ondula. */
+function ssbxRubberRing(x: number, y: number, rx: number, ry: number, waves: number, amp: number, phase: number) {
+	let d = '';
+	for (let i = 0; i <= 48; i++) {
+		const a = i / 48 * 2 * Math.PI;
+		const r = 1 + Math.sin(a * waves + phase) * amp;
+		d += `${i ? 'L' : 'M'}${(x + Math.cos(a) * rx * r).toFixed(1)} ${(y + Math.sin(a) * ry * r).toFixed(1)}`;
+	}
+	return `${d}Z`;
+}
+BattleMoveAnims['liberationbeat'] = {
+	anim(scene, [attacker, defender]) {
+		ssbxEnsureStyle();
+		const speed = scene.acceleration || 1;
+		const me = ssbxBox(scene, attacker);
+		const foe = ssbxBox(scene, defender);
+		const near = !(attacker as any).isFrontSprite;
+		const dir = near ? 1 : -1;
+		const size = near ? 1.25 : 1;
+		// (De espaldas, la cola lo deja descentrado.)
+		const body = me.x + (near ? me.w * 0.17 : 0);
+		const heart = { x: body - (near ? 0 : 2), y: me.y + me.h * 0.02 };
+		// El ritmo de los tambores: uno largo, tres seguidos... y el último, el que golpea.
+		const BEATS = [260, 640, 830, 1020];
+		const BOOM = 1420;
+		const HIT = BOOM + 330;
+		const LIFE = HIT + 760;
+		const all = [...BEATS, BOOM];
+		const $all = ssbxCanvas('<g class="cloud"></g><g class="rings" fill="none"></g><g class="pulse" fill="none" stroke-linecap="round"></g><path class="glow" fill="#ff8fd0" opacity=".55"/><path class="heart" fill="#fff" stroke="#ff4fae" stroke-width="3" stroke-linejoin="round"/><g class="bits"></g>');
+		const part = (name: string) => $all.find(name)[0];
+		const bits = Array.from({ length: 22 }, (_, i) => ({ a: i / 22 * 6.28 + ssbxRand(-0.1, 0.1), r: ssbxRand(60, 135), s: ssbxRand(5, 10), heart: i % 2 }));
+		const draw = (now: number) => {
+			// Cuánto suena el corazón ahora mismo (sube de golpe y baja despacio).
+			let beat = 0;
+			let rings = '';
+			all.forEach((at, i) => {
+				const t = now - at;
+				if (t < 0) return;
+				const strong = i === 4 ? 1.7 : i ? 0.8 : 1.1;
+				beat = Math.max(beat, strong * Math.exp(-t / 130));
+				const k = t / (i === 4 ? 620 : 460);
+				if (k >= 1) return;
+				const r = (18 + 105 * strong * (1 - Math.pow(1 - k, 2.2))) * size;
+				const ring = ssbxRubberRing(heart.x, heart.y, r, r * 0.82, 7, 0.07 * (1 - k), now / 60);
+				rings += `<path d="${ring}" stroke="#ff5fb8" stroke-width="${(20 * strong * Math.pow(1 - k, 0.8)).toFixed(1)}" stroke-opacity="${(0.85 * (1 - k)).toFixed(2)}"/>` +
+					`<path d="${ring}" stroke="#fff" stroke-width="${(9 * strong * (1 - k)).toFixed(1)}"/>`;
+			});
+			part('.rings').innerHTML = rings;
+			const alive = ssbxClamp(now / 180) * ssbxClamp((BOOM + 420 - now) / 180);
+			const hr = 11 * size * (1 + beat * 0.75);
+			part('.heart').setAttribute('d', ssbxHeart(heart.x, heart.y, hr));
+			part('.heart').setAttribute('opacity', String(alive));
+			part('.glow').setAttribute('d', ssbxHeart(heart.x, heart.y, hr * 1.75));
+			part('.glow').setAttribute('opacity', String(alive * (0.25 + 0.4 * Math.min(1, beat))));
+			// La estola de nubes que flota a su espalda.
+			let cloud = '';
+			const grow = ssbxEase(ssbxClamp((now - 120) / 620)) * ssbxClamp((LIFE - 250 - now) / 250);
+			if (grow > 0) {
+				const n = 17;
+				for (const [color, plus] of [['#c9b6ea', 2.5], ['#fff', 0]] as [string, number][]) {
+					for (let i = 0; i < n * grow; i++) {
+						const k = i / (n - 1);
+						const a = Math.PI * (1.12 + 0.76 * k) + Math.sin(now / 260) * 0.05;
+						const r = (62 + 5 * Math.sin(now / 170 + i)) * size;
+						// (Las puntas se enroscan hacia fuera.)
+						const curl = Math.pow(Math.abs(k - 0.5) * 2, 3) * 20 * size;
+						const x = body + Math.cos(a) * r + (k < 0.5 ? -1 : 1) * curl;
+						const y = me.y - 2 + Math.sin(a) * r * 0.86 - curl * 0.35;
+						cloud += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${((13.5 - Math.abs(k - 0.5) * 13 + (i % 2 ? 3 : -1.5)) * size + plus).toFixed(1)}" fill="${color}"/>`;
+					}
+				}
+			}
+			part('.cloud').innerHTML = cloud;
+			part('.cloud').setAttribute('opacity', String(0.92 * Math.min(1, grow * 2)));
+			// El pulso final: arcos de goma que van a por el rival.
+			let pulse = '';
+			for (let i = 0; i < 4; i++) {
+				const k = (now - BOOM - i * 55) / (HIT - BOOM);
+				if (k <= 0 || k >= 1.12) continue;
+				const x = heart.x + (foe.x - heart.x) * k;
+				const y = heart.y + (foe.y - heart.y) * k;
+				const ang = Math.atan2(foe.y - heart.y, foe.x - heart.x);
+				const r = (24 + 46 * k) * (near ? 1.05 : 1.3) + Math.sin(now / 30 + i) * 4;
+				const d = `M${x + Math.cos(ang - 1.15) * r} ${y + Math.sin(ang - 1.15) * r}Q${x + Math.cos(ang) * r * 1.75} ${y + Math.sin(ang) * r * 1.75} ${x + Math.cos(ang + 1.15) * r} ${y + Math.sin(ang + 1.15) * r}`;
+				pulse += `<path d="${d}" stroke="${i % 2 ? '#ffb3e2' : '#ff5fb8'}" stroke-width="${18 - i * 2}" stroke-opacity=".75"/><path d="${d}" stroke="#fff" stroke-width="${8 - i}"/>`;
+			}
+			part('.pulse').innerHTML = pulse;
+			// Al llegar: corazones y estrellas.
+			const h = (now - HIT) / 640;
+			let sparks = '';
+			if (h > 0 && h < 1) {
+				const ring = ssbxRubberRing(foe.x, foe.y, 30 + 95 * Math.sqrt(h), 26 + 74 * Math.sqrt(h), 9, 0.08, now / 50);
+				sparks += `<path d="${ring}" fill="none" stroke="#ff8fd0" stroke-width="${16 * (1 - h)}"/><path d="${ring}" fill="none" stroke="#fff" stroke-width="${7 * (1 - h)}"/>`;
+				for (const bit of bits) {
+					const r = bit.r * (1 - Math.pow(1 - h, 2.4));
+					const x = foe.x + Math.cos(bit.a) * r;
+					const y = foe.y + Math.sin(bit.a) * r * 0.85 + h * h * 26;
+					const s = bit.s * (1 - h * 0.6);
+					sparks += bit.heart ? `<path d="${ssbxHeart(x, y, s)}" fill="#ff6fc0" stroke="#fff" stroke-width="1.5" opacity="${1 - h}"/>` :
+						`<path d="M${x} ${y - s * 1.5}L${x + s * 0.4} ${y - s * 0.4}L${x + s * 1.5} ${y}L${x + s * 0.4} ${y + s * 0.4}L${x} ${y + s * 1.5}L${x - s * 0.4} ${y + s * 0.4}L${x - s * 1.5} ${y}L${x - s * 0.4} ${y - s * 0.4}Z" fill="#fff6b8" opacity="${1 - h}"/>`;
+				}
+			}
+			part('.bits').innerHTML = sparks;
+		};
+		// El sol blanco sale detrás de Infernape.
+		const sx = Math.round(body);
+		const sy = Math.round(me.y - 12);
+		scene.backgroundEffect(`radial-gradient(circle at ${sx}px ${sy}px, #fff 0 ${Math.round(74 * size)}px, #ffe27a ${Math.round(80 * size)}px, #ff9ed2 ${Math.round(210 * size)}px, #7d3fc0 520px)`, LIFE - 250, 0.8, 60);
+		ssbxPlay(scene, $all, LIFE, draw);
+		// Todo el campo baila al ritmo, como si fuera de goma.
+		const dance = (sprite: SSBXSprite, amount: number) => {
+			let t = 0;
+			for (const at of BEATS) {
+				sprite.delay(at - t);
+				sprite.anim({ xscale: 1 + 0.2 * amount, yscale: 1 - 0.2 * amount, time: 55 }, 'linear');
+				sprite.anim({ y: sprite.y + 13 * amount, xscale: 1 - 0.09 * amount, yscale: 1 + 0.13 * amount, time: 60 }, 'decel');
+				sprite.anim({ time: 60 }, 'accel');
+				t = at + 175;
+			}
+			return t;
+		};
+		const t = dance(attacker, 1);
+		attacker.delay(BOOM - 150 - t).anim({ xscale: 1.28, yscale: 0.7, time: 150 }, 'swing')
+			.anim({ y: attacker.y + 34, xscale: 0.88, yscale: 1.25, time: 110 }, 'decel').anim({ time: 170 }, 'accel');
+		const f = dance(defender, 0.6);
+		defender.delay(HIT - 40 - f).anim({ x: defender.behindx(26), xscale: 0.55, yscale: 1.35, time: 80 }, 'swing')
+			.anim({ x: defender.behindx(10), xscale: 1.35, yscale: 0.7, time: 110 }, 'swing')
+			.anim({ x: defender.behindx(6), xscale: 0.85, yscale: 1.15, time: 100 }, 'swing').anim({ time: 130 }, 'swing');
+		(scene as any).$bg?.delay((scene.timeOffset + BOOM) / speed).animate({ marginTop: 7 }, 45 / speed).animate({ marginTop: -5 }, 60 / speed).animate({ marginTop: 0 }, 70 / speed);
+		scene.wait(LIFE - 180);
+	},
+};
+// Quien entra después: el latido le quita el estado (se rompe como una cáscara) y le deja el pulso blanco.
+SSBX_MOVE_FX['liberationbeat'] = (scene, poke, foe, { kwArgs }) => {
+	if (toID(kwArgs.ssbxmsg) !== 'latido') return;
+	const me = ssbxBox(scene, poke);
+	const LIFE = 760;
+	const $all = ssbxCanvas('<g class="rings" fill="none"></g><g class="bits"></g>');
+	const bits = Array.from({ length: 14 }, (_, i) => ({ a: i / 14 * 6.28, r: ssbxRand(48, 86), s: ssbxRand(4, 8) }));
+	ssbxPlay(scene, $all, LIFE, now => {
+		let rings = '';
+		let shards = '';
+		[0, 230].forEach((at, i) => {
+			const k = (now - at) / 480;
+			if (k <= 0 || k >= 1) return;
+			const r = 16 + 78 * (1 - Math.pow(1 - k, 2));
+			const ring = ssbxRubberRing(me.x, me.y, r, r * 0.86, 7, 0.07 * (1 - k), now / 60);
+			rings += `<path d="${ring}" stroke="#ff5fb8" stroke-width="${12 * (1 - k)}"/><path d="${ring}" stroke="#fff" stroke-width="${6 * (1 - k)}"/>`;
+			if (!i) return;
+			for (const bit of bits) {
+				const x = me.x + Math.cos(bit.a) * bit.r * Math.sqrt(k);
+				const y = me.y + Math.sin(bit.a) * bit.r * Math.sqrt(k) - 18 * k;
+				shards += `<path d="${ssbxHeart(x, y, bit.s)}" fill="#fff" stroke="#ff6fc0" stroke-width="2" opacity="${1 - k}"/>`;
+			}
+		});
+		$all.find('.rings')[0].innerHTML = rings;
+		$all.find('.bits')[0].innerHTML = shards;
+	});
+	for (const at of [0, 60]) poke.delay(at || scene.timeOffset).anim({ xscale: 1.16, yscale: 0.85, time: 60 }, 'linear').anim({ time: 110 }, 'swing');
+	scene.wait(520);
+};
