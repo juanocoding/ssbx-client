@@ -1973,7 +1973,7 @@ export class BattleTooltips {
 				moveType = 'Psychic';
 			} else if (this.battle.hasPseudoWeather('Eclipse Terrain')) { // SSB X
 				moveType = 'Dark';
-			} else if (this.battle.hasPseudoWeather('Dark Terrain')) { // SSB X: Dark Surge
+			} else if (this.battle.hasPseudoWeather('Soul Terrain')) { // SSB X: Dark Surge
 				moveType = 'Ghost';
 			} else if (this.battle.hasPseudoWeather('Downburst Terrain')) { // SSB X: Downburst Surge
 				moveType = 'Flying';
@@ -2688,7 +2688,7 @@ export class BattleTooltips {
 				this.battle.hasPseudoWeather('Misty Terrain') ||
 				this.battle.hasPseudoWeather('Psychic Terrain') ||
 				this.battle.hasPseudoWeather('Eclipse Terrain') || // SSB X
-				this.battle.hasPseudoWeather('Dark Terrain') ||
+				this.battle.hasPseudoWeather('Soul Terrain') ||
 				this.battle.hasPseudoWeather('Downburst Terrain')
 			) {
 				value.modify(2, 'Terrain Pulse boost');

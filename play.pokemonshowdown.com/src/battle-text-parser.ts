@@ -120,6 +120,11 @@ const SSBX_ACTIVATE_TEXT: { [id: string]: string } = {
 	mirrorshot: "The rings chose {EFFECT}... but it has no custom move! The portal will fire a {MOVE}-type attack!",
 	wet: "{POKEMON} is soaking wet! Electric moves will hurt it more!",
 	wetend: "{POKEMON} dried off!",
+	bloodwall: "{POKEMON}'s spilled blood rose up and became a wall!",
+	selfdestruct: "{POKEMON} won't let {TARGET} leave in peace!",
+	colormatch: "{POKEMON}'s color matched its move! Nothing can lower its stats or give it a status this turn!",
+	colormiss: "{POKEMON}'s color didn't match its move...",
+	razon: "{POKEMON} reviewed its side of the field and fixed the mistakes ({EFFECT})!",
 	snowball: "{POKEMON} keeps growing like a snowball! All of its stats rose!",
 };
 /** SSB X: textos de habilidades custom que no son "-activate" (al entrar, al acabar). */
@@ -166,7 +171,7 @@ const SSBX_FIELD_TEXT: { [id: string]: { [field: string]: string } } = {
 		start: "  A burning potato landed on {POKEMON}!",
 		damage: "  {POKEMON} was hurt by the exploding potato!",
 	},
-	darkterrain: {
+	soulterrain: {
 		start: "  A sinister darkness swallowed the battlefield! Healing now hurts, and wounds now heal!",
 		end: "  The darkness lifted from the battlefield.",
 		damage: "  The darkness turned the healing against {POKEMON}!",

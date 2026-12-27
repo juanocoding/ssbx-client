@@ -2030,6 +2030,8 @@ export class PokemonSprite extends Sprite {
 		soullink: ['Soul Linked', 'bad'], // SSB X
 		ssbxvolcanic: ['Resists Water', 'good'], // SSB X
 		ssbxwet: ['Wet', 'bad'], // SSB X
+		ssbxcolormatch: ['Clear Body + Comatose', 'good'], // SSB X
+		ssbxselfdestruct: null, // SSB X
 		ssbxejecutor: ['Tr.iple Ejecutor: 150', 'good'], // SSB X
 		ssbxsituation: null, // SSB X: The Situation (updateStatbar pone el multiplicador)
 		ssbxsouls: ['Soul Drain', 'bad'], // SSB X
@@ -2167,6 +2169,11 @@ export class PokemonSprite extends Sprite {
 	effects: { [id: string]: Sprite[] } = {};
 	/** SSB X: aura fija (CSS) que se vuelve a poner cuando se recrea la imagen del sprite. */
 	ssbxAura: { [k: string]: string } | null = null;
+	/** SSB X: el Substitute es el muro de Blood Wall (se ve mejor al Pokémon que hay detrás). */
+	ssbxWall = false;
+	get subOpacity() {
+		return this.ssbxWall ? 0.8 : 0.3;
+	}
 
 	constructor(spriteData: SpriteData | null, pos: InitScenePos, scene: BattleScene, isFrontSprite: boolean) {
 		super(spriteData, pos, scene);
@@ -2199,6 +2206,8 @@ export class PokemonSprite extends Sprite {
 			...end,
 		};
 		const [$el, sp] = (this.isSubActive ? [this.$sub!, this.subsp!] : [this.$el, this.sp]);
+		// SSB X: el muro de Blood Wall no se mueve del sitio, le hagan lo que le hagan.
+		if (this.isSubActive && this.ssbxWall) end = { x: this.x, y: this.y, z: this.z, scale: 1, opacity: 1, time: end.time };
 		$el.animate(this.scene.posT(end, sp, transition, this), end.time!);
 		return this;
 	}
@@ -2230,13 +2239,13 @@ export class PokemonSprite extends Sprite {
 			x: this.x,
 			y: this.y,
 			z: (this.isSubActive ? this.behind(30) : this.z),
-			opacity: (this.$sub ? 0.3 : 1),
+			opacity: (this.$sub ? this.subOpacity : 1),
 		}, sp));
 	}
 	animSub(instant?: boolean, noAnim?: boolean) {
 		if (!this.scene.animating) return;
 		if (this.$sub) return;
-		const subsp = Dex.getSpriteData('substitute', this.isFrontSprite, {
+		const subsp = this.ssbxWall ? SSBXFx.wallSprite(this.isFrontSprite) : Dex.getSpriteData('substitute', this.isFrontSprite, {
 			gen: this.scene.gen,
 			mod: this.scene.mod,
 		});
@@ -2252,8 +2261,9 @@ export class PokemonSprite extends Sprite {
 			x: this.x,
 			y: this.y,
 			z: this.behind(30),
-			opacity: 0.3,
+			opacity: this.subOpacity,
 		}, this.sp), 500);
+		if (this.ssbxWall) return SSBXFx.wallRise(this.scene, this);
 		this.$sub.css(this.scene.pos({
 			x: this.x,
 			y: this.y + 50,
@@ -2270,6 +2280,8 @@ export class PokemonSprite extends Sprite {
 	animSubFade(instant?: boolean) {
 		if (!this.$sub || !this.scene.animating) return;
 		this.isSubActive = false;
+		const wall = this.ssbxWall;
+		this.ssbxWall = false;
 		if (instant) {
 			this.$sub.remove();
 			this.$sub = null;
@@ -2280,12 +2292,16 @@ export class PokemonSprite extends Sprite {
 			this.$el.delay(this.scene.timeOffset);
 			this.$sub.delay(this.scene.timeOffset);
 		}
-		this.$sub.animate(this.scene.pos({
-			x: this.x,
-			y: this.y - 50,
-			z: this.z,
-			opacity: 0,
-		}, this.subsp!), 500);
+		if (wall) {
+			SSBXFx.wallBreak(this.scene, this, this.$sub);
+		} else {
+			this.$sub.animate(this.scene.pos({
+				x: this.x,
+				y: this.y - 50,
+				z: this.z,
+				opacity: 0,
+			}, this.subsp!), 500);
+		}
 
 		this.$sub = null;
 		this.anim({ time: 500 });
@@ -2325,7 +2341,7 @@ export class PokemonSprite extends Sprite {
 				x: this.x,
 				y: this.y,
 				z: this.behind(30),
-				opacity: 0.3,
+				opacity: this.subOpacity,
 			}, this.sp), 300);
 			this.anim({ time: 300 });
 		});
@@ -2410,7 +2426,7 @@ export class PokemonSprite extends Sprite {
 				x: this.x,
 				y: this.y,
 				z: this.behind(30),
-				opacity: 0.3,
+				opacity: this.subOpacity,
 			}, this.sp));
 			this.$sub.css(this.scene.pos({
 				x: this.x,
@@ -2566,7 +2582,7 @@ export class PokemonSprite extends Sprite {
 				x: this.x,
 				y: this.y,
 				z: this.behind(30),
-				opacity: 0.3,
+				opacity: this.subOpacity,
 			}, this.sp), 300);
 		}
 

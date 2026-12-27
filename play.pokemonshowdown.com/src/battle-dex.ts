@@ -497,6 +497,8 @@ const SSBX_NO_3D_SHINY = (
 ).split(',');
 /** Panchitada Histórica: Wormadam-Sandy fusionada con las otras dos, desde que su familia entra en ella (pokemon.ssbxFused). */
 const SSBX_FUSED = 'wormadamsandy';
+/** Color Match: tipos de los ataques de Dragapult, que tienen su sprite con el cuerpo de ese color (pokemon.ssbxTint). */
+const SSBX_TINTS = ['fighting', 'dragon', 'fairy', 'dark'];
 function ssbxRecolored(url: string) {
 	const m = /\/sprites\/((?:gen5|ani|gen5ani)(?:-back)?(?:-shiny)?\/[a-z-]+\.(?:png|gif))$/.exec(url);
 	return m ? `/fx/ssbx-sprites/${m[1]}?v7` : url; // (v7: al repintarlos, para que nadie vea el guardado en su navegador)
@@ -994,6 +996,7 @@ export const Dex = new class implements ModdedDex {
 		let isDynamax = !!options.dynamax;
 		const ssbx = pokemon instanceof Pokemon && pokemon.side.battle.ssbx;
 		const fused = ssbx && !!(pokemon as any).ssbxFused && !(pokemon as Pokemon).volatiles.transform;
+		const pokemonTint: string | undefined = ssbx && !(pokemon as Pokemon).volatiles.transform ? (pokemon as any).ssbxTint : '';
 		if (pokemon instanceof Pokemon) {
 			if (pokemon.volatiles.transform) {
 				options.shiny = pokemon.volatiles.transform[2];
@@ -1154,6 +1157,8 @@ export const Dex = new class implements ModdedDex {
 		}
 
 		if (ssbx && SSBX_RECOLORED.includes(species.id)) spriteData.url = ssbxRecolored(spriteData.url);
+		const tint = species.id === 'dragapult' && pokemonTint || '';
+		if (SSBX_TINTS.includes(tint)) spriteData.url = ssbxRecolored(spriteData.url).replace('/dragapult.', `/dragapult-${tint}.`);
 		if (fused && species.id === SSBX_FUSED) {
 			spriteData.url = ssbxRecolored(spriteData.url);
 			if (animatedSprite) {

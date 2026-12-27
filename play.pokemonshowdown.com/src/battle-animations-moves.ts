@@ -39483,6 +39483,23 @@ animation:ssbx-firefly ease-in-out infinite}
 84%{transform:rotate(-3deg)}90%,100%{transform:rotate(4deg)}}
 @keyframes ssbx-bonk-flip{0%{transform:rotate(40deg) translateX(-88%) scaleX(-1)}40%,52%{transform:rotate(112deg) translateX(-88%) scaleX(-1)}78%{transform:rotate(-9deg) translateX(-88%) scaleX(-1)}
 84%{transform:rotate(3deg) translateX(-88%) scaleX(-1)}90%,100%{transform:rotate(-4deg) translateX(-88%) scaleX(-1)}}
+.ssbx-razon-bubble{position:absolute;box-sizing:border-box;padding:9px 13px;border-radius:14px;background:#faf5ec;border:3px solid #d97757;color:#3b2a22;font:bold 15px/20px Georgia,serif;text-align:center;box-shadow:0 3px 9px rgba(0,0,0,.45)}
+.ssbx-razon-bubble p{margin:0;min-height:20px;white-space:nowrap}
+.ssbx-razon-bubble b{position:absolute;bottom:-11px;width:15px;height:15px;background:#faf5ec;border:solid #d97757;border-width:0 3px 3px 0;transform:rotate(45deg)}
+.ssbx-razon-bubble img{width:20px;height:20px;margin-right:7px;vertical-align:-5px;animation:ssbx-spin 1.1s linear infinite}
+@keyframes ssbx-dot{0%,60%,100%{opacity:.15}30%{opacity:1}}
+.ssbx-razon-bubble i{font-style:normal;animation:ssbx-dot .6s linear infinite}
+.ssbx-razon-bubble i:nth-of-type(2){animation-delay:.12s}
+.ssbx-razon-bubble i:nth-of-type(3){animation-delay:.24s}
+.ssbx-razon-bubble q{quotes:none;color:#d97757}
+.ssbx-razon-word{position:absolute;text-align:center;white-space:nowrap;font-family:Impact,"Arial Black",sans-serif}
+.ssbx-razon-word u{position:absolute;left:12%;right:12%;bottom:-7px;height:14px;border-radius:50%;background:rgba(0,0,0,.4);filter:blur(3px)}
+.ssbx-razon-word em{position:relative;display:block;font-style:normal;letter-spacing:1px;color:#ffd84a;-webkit-text-stroke:1.5px #6d4304;
+text-shadow:0 1px 0 #d99a1c,0 2px 0 #c98a14,0 3px 0 #b87a0d,0 4px 0 #a56b08,0 5px 0 #8f5b05,0 6px 0 #6d4304,0 0 16px rgba(255,220,90,.9)}
+.ssbx-razon-diff{position:absolute;box-sizing:border-box;width:170px;margin:0;padding:6px 0;list-style:none;border-radius:8px;background:#1d1f24;border:2px solid #d97757;font:bold 12px/20px Consolas,Menlo,monospace;box-shadow:0 3px 9px rgba(0,0,0,.5)}
+.ssbx-razon-diff li{padding:0 9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ssbx-razon-diff .fuera{color:#ff9b93;background:rgba(255,70,60,.18);text-decoration:line-through}
+.ssbx-razon-diff .dentro{color:#8fe59a;background:rgba(60,220,90,.18)}
 `;
 	document.head.appendChild(style);
 }
@@ -39542,7 +39559,7 @@ function ssbxBuildLayer(id: string) {
 				`animation:ssbx-gust ${ssbxRand(0.7, 1.3).toFixed(2)}s linear -${ssbxRand(0, 1.3).toFixed(2)}s infinite"></div>`;
 		}
 		break;
-	case 'darkfog': // Campo Oscuro (Dark Surge): tinieblas espesas que suben del suelo, sombras y ojos que acechan
+	case 'darkfog': // Soul Terrain (Dark Surge): tinieblas espesas que suben del suelo, sombras y ojos que acechan
 		// (nada de sol ni de luna, para no confundirlo con el Campo Eclipse).
 		html += '<div class="ssbx-dark-veil"></div>';
 		for (let i = 0; i < 12; i++) {
@@ -39755,6 +39772,19 @@ export const SSBXFx = {
 		// La Verdad: brilla y es shiny desde la primera vez que entra hasta el final. (Aquí por si no se ha visto la animación.)
 		if (args[0] === '-activate' && toID(args[2]) === 'abilitylaverdad') ssbxLightForm(battle.getPokemon(args[1]));
 		if (args[0] === '-ability' && toID(args[2]) === 'panchitadahistrica') ssbxFuse(battle.getPokemon(args[1]));
+		// Color Match: el cuerpo de Dragapult es del color de su tipo hasta que sale del campo.
+		if (args[0] === '-start' && args[2] === 'typechange') {
+			const poke = battle.getPokemon(args[1]);
+			if (poke && (poke.ssbxTint || toID(battle.ssbxKwArgs?.from) === 'abilitycolormatch')) ssbxTint(poke, toID(args[3]));
+		}
+		if (args[0] === 'switch' || args[0] === 'drag') {
+			for (const poke of battle.getPokemon(args[1])?.side?.pokemon || []) if (poke.ssbxTint) ssbxTint(poke, '');
+		}
+		// Blood Wall: el Substitute que viene ahora es el muro.
+		if (args[0] === '-activate' && battle.ssbxKwArgs?.ssbxwall) {
+			const poke = battle.getPokemon(args[1]);
+			if (poke?.sprite) poke.sprite.ssbxWall = true;
+		}
 		// Tr.iple Ejecutor: con la potencia subida, el tajo es el grande.
 		if (args[0] === '-activate' && toID(args[2]) === 'movetripleejecutor') {
 			const poke = battle.getPokemon(args[1]);
@@ -39866,6 +39896,18 @@ export const SSBXFx = {
 		ssbxEnsureStyle();
 		ssbxFalinksHead(battle.scene, battle.ssbxState, falinks.user.sprite, pokemon.sprite);
 	},
+	/** Blood Wall: la imagen del muro, cómo sale del suelo y cómo revienta (ver PokemonSprite.animSub). */
+	wallSprite(front: boolean): any {
+		return { gen: 6, w: 134, h: 104, y: 6, url: front ? SSBX_BLOOD_WALL.front : SSBX_BLOOD_WALL.back, pixelated: false, isFrontSprite: front, cryurl: '' };
+	},
+	wallRise(scene: SSBXScene, poke: SSBXSprite) {
+		ssbxEnsureStyle();
+		ssbxWallRise(scene, poke);
+	},
+	wallBreak(scene: SSBXScene, poke: SSBXSprite, $wall: JQuery) {
+		ssbxEnsureStyle();
+		ssbxWallBreak(scene, poke, $wall);
+	},
 	/** Si hay un Pokémon con Ceteris Paribus activa en el campo. */
 	ceteris(battle: any) {
 		for (const side of battle.sides) {
@@ -39943,7 +39985,7 @@ export const SSBXFx = {
 		if (weather === 'iceage') add('snow');
 		if (weather === 'extremehumidity') add('swamp');
 		if (pseudo.includes('eclipseterrain')) add('eclipse');
-		if (pseudo.includes('darkterrain')) add('darkfog');
+		if (pseudo.includes('soulterrain')) add('darkfog');
 		if (pseudo.includes('downburstterrain')) add('gale');
 		if (pseudo.includes('purplevoid')) add('space');
 		const ringed = battle.ssbxState?.rings;
@@ -44771,4 +44813,320 @@ SSBX_ABILITY_FX['whitesnake'] = (scene, poke, foe, { args }) => {
 		scene.showEffect(SSBX_WHITE_AURA, { x: poke.x, y: poke.y, z: poke.behind(-5), scale: 0.6, opacity: 0.9, time: i * 130 },
 			{ scale: 2.2, opacity: 0, time: 480 + i * 130 }, 'decel');
 	}
+};
+
+// AdrielDX - Color Match: al empezar el turno, una ola del color del tipo recorre a Dragapult y le deja el cuerpo pintado.
+const SSBX_TINT_COLORS: { [type: string]: string } = { fighting: '#e0583f', dragon: '#7a63ff', fairy: '#ff9bdc', dark: '#5b4a45' };
+/** Le pone el sprite de ese color ('' = el suyo). Los sprites los elige Dex.getSpriteData con pokemon.ssbxTint. */
+function ssbxTint(poke: any, type: string) {
+	if (toID(poke.getSpeciesForme()) !== 'dragapult' || (poke.ssbxTint || '') === type) return;
+	poke.ssbxTint = type;
+	const sprite = poke.sprite;
+	const scene = sprite?.scene;
+	if (!scene || !sprite.$el) return;
+	const sp = Dex.getSpriteData(poke, sprite.isFrontSprite, { gen: scene.gen, mod: scene.mod });
+	if (sprite.oldsp) sprite.oldsp = sp;
+	else sprite.sp = sp;
+	const dress = () => { if (!poke.volatiles.transform) sprite.$el?.attr('src', sp.url); };
+	if (!scene.animating) return void dress();
+	const $el: JQuery = sprite.$el;
+	if (!type || !poke.isActive()) return void $el.queue((next: () => void) => { dress(); next(); });
+	// (La imagen, descargada antes de que toque.)
+	new Image().src = sp.url!;
+	ssbxEnsureStyle();
+	const color = SSBX_TINT_COLORS[type] || '#ffffff';
+	const wave = ssbxAura(color);
+	const PEAK = 330;
+	for (let i = 0; i < 2; i++) {
+		scene.showEffect(wave, { x: sprite.x, y: sprite.y, z: sprite.behind(-5), scale: 0.25, opacity: 0, time: i * 110 },
+			{ scale: 1.35, opacity: 0.95, time: PEAK + i * 110 }, 'accel', 'fade');
+	}
+	for (let i = 0; i < 12; i++) {
+		const a = i / 12 * 2 * Math.PI;
+		scene.showEffect(ssbxInk(color), { x: sprite.x, y: sprite.y, z: sprite.behind(-6), scale: 0.5, opacity: 0, time: PEAK - 40 },
+			{ x: sprite.x + Math.cos(a) * 85, y: sprite.y + Math.sin(a) * 62, scale: 0.2, opacity: 0.9, time: PEAK + 380 }, 'decel', 'fade');
+	}
+	sprite.delay(scene.timeOffset + PEAK - 60);
+	sprite.anim({ xscale: 1.12, yscale: 1.12, time: 90 }, 'swing');
+	$el.queue((next: () => void) => { dress(); next(); });
+	sprite.anim({ time: 200 }, 'swing');
+	scene.wait(PEAK + 300);
+}
+const ssbxInk = (color: string) => ssbxImg(SVG_HEAD + `viewBox="0 0 30 30"><circle cx="15" cy="15" r="11" fill="${color}"/>` +
+	'<circle cx="11" cy="10" r="3.4" fill="#fff" fill-opacity=".75"/></svg>', 30, 30);
+
+// Rebecca - Blood Wall: el muro de sangre de la carta, a base de manchas de color plano con remolinos donde se para cada golpe.
+const SSBX_WALL_COLORS = { ink: '#12030a', dark: '#96060f', red: '#e0141b', salmon: '#ff6a58', gold: '#ffd45e' };
+/** Polígono irregular (siempre el mismo con la misma semilla): remolinos y manchas. */
+function ssbxJag(cx: number, cy: number, rx: number, ry: number, n: number, rough: number, seed: number) {
+	const pts: string[] = [];
+	for (let i = 0; i < n; i++) {
+		const r = 1 + (Math.abs(Math.sin(seed * 12.9 + i * 78.2) * 43758.5) % 1 - 0.5) * rough;
+		const a = i / n * 2 * Math.PI + seed;
+		pts.push(`${(cx + Math.cos(a) * rx * r).toFixed(1)},${(cy + Math.sin(a) * ry * r).toFixed(1)}`);
+	}
+	return pts.join(' ');
+}
+/** Dónde se paran los golpes en el muro y de dónde viene cada uno: [x, y, radio, desde x, desde y]. */
+const SSBX_WALL_SWIRLS = [[104, 78, 50, 250, -30], [198, 112, 40, 345, 40], [134, 172, 46, 330, 190]];
+const ssbxPoly = (points: string, fill: string, extra = '') => `<polygon points="${points}" fill="${fill}" ${extra}/>`;
+const SSBX_BLOOD_WALL = (() => {
+	const { ink, dark, red, salmon, gold } = SSBX_WALL_COLORS;
+	// La sangre no se está quieta: cada pieza va y viene entre dos dibujos.
+	const alive = (points: string, fill: string, dur: number, extra = '') => {
+		const moved = points.split(' ').map((p, i) => {
+			const [x, y] = p.split(',').map(Number);
+			return y > 220 ? p : `${x + [3, -3, 2, -4][i % 4]},${y + [4, -3, -4, 3][i % 4]}`;
+		}).join(' ');
+		return `<polygon points="${points}" fill="${fill}" ${extra}><animate attributeName="points" dur="${dur}s" repeatCount="indefinite" values="${points};${moved};${points}"/></polygon>`;
+	};
+	const body = ssbxPoly('0,224 24,211 70,215 110,207 160,212 214,207 252,214 270,224 240,231 170,228 120,232 60,229 22,231', ink) +
+		ssbxPoly('8,224 30,214 70,218 200,212 250,217 262,224 170,226 120,229 60,227', dark) +
+		alive('12,228 30,200 16,170 42,150 32,112 60,98 52,60 88,54 104,18 146,28 180,6 212,34 246,38 240,80 264,106 246,140 266,174 250,204 262,228', red, 2.2, `stroke="${ink}" stroke-width="7" stroke-linejoin="round"`) +
+		alive('16,226 34,200 22,170 48,150 38,114 48,106 58,140 46,168 62,196 52,228', dark, 2.2) +
+		alive('240,44 234,82 257,106 240,140 259,174 244,204 255,226 206,228 218,196 202,170 222,140 206,108 224,78 214,48', dark, 2.2) +
+		alive('96,228 104,196 90,170 116,150 108,122 134,108 158,122 150,150 172,172 160,200 170,228', dark, 1.8) +
+		// Grietas de sombra
+		alive('58,228 68,190 56,164 74,140 66,116 84,132 80,160 94,186 82,228', ink, 1.9) +
+		alive('112,228 122,198 112,174 134,156 128,130 146,146 142,168 158,188 148,228', ink, 2.3) +
+		alive('178,228 190,198 176,176 192,152 180,124 188,96 200,126 208,150 198,174 212,200 200,228', ink, 2.1) +
+		alive('150,96 166,82 160,60 178,72 186,94 170,106', ink, 1.7) + alive('66,116 86,104 110,106 128,92 116,112 88,116', ink, 2.4) +
+		// Hilos que las cruzan
+		alive('62,170 80,160 78,168 66,180', red, 1.5) + alive('114,190 146,168 148,176 118,202', red, 1.9) + alive('184,150 206,160 204,168 182,158', red, 1.6) +
+		// Planos de luz
+		alive('64,66 96,62 112,28 142,38 126,70 134,84 104,96 78,92', salmon, 2) + alive('176,20 206,42 210,72 194,84 184,58 168,46', salmon, 1.8) +
+		alive('92,136 106,124 104,146 92,160', salmon, 1.6) + alive('158,116 172,118 170,142 160,134', salmon, 1.9) +
+		alive('214,110 232,120 226,136 216,132', salmon, 1.7) +
+		// El filo encendido de la carta
+		`<polyline points="210,38 239,45 233,80 257,107 239,140 259,174 243,203 252,224" fill="none" stroke="${gold}" stroke-width="5"/>` +
+		// Goterones
+		[[50, 108, 1.7, 0], [100, 98, 2.2, 0.9], [168, 104, 1.9, 1.4], [208, 84, 2.4, 0.4], [146, 60, 2.6, 1.8]].map(([x, y, dur, t]) => (
+			`<path d="M${x} ${y} q-8 17 0 23 q8 -6 0 -23Z" fill="${salmon}" stroke="${ink}" stroke-width="2"><animateTransform attributeName="transform" type="translate" values="0 0;0 88" keySplines=".5 0 1 .6" calcMode="spline" dur="${dur}s" begin="${t}s" repeatCount="indefinite"/>` +
+			`<animate attributeName="opacity" values="0;1;1;0" dur="${dur}s" begin="${t}s" repeatCount="indefinite"/></path>`
+		)).join('');
+	// (Los golpes le llegan por el lado del filo: el del rival va del revés.)
+	const svg = (flip: boolean) => ssbxImg(`${SVG_HEAD}viewBox="0 0 270 232"><g${flip ? ' transform="translate(270 0) scale(-1 1)"' : ''}>${body}</g></svg>`, 0, 0).url;
+	return { front: svg(true), back: svg(false) };
+})();
+/** Un golpe clavado en el muro: remolino de sangre, destello y el rayo que no pasa. */
+function ssbxWallHit([x, y, r, fx, fy]: number[], i: number) {
+	const { ink, dark, red, salmon, gold } = SSBX_WALL_COLORS;
+	const len = Math.hypot(fx - x, fy - y);
+	const [nx, ny] = [-(fy - y) / len * 24, (fx - x) / len * 24];
+	const star = [[-0.55, -0.1], [-0.2, -0.2], [-0.35, -0.6], [0.02, -0.28], [0.3, -0.5], [0.22, -0.05], [0.6, 0.15], [0.15, 0.2], [0.05, 0.55], [-0.12, 0.2]];
+	return `<g class="swirl" data-x="${x}" data-y="${y}">${ssbxPoly(ssbxJag(x, y, r, r * 0.9, 14, 0.2, i + 1), ink)}` +
+		ssbxPoly(ssbxJag(x, y, r * 0.9, r * 0.8, 13, 0.16, i + 2), red) + ssbxPoly(ssbxJag(x + 3, y + 3, r * 0.74, r * 0.66, 12, 0.18, i + 3), dark) +
+		ssbxPoly(ssbxJag(x, y, r * 0.62, r * 0.55, 11, 0.2, i + 4), red) + ssbxPoly(ssbxJag(x - 1, y - 2, r * 0.48, r * 0.42, 10, 0.25, i + 5), salmon) +
+		ssbxPoly(ssbxJag(x, y - 3, r * 0.36, r * 0.3, 9, 0.25, i + 6), gold) +
+		`<polyline points="${x - r * 0.78},${y} ${x - r * 0.62},${y - r * 0.42} ${x - r * 0.2},${y - r * 0.68} ${x + r * 0.34},${y - r * 0.6}" fill="none" stroke="${salmon}" stroke-width="5"/></g>` +
+		`<g class="ray"><linearGradient id="ssbxray${i}" gradientUnits="userSpaceOnUse" x1="${x}" y1="${y}" x2="${fx}" y2="${fy}"><stop offset=".2" stop-color="#fff"/>` +
+		'<stop offset=".6" stop-color="#ffae2e"/><stop offset="1" stop-color="#ff8a00" stop-opacity="0"/></linearGradient>' +
+		ssbxPoly(`${x - nx * 0.12},${y - ny * 0.12} ${x + nx * 0.12},${y + ny * 0.12} ${fx + nx},${fy + ny} ${fx - nx},${fy - ny}`, `url(#ssbxray${i})`) +
+		`${ssbxPoly(star.map(([a, b]) => `${x + a * r * 0.8},${y + b * r * 0.8}`).join(' '), '#fff')}</g>`;
+}
+const SSBX_BLOOD_BITS = [1, 2, 3].map(i => ssbxImg(SVG_HEAD + 'viewBox="0 0 40 40">' +
+	`<polygon points="${ssbxJag(20, 20, 17, 13, 9, 0.5, i)}" fill="${SSBX_WALL_COLORS.ink}"/><polygon points="${ssbxJag(20, 20, 13, 9.5, 9, 0.5, i)}" fill="${SSBX_WALL_COLORS.red}"/>` +
+	`<polygon points="${ssbxJag(16, 16, 5, 3.5, 6, 0.4, i)}" fill="${SSBX_WALL_COLORS.salmon}"/></svg>`, 40, 40));
+/** Sangre que sale despedida del Pokémon o del muro. */
+function ssbxBloodSpray(scene: SSBXScene, poke: SSBXSprite, t: number, n: number, reach: number, y = 0) {
+	for (let i = 0; i < n; i++) {
+		const a = -Math.PI * (0.08 + 0.84 * (i + Math.random() * 0.6) / n);
+		const far = reach * ssbxRand(0.5, 1.1);
+		// (Cada gota a su tiempo y desde su sitio: si no, salen en fila.)
+		const at = t + i * 37 % 110;
+		scene.showEffect(SSBX_BLOOD_BITS[i % 3], { x: poke.x + ssbxRand(-14, 14), y: poke.y + y + ssbxRand(-22, 12), z: poke.behind(-8), scale: 0.5, opacity: 1, time: at },
+			{ x: poke.x + Math.cos(a) * far, y: poke.y - 45, scale: ssbxRand(0.18, 0.32), opacity: 1, time: at + 380 + i % 4 * 60 },
+			'ballistic', 'fade', { animation: `ssbx-spin ${0.6 + i % 3 * 0.2}s linear infinite` });
+	}
+}
+function ssbxWallRise(scene: SSBXScene, poke: SSBXSprite) {
+	const RISE = 430;
+	const $wall = poke.$sub!;
+	const sp = poke.subsp!;
+	scene.backgroundEffect('linear-gradient(#2a0f4a, #6d1230 70%, #14020a)', RISE + 900, 0.65);
+	ssbxBloodSpray(scene, poke, 0, 12, 95);
+	const at = (yscale: number, opacity = 1) => {
+		// (Crece desde el suelo: el borde de abajo no se mueve.)
+		const full = scene.pos({ x: poke.x, y: poke.y, z: poke.z, opacity }, sp) as any;
+		return { ...full, top: full.top + full.height * (1 - yscale), height: full.height * yscale };
+	};
+	$wall.css(at(0.04, 0));
+	if (scene.timeOffset) $wall.delay(scene.timeOffset);
+	$wall.delay(RISE).animate(at(1.22), 230).animate(at(0.9), 120).animate(at(1.04), 100).animate(at(1), 90);
+	ssbxBloodSpray(scene, poke, RISE + 60, 14, 130, -20);
+	scene.wait(RISE + 500);
+	scene.waitFor($wall);
+}
+function ssbxWallBreak(scene: SSBXScene, poke: SSBXSprite, $wall: JQuery) {
+	const spot = scene.pos({ x: poke.x, y: poke.y, z: poke.z }, poke.subsp!) as any;
+	const at = ssbxWallHits(scene, poke) - 380;
+	$wall.stop(true, false).css(spot).delay(scene.timeOffset + at).animate({ left: spot.left - 5 }, 45).animate({ left: spot.left + 5 }, 45)
+		.animate({ top: spot.top + spot.height * 0.72, height: spot.height * 0.28, left: spot.left - spot.width * 0.09, width: spot.width * 1.18, opacity: 0 }, 260);
+	$wall.queue(() => { $wall.remove(); });
+	ssbxBloodSpray(scene, poke, at + 90, 20, 170);
+	ssbxBloodSpray(scene, poke, at + 130, 10, 90, 30);
+}
+// Un golpe contra el muro: tres rayos que se clavan en la sangre y no pasan, como en la carta.
+SSBX_MOVE_FX['substitute'] = (scene, poke, foe, { kwArgs }) => {
+	if (kwArgs.damage && (poke as any).ssbxWall && poke.subsp) ssbxWallHits(scene, poke);
+};
+function ssbxWallHits(scene: SSBXScene, poke: SSBXSprite) {
+	const LIFE = 640;
+	const spot = scene.pos({ x: poke.x, y: poke.y, z: poke.z }, poke.subsp!) as any;
+	const speed = scene.acceleration || 1;
+	const flip = poke.isFrontSprite ? ' transform="translate(270 0) scale(-1 1)"' : '';
+	const $hits = $('<div></div>').css({ position: 'absolute', left: spot.left, top: spot.top, width: spot.width, height: spot.height }).html(
+		`<svg width="100%" height="100%" viewBox="0 0 270 232" style="display:block;overflow:visible"><g${flip}>${SSBX_WALL_SWIRLS.map((hit, i) => `<g class="hit" opacity="0">${ssbxWallHit(hit, i)}</g>`).join('')}</g></svg>`);
+	scene.$fx.append($hits);
+	const draw = (now: number) => {
+		$hits.find('.hit').each((i, hit) => {
+			const t = now - i * 90;
+			hit.setAttribute('opacity', String(t <= 0 ? 0 : Math.max(0, Math.min(1, (LIFE - 180 - now) / 120 + 1))));
+			// El remolino se abre de golpe (se pasa un poco) y el rayo se apaga antes que él.
+			const k = Math.max(0.01, t < 90 ? t / 90 * 1.18 : 1.18 - Math.min(1, (t - 90) / 80) * 0.18);
+			const [x, y] = SSBX_WALL_SWIRLS[i];
+			hit.children[0].setAttribute('transform', `translate(${x * (1 - k)} ${y * (1 - k)}) scale(${k})`);
+			hit.children[1].setAttribute('opacity', String(Math.max(0, Math.min(1, (330 - t) / 110))));
+		});
+	};
+	$hits.delay(scene.timeOffset / speed).animate({ textIndent: LIFE }, { duration: LIFE / speed, easing: 'linear', step: draw });
+	$hits.queue(() => { $hits.remove(); });
+	ssbxBloodSpray(scene, poke, 90, 9, 105, 10);
+	scene.wait(LIFE - 120);
+	return LIFE;
+}
+
+// Claude - Tienes Toda la Razón: Stunfisk se lo piensa, le da la razón al rival con todos los honores... y la RAZÓN le cae encima.
+const SSBX_CLAUDE = { clay: '#d97757', cream: '#faf5ec', ink: '#3b2a22', gold: '#ffd24a' };
+/** El asterisco que gira mientras piensa. */
+const SSBX_CLAUDE_STAR = (() => {
+	let rays = '';
+	for (let i = 0; i < 11; i++) {
+		const r = 40 + [0, 5, -3, 6, 2, -4, 5, -1, 4, -3, 3][i];
+		rays += `<path d="M50 50 L${(50 + r * Math.cos(i / 11 * 6.283)).toFixed(1)} ${(50 + r * Math.sin(i / 11 * 6.283)).toFixed(1)}"/>`;
+	}
+	return ssbxImg(SVG_HEAD + `viewBox="0 0 100 100"><g stroke="${SSBX_CLAUDE.clay}" stroke-width="10" stroke-linecap="round">${rays}</g></svg>`, 60, 60);
+})();
+const SSBX_HALO = ssbxImg(SVG_HEAD + 'viewBox="0 0 120 44"><ellipse cx="60" cy="22" rx="50" ry="14" fill="none" stroke="#fff3b8" stroke-width="13" stroke-opacity=".5"/>' +
+	'<ellipse cx="60" cy="22" rx="50" ry="14" fill="none" stroke="#ffd24a" stroke-width="6"/></svg>', 92, 34);
+const SSBX_CONFETTI = ['#d97757', '#ffd24a', '#7ec8ff', '#9be27a', '#ff9bdc'].map(color =>
+	ssbxImg(SVG_HEAD + `viewBox="0 0 20 20"><rect x="4" y="2" width="11" height="16" rx="2" fill="${color}"/><rect x="4" y="2" width="5" height="16" fill="#fff" fill-opacity=".35"/></svg>`, 16, 16));
+/** Bocadillo con el texto que se va escribiendo. (`at`: el pico; se queda dentro de la pantalla.) */
+function ssbxBubble(scene: SSBXScene, at: { x: number, y: number }, width: number, html: string, t0: number, t1: number) {
+	const speed = scene.acceleration || 1;
+	const left = Math.max(6, Math.min(634 - width, at.x - width / 2));
+	const top = Math.max(8, at.y - 62);
+	const $bubble = $(`<div class="ssbx-razon-bubble" style="left:${left}px;top:${top}px;width:${width}px"><b style="left:${Math.max(16, Math.min(width - 30, at.x - left - 8))}px"></b><p>${html}</p></div>`);
+	scene.$fx.append($bubble);
+	$bubble.css({ opacity: 0, marginTop: 12 }).delay((scene.timeOffset + t0) / speed).animate({ opacity: 1, marginTop: 0 }, 130 / speed)
+		.delay(Math.max(0, t1 - t0 - 260) / speed).animate({ opacity: 0, marginTop: -10 }, 130 / speed);
+	$bubble.queue(() => { $bubble.remove(); });
+	return $bubble;
+}
+/** Escribe el texto letra a letra entre t0 y t1. */
+function ssbxTypeIn(scene: SSBXScene, $bubble: JQuery, text: string, t0: number, t1: number) {
+	const speed = scene.acceleration || 1;
+	const $text = $bubble.find('span');
+	$text.delay((scene.timeOffset + t0) / speed).animate({ textIndent: 1 }, { duration: (t1 - t0) / speed, easing: 'linear', step: now => {
+		$text.css('text-indent', 0).text(text.slice(0, Math.ceil(text.length * now)));
+	} });
+}
+BattleMoveAnims['tienestodalarazn'] = {
+	anim(scene, [attacker, defender]) {
+		ssbxEnsureStyle();
+		const speed = scene.acceleration || 1;
+		const box = (sprite: any) => {
+			const b = scene.pos({ x: sprite.x, y: sprite.y, z: sprite.z }, sprite.sp) as any;
+			return { x: b.left + b.width / 2, top: b.top, y: b.top + b.height / 2, foot: b.top + b.height, w: b.width, h: b.height };
+		};
+		const me = box(attacker);
+		const foe = box(defender);
+		const near = !(attacker as any).isFrontSprite;
+		// (El sprite de Stunfisk es muy plano: el bocadillo sale de encima de él.)
+		const mouth = { x: me.x + (near ? 20 : -12), y: me.top - 4 };
+		const THINK = 620;
+		const SAY = 760;
+		const GLORY = THINK + SAY - 180;
+		const DROP = GLORY + 900;
+		const CRUSH = DROP + 260;
+		const END = CRUSH + 900;
+
+		// 1. Se lo piensa.
+		scene.backgroundEffect('#1c1613', THINK + 200, 0.55);
+		ssbxBubble(scene, mouth, 138, `<img alt="" class="spin" src="${SSBX_CLAUDE_STAR.url}" />Pensando<i>.</i><i>.</i><i>.</i>`, 0, THINK);
+		attacker.anim({ y: attacker.y + 4, time: 200 }, 'swing').anim({ time: 200 }, 'swing');
+		// 2. Lo dice con toda su energía.
+		const $say = ssbxBubble(scene, mouth, 214, '<span></span>', THINK - 60, DROP + 60);
+		ssbxTypeIn(scene, $say, '¡Tienes toda la razón!', THINK, THINK + SAY - 260);
+		attacker.delay(THINK - 400).anim({ y: attacker.y + 26, yscale: 1.12, time: 170 }, 'decel').anim({ time: 170 }, 'accel');
+		for (let i = 0; i < 3; i++) {
+			scene.showEffect('electroball', { x: attacker.x, y: attacker.y, z: attacker.z, scale: 0.2, opacity: 0.7, time: THINK + i * 130 },
+				{ x: defender.x, y: defender.y, z: defender.z, scale: 1.3, opacity: 0, time: THINK + 520 + i * 130 }, 'linear');
+		}
+		// 3. El cielo se abre: el rival recibe halo, focos y confeti.
+		scene.backgroundEffect('linear-gradient(#6a4b12, #ffdf86 55%, #b98a2c)', DROP - GLORY + 160, 0.75, GLORY);
+		const rays = [-34, -17, 0, 17, 34].map(a => `<polygon points="${foe.x - 7},-20 ${foe.x + 7},-20 ${foe.x + a * 2.4 + 26},${foe.foot + 12} ${foe.x + a * 2.4 - 26},${foe.foot + 12}" fill="url(#ssbxgod)"/>`).join('');
+		const $glory = $('<div style="position:absolute;left:0;top:0;width:640px;height:360px"><svg width="640" height="360" viewBox="0 0 640 360" style="display:block"><defs>' +
+			'<linearGradient id="ssbxgod" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffbe0" stop-opacity=".85"/><stop offset="1" stop-color="#ffe79a" stop-opacity="0"/></linearGradient></defs>' +
+			`${rays}</svg></div>`);
+		scene.$fx.append($glory);
+		$glory.css('opacity', 0).delay((scene.timeOffset + GLORY) / speed).animate({ opacity: 1 }, 220 / speed)
+			.delay((DROP - GLORY - 300) / speed).animate({ opacity: 0 }, 200 / speed);
+		$glory.queue(() => { $glory.remove(); });
+		const over = { x: defender.x, y: defender.y + foe.h * 0.5 + 6, z: defender.z };
+		scene.showEffect(SSBX_HALO, { ...over, y: over.y + 70, scale: 0.7, opacity: 0, time: GLORY + 60 }, { ...over, scale: 1, opacity: 1, time: DROP - 60 }, 'decel', 'explode');
+		for (let i = 0; i < 26; i++) {
+			const x = defender.x + ssbxRand(-105, 105);
+			scene.showEffect(SSBX_CONFETTI[i % 5], { x, y: defender.y + 130, z: defender.z, scale: 0.9, opacity: 0, time: GLORY + i * 26 },
+				{ x: x + ssbxRand(-30, 30), y: defender.y - 50, opacity: 1, time: GLORY + 620 + i * 26 }, 'linear', 'fade',
+				{ animation: `ssbx-spin ${(0.5 + i % 4 * 0.15).toFixed(2)}s linear infinite` });
+		}
+		// (Está encantado: da saltitos.)
+		defender.delay(GLORY + 100);
+		for (let i = 0; i < 3; i++) defender.anim({ y: defender.y + 20, time: 120 }, 'decel').anim({ time: 120 }, 'accel');
+		// 4. Y la RAZÓN, en letras de oro macizo, le cae encima.
+		const big = near ? 150 : 176;
+		const high = big * 0.36;
+		const land = foe.foot - high - (near ? 2 : 4);
+		const $word = $(`<div class="ssbx-razon-word" style="left:${foe.x - big / 2}px;top:${-high - 60}px;width:${big}px;height:${high}px;font-size:${high * 1.02}px;line-height:${high}px"><u></u><em>RAZÓN</em></div>`);
+		scene.$fx.append($word);
+		$word.delay((scene.timeOffset + DROP) / speed).animate({ top: land }, (CRUSH - DROP) / speed, 'quadDown')
+			.animate({ top: land - 12 }, 70 / speed).animate({ top: land }, 70 / speed)
+			.delay(430 / speed).animate({ opacity: 0, top: land - 26 }, 240 / speed);
+		$word.queue(() => { $word.remove(); });
+		scene.backgroundEffect('#ffffff', 170, 0.85, CRUSH);
+		scene.backgroundEffect('#1a2b6b', 620, 0.55, CRUSH + 120);
+		const pause = CRUSH - (GLORY + 100 + 720);
+		defender.delay(Math.max(0, pause)).anim({ y: defender.y - foe.h * 0.2, xscale: 1.3, yscale: 0.3, time: 60 }, 'linear');
+		defender.delay(480).anim({ y: defender.y + 8, xscale: 0.92, yscale: 1.12, time: 170 }, 'swing').anim({ time: 150 }, 'swing');
+		for (let i = 0; i < 12; i++) {
+			const a = i / 12 * 2 * Math.PI;
+			scene.showEffect(i % 2 ? 'lightning' : 'electroball', { x: defender.x, y: defender.y - 10, z: defender.behind(-6), scale: 0.3, opacity: 1, time: CRUSH },
+				{ x: defender.x + Math.cos(a) * 130, y: defender.y + Math.sin(a) * 80, scale: i % 2 ? 0.45 : 0.15, opacity: 0, time: CRUSH + 430 }, 'decel');
+		}
+		// El suelo tiembla.
+		(scene as any).$bg?.delay((scene.timeOffset + CRUSH) / speed).animate({ marginTop: 7 }, 45 / speed).animate({ marginTop: -6 }, 60 / speed)
+			.animate({ marginTop: 4 }, 60 / speed).animate({ marginTop: 0 }, 60 / speed);
+		// 5. Y tan amable como siempre.
+		ssbxBubble(scene, mouth, 256, '¿Te ayudo con algo más? <q>:)</q>', CRUSH + 330, END + 420);
+		scene.wait(END);
+	},
+};
+// Lo que corrige de su lado del campo, como en la revisión de un código.
+SSBX_MOVE_FX['tienestodalarazn'] = (scene, poke, foe, { kwArgs }) => {
+	if (toID(kwArgs.ssbxmsg) !== 'razon') return;
+	const speed = scene.acceleration || 1;
+	const spot = scene.pos({ x: poke.x, y: poke.y, z: poke.z }, poke.sp) as any;
+	const names = String(kwArgs.ssbxeffect || '').split(',').map(name => name.trim()).filter(Boolean);
+	const HOLD = 520 + names.length * 170;
+	const height = 20 * (names.length + 1) + 14;
+	const $diff = $('<ul class="ssbx-razon-diff"></ul>').append(names.map(name => $('<li class="fuera"></li>').text(`- ${name}`)), $('<li class="dentro">+ campo limpio</li>'))
+		.css({ left: Math.max(6, Math.min(464, spot.left + spot.width / 2 - 85)), top: Math.max(6, spot.top - height + 6), opacity: 0 });
+	scene.$fx.append($diff);
+	$diff.children().css('opacity', 0).each((i, li) => {
+		$(li).delay((scene.timeOffset + 120 + i * 150) / speed).animate({ opacity: 1 }, 100 / speed);
+	});
+	$diff.delay(scene.timeOffset / speed).animate({ opacity: 1 }, 120 / speed).delay((HOLD + 350) / speed).animate({ opacity: 0 }, 180 / speed);
+	$diff.queue(() => { $diff.remove(); });
+	scene.wait(HOLD + 250);
 };

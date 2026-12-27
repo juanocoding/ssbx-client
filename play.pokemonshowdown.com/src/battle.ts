@@ -1603,7 +1603,7 @@ export class Battle {
 			callerMoveForPressure = fromeffect as Dex.Move;
 		}
 		if (!fromeffect.id || callerMoveForPressure || fromeffect.id === 'pursuit' ||
-			(this.ssbx && fromeffect.id === 'drivecheck')) {
+			(this.ssbx && (fromeffect.id === 'drivecheck' || fromeffect.id === 'ssbxselfdestruct'))) {
 			let moveName = move.name;
 			if (!callerMoveForPressure) {
 				const previousLine = this.stepQueue[this.currentStep - 1];
