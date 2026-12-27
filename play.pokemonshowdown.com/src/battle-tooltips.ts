@@ -2233,7 +2233,7 @@ export class BattleTooltips {
 				} else {
 					factor = 0;
 				}
-			} else if (move.id === 'freezedry' && targetType === 'Water') {
+			} else if ((move.id === 'freezedry' && targetType === 'Water') || (move.id === 'flood' as ID && targetType === 'Grass')) {
 				factor *= 2;
 			} else {
 				factor *= [1, 2, 0.5, 0][tType.damageTaken?.[attackType] || 0] ?? 1;
