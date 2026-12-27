@@ -1824,6 +1824,8 @@ export class Battle {
 			}
 		}
 		if (kwArgs.then) this.waitForAnimations = false;
+		// SSB X: con Enotomy, lo que sale entre cabeza y cabeza no frena a la siguiente.
+		if (this.ssbx && this.ssbxState?.squad && ['-boost', '-supereffective', '-resisted', '-crit'].includes(args[0])) kwArgs.simult = '.';
 		if (kwArgs.simult) this.waitForAnimations = 'simult';
 
 		const CONSUMED = ['eaten', 'popped', 'consumed', 'held up'];

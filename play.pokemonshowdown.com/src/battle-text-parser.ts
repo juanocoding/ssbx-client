@@ -114,6 +114,12 @@ const SSBX_ACTIVATE_TEXT: { [id: string]: string } = {
 	yugular: "{POKEMON}'s blood ran cold! Its Attack doubled!",
 	ceteris: "All other things being equal... {POKEMON} suppressed stat changes, terrains, rooms and screens!",
 	ceterisend: "The balance was broken! Stat changes, terrains, rooms and screens work again!",
+	whitesnake: "{POKEMON} erased every effect of {MOVE}! Only the damage remains!",
+	seal: "{POKEMON}'s broken seal gave way! Its true power was unbound!",
+	mirror: "The rings chose {EFFECT}... and copied {MOVE}!",
+	mirrorshot: "The rings chose {EFFECT}... but it has no custom move! The portal will fire a {MOVE}-type attack!",
+	wet: "{POKEMON} is soaking wet! Electric moves will hurt it more!",
+	wetend: "{POKEMON} dried off!",
 	snowball: "{POKEMON} keeps growing like a snowball! All of its stats rose!",
 };
 /** SSB X: textos de habilidades custom que no son "-activate" (al entrar, al acabar). */

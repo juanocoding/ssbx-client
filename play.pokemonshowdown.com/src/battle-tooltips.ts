@@ -2247,6 +2247,25 @@ export class BattleTooltips {
 		}
 		// SSB X: Volcanic Power: el Agua le resulta poco eficaz (x0.5 como mucho)
 		if (attackType === 'Water' && target.volatiles['ssbxvolcanic'] && !inverse) factor = Math.min(factor, 0.5);
+		// SSB X: Panchitada Histórica: además, lo que resisten e ignoran Planta y Acero
+		if (this.battle.ssbx && !inverse && toID(target.effectiveAbility()) === 'panchitadahistrica') {
+			for (const extra of ['grass', 'steel']) {
+				const taken = this.battle.dex.types.get(extra).damageTaken?.[attackType];
+				if (taken === 2) factor *= 0.5;
+			}
+			if (attackType === 'Poison' && category !== 'Status') otherFactor = 0;
+		}
+		// SSB X: Wet (Flood): x1.5 de Eléctrico; los de tipo Tierra lo resisten en vez de ser inmunes
+		if (attackType === 'Electric' && target.volatiles['ssbxwet']) {
+			if (targetTypes.includes('Ground')) {
+				factor = 0.5;
+				for (const t of targetTypes) {
+					if (t !== 'Ground') factor *= [1, 2, 0.5, 0][this.battle.dex.types.get(t).damageTaken?.[attackType] || 0] ?? 1;
+				}
+			} else {
+				factor *= 1.5;
+			}
+		}
 
 		// Air Balloon etc. Levitate is already handled but there are a few that aren't
 		if (category !== 'Status' && attackType === 'Ground' && factor && !target.isGrounded()) otherFactor = 0;

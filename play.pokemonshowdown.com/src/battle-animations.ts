@@ -1111,7 +1111,18 @@ export class BattleScene implements BattleSceneStub {
 		}
 		return min === 1 ? TL`(${min} turn)` : TL`(${min} turns)`;
 	}
+	/** SSB X: Ceteris Paribus deja esto sin efecto (sale tachado, como el clima con Air Lock). */
+	ssbxCrossed(id: string) {
+		if (!this.battle.ssbx || !SSBXFx.ceteris(this.battle)) return false;
+		return ![
+			'purplevoid', 'stealthrock', 'spikes', 'toxicspikes', 'stickyweb', 'gmaxsteelsurge', 'burningrocks', 'electricrocks',
+		].includes(toID(id));
+	}
 	pseudoWeatherLeft(pWeather: WeatherState) {
+		const text = this.pseudoWeatherText(pWeather);
+		return this.ssbxCrossed(pWeather[0]) ? `<br /><s>${text.slice(6)}</s>` : text;
+	}
+	pseudoWeatherText(pWeather: WeatherState) {
 		let buf = `<br />${TL(Dex.moves.get(pWeather[0]))}`;
 		if (!pWeather[1] && pWeather[2]) {
 			pWeather[1] = pWeather[2];
@@ -1127,6 +1138,10 @@ export class BattleScene implements BattleSceneStub {
 		return buf; // weather not found
 	}
 	sideConditionLeft(cond: Side['sideConditions'][string], isFoe: boolean, all?: boolean) {
+		const text = this.sideConditionText(cond, isFoe, all);
+		return text && this.ssbxCrossed(cond[0]) ? `<br /><s>${text.slice(6)}</s>` : text;
+	}
+	sideConditionText(cond: Side['sideConditions'][string], isFoe: boolean, all?: boolean) {
 		if (!cond[2] && !cond[3] && !all) return '';
 		const condition = TL(Dex.moves.get(cond[0]));
 		const foeCondition = TL`Foe's ${condition}`;
@@ -1626,7 +1641,8 @@ export class BattleScene implements BattleSceneStub {
 		}, 1000, 'swing');
 		this.wait(this.acceleration < 2 ? 350 : 250);
 		pokemon.sprite.updateStatbar(pokemon);
-		if (this.acceleration < 3) this.waitFor($effect);
+		// (SSB X: entre cabeza y cabeza de Falinks no se espera a que se borre el aviso.)
+		if (this.acceleration < 3 && !this.battle.ssbxState?.squad) this.waitFor($effect);
 	}
 	abilityActivateAnim(pokemon: Pokemon, result: string) {
 		if (!this.animating) return;
@@ -1645,7 +1661,8 @@ export class BattleScene implements BattleSceneStub {
 		}, 400, 'swing');
 		this.wait(100);
 		pokemon.sprite.updateStatbar(pokemon);
-		if (this.acceleration < 3) this.waitFor($effect);
+		// (SSB X: entre cabeza y cabeza de Falinks no se espera a que se borre el aviso.)
+		if (this.acceleration < 3 && !this.battle.ssbxState?.squad) this.waitFor($effect);
 	}
 	damageAnim(pokemon: Pokemon, damage: number | string) {
 		if (!this.animating) return;
@@ -2012,6 +2029,7 @@ export class PokemonSprite extends Sprite {
 		papacaliente: ['Hot Potato', 'bad'], // SSB X
 		soullink: ['Soul Linked', 'bad'], // SSB X
 		ssbxvolcanic: ['Resists Water', 'good'], // SSB X
+		ssbxwet: ['Wet', 'bad'], // SSB X
 		ssbxejecutor: ['Tr.iple Ejecutor: 150', 'good'], // SSB X
 		ssbxsituation: null, // SSB X: The Situation (updateStatbar pone el multiplicador)
 		ssbxsouls: ['Soul Drain', 'bad'], // SSB X
