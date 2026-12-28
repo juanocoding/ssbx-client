@@ -39860,7 +39860,7 @@ export const SSBXFx = {
 			const poke = battle.getPokemon(args[1]);
 			if (poke?.sprite && battle.scene?.animating && battle.scene.$fx) ssbxGlacialToll(battle.scene, poke.sprite);
 		}
-		// Lavos Shell: Landorus sigue con la habilidad al transformarse. En el banquillo, el servidor dice en qué queda.
+		// Lavos Shell: Landorus sigue con la habilidad al transformarse. (Los replays del 28-12 lo transformaban en el banquillo.)
 		if (args[0] === '-activate' && toID(args[2]) === 'abilitylavosshell') {
 			const poke = battle.getPokemon(args[1]);
 			const details = battle.ssbxKwArgs?.ssbxdetails;
@@ -39870,6 +39870,10 @@ export const SSBXFx = {
 				poke.details = details;
 				poke.searchid = `${poke.ident}|${details}`;
 				poke.ability = poke.baseAbility = 'Lavos Core';
+				if (poke.sprite?.$el) {
+					poke.sprite.sp = Dex.getSpriteData(poke, poke.side.isFar, { gen: battle.scene.gen, mod: battle.scene.mod });
+					poke.sprite.$el.attr('src', poke.sprite.sp.url);
+				}
 				battle.scene?.updateSidebar(poke.side);
 			}
 		}
@@ -45676,7 +45680,7 @@ function ssbxLavosSpikes(scene: SSBXScene, foes: SSBXSprite[]) {
 }
 const SSBX_LAVOS_BOOM = 3350;
 /** Turno 15: tiembla todo, el caparazón sale de la tierra, se abre y llueven lanzas de luz. */
-function ssbxLavosErupts(scene: SSBXScene, poke: SSBXSprite | null) {
+function ssbxLavosErupts(scene: SSBXScene, poke: SSBXSprite) {
 	const RISE = 750;
 	const OPEN = 1750;
 	const RAIN = 2050;
@@ -45755,16 +45759,20 @@ function ssbxLavosErupts(scene: SSBXScene, poke: SSBXSprite | null) {
 			p.sprite.anim({ time: 90 });
 		}
 	}
-	poke?.delay(BOOM - 900 - 260).anim({ y: poke.y + 30, time: 200 }, 'decel').anim({ y: poke.y + 34, opacity: 0, time: 60 }, 'linear');
-	scene.wait(poke ? BOOM : LIFE - 120);
+	poke.delay(BOOM - 900 - 260).anim({ y: poke.y + 30, time: 200 }, 'decel').anim({ y: poke.y + 34, opacity: 0, time: 60 }, 'linear');
+	scene.wait(BOOM);
 }
 SSBX_ABILITY_FX['lavosshell'] = (scene, poke, foe, { args, kwArgs, pokemon }) => {
 	if (!scene.animating) return;
 	if (args[0] === '-ability') {
 		const foes = (pokemon.side?.foe?.active || []).filter((p: any) => p?.sprite && !p.fainted).map((p: any) => p.sprite);
 		if (foes.length) ssbxLavosSpikes(scene, foes);
-	} else if (toID(kwArgs.ssbxmsg) === 'lavos') {
-		ssbxLavosErupts(scene, pokemon.isActive() ? poke : null);
+	} else if (!pokemon.isActive()) {
+		// Está en el banquillo: solo tiembla el suelo. Sale cuando entra Landorus.
+		ssbxQuake(scene, 0, 900, 4);
+		scene.wait(700);
+	} else {
+		ssbxLavosErupts(scene, poke);
 	}
 };
 /** Landorus sale transformado de entre la luz, con la energía del núcleo alrededor. */
