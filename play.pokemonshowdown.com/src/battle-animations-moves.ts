@@ -45639,20 +45639,18 @@ function ssbxQuake(scene: SSBXScene, at: number, time: number, amount: number) {
 	for (let t = 0; t < time; t += 60) $bg?.animate({ marginTop: (t / 60) % 2 ? amount : -amount }, 60 / speed);
 	$bg?.animate({ marginTop: 0 }, 60 / speed);
 }
-/** Las púas que asoman bajo los rivales al entrar (el Intimidate). */
-function ssbxLavosSpikes(scene: SSBXScene, foes: SSBXSprite[]) {
+/** Las púas del caparazón, que asoman a los pies de Landorus al entrar. */
+function ssbxLavosSpikes(scene: SSBXScene, poke: SSBXSprite) {
 	const LIFE = 1350;
 	const spikes: { x: number, y: number, a: number, len: number, w: number, at: number }[] = [];
-	for (const foe of foes) {
-		const b = ssbxBox(scene, foe);
-		const size = (foe as any).isFrontSprite ? 1 : 1.35;
-		for (let i = 0; i < 9; i++) {
-			const k = i / 8 * 2 - 1;
-			spikes.push({
-				x: b.x + k * 66 * size, y: b.foot - 2 + (1 - k * k) * 11 * size, a: -Math.PI / 2 + k * 0.62,
-				len: (62 - Math.abs(k) * 22 + (i % 2 ? 0 : 12)) * size, w: 9 * size, at: 260 + Math.abs(i - 4) * 45,
-			});
-		}
+	const b = ssbxBox(scene, poke);
+	const size = (poke as any).isFrontSprite ? 1 : 1.35;
+	for (let i = 0; i < 9; i++) {
+		const k = i / 8 * 2 - 1;
+		spikes.push({
+			x: b.x + k * 66 * size, y: b.foot - 2 + (1 - k * k) * 11 * size, a: -Math.PI / 2 + k * 0.62,
+			len: (62 - Math.abs(k) * 22 + (i % 2 ? 0 : 12)) * size, w: 9 * size, at: 260 + Math.abs(i - 4) * 45,
+		});
 	}
 	const $all = ssbxCanvas('<g class="dust"></g><g class="spikes"></g>');
 	const [dust, spines] = $all.find('g').toArray();
@@ -45672,10 +45670,9 @@ function ssbxLavosSpikes(scene: SSBXScene, foes: SSBXSprite[]) {
 		spines.innerHTML = out;
 		dust.innerHTML = smoke;
 	});
-	for (const foe of foes) {
-		foe.delay(300).anim({ y: foe.y + 13, time: 90 }, 'decel').anim({ time: 120 }, 'accel');
-		ssbxShake(foe, 0, 6);
-	}
+	// (Detrás de él, para que se le vea entre las púas.)
+	(scene as any).$bgEffect.append($all);
+	poke.delay(300).anim({ y: poke.y + 13, time: 90 }, 'decel').anim({ time: 120 }, 'accel');
 	scene.wait(LIFE - 200);
 }
 const SSBX_LAVOS_BOOM = 3350;
@@ -45765,8 +45762,7 @@ function ssbxLavosErupts(scene: SSBXScene, poke: SSBXSprite) {
 SSBX_ABILITY_FX['lavosshell'] = (scene, poke, foe, { args, kwArgs, pokemon }) => {
 	if (!scene.animating) return;
 	if (args[0] === '-ability') {
-		const foes = (pokemon.side?.foe?.active || []).filter((p: any) => p?.sprite && !p.fainted).map((p: any) => p.sprite);
-		if (foes.length) ssbxLavosSpikes(scene, foes);
+		ssbxLavosSpikes(scene, poke);
 	} else if (!pokemon.isActive()) {
 		// Está en el banquillo: solo tiembla el suelo. Sale cuando entra Landorus.
 		ssbxQuake(scene, 0, 900, 4);
