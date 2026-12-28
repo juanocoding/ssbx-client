@@ -1152,7 +1152,9 @@ class BattlePokemonSearch extends BattleTypedSearch<'pokemon'> {
 		const format = this.format;
 		if (!format) return this.getDefaultResults();
 		if (this.formatType === 'ssbx') {
-			const ids = ssbxUnique(this.ssbxSets(true).map(s => toID(s.species)));
+			// (Los que no se pueden usar en esta tier no salen; si se buscan, salen como ilegales.)
+			const banned: ID[] = BattleTeambuilderTable['gen9ssbx']?.banned?.[format] || [];
+			const ids = ssbxUnique(this.ssbxSets(true).map(s => toID(s.species))).filter(id => !banned.includes(id));
 			return [['header', "Sets de La cocina del SSB"], ...ids.map(id => ['pokemon', id] as SearchRow)];
 		}
 		const isVGCOrBS = format.startsWith('battlespot') || format.startsWith('bss') ||

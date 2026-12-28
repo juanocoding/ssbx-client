@@ -6,7 +6,8 @@
  * - handle(): /replay/<id> enseña la replay con el reproductor de este mismo cliente (animaciones de SSB X).
  *
  * Se guardan en SSBX_REPLAYS_DIR o ../../private/replays (fuera de los repos), una por fichero JSON.
- * Las de combates privados llevan la contraseña en el id ("...-<contraseña>pw"), como en Showdown.
+ * Todas llevan una contraseña al azar en el id ("...-<contraseña>pw", como las privadas de Showdown; la pone el servidor con
+ * Config.secretreplays) y sin ella no se enseñan: así nadie puede ir probando números para verlas todas.
  */
 const fs = require('fs');
 const path = require('path');
@@ -14,6 +15,7 @@ const path = require('path');
 const DIR = path.resolve(process.env.SSBX_REPLAYS_DIR || path.join(__dirname, '../../private/replays'));
 const PREFIX = '/replay/';
 const ID = /^[a-z0-9]+(-[a-z0-9]+){0,4}$/;
+const SECRET_ID = /-[a-z0-9]{20,40}pw$/;
 
 const escapeHTML = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
@@ -42,8 +44,10 @@ function save(r) {
 const HEADERS = {
 	'X-Content-Type-Options': 'nosniff',
 	'X-Frame-Options': 'SAMEORIGIN',
-	'Referrer-Policy': 'strict-origin-when-cross-origin',
-	'Cache-Control': 'no-cache',
+	// La dirección es la llave: que no se la lleve otra web ni la guarde un buscador.
+	'Referrer-Policy': 'no-referrer',
+	'X-Robots-Tag': 'noindex, nofollow',
+	'Cache-Control': 'private, no-cache',
 };
 
 function page(r) {
@@ -76,7 +80,7 @@ function handle(req, res) {
 	const notFound = () => {
 		res.writeHead(404, { ...HEADERS, 'Content-Type': 'text/plain; charset=utf-8' }).end('No existe esa replay.');
 	};
-	if (!ID.test(id) || id.length > 130) { notFound(); return true; }
+	if (!ID.test(id) || !SECRET_ID.test(id) || id.length > 130) { notFound(); return true; }
 	fs.readFile(path.join(DIR, `${id}.json`), 'utf8', (err, text) => {
 		if (err) { notFound(); return; }
 		let r;

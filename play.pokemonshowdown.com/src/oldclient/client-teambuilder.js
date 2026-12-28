@@ -3710,9 +3710,16 @@
 			}
 			return out;
 		},
+		/** Los puntos que puede sumar el equipo en su tier (0 = sin límite): 52 en OU, sin límite en UU y 32 en las demás. */
+		ssbxMaxPoints: function () {
+			var format = this.curTeam.format.replace(/^gen9ssbx/, '');
+			if (format === 'ou' || format === 'doublesou') return 52;
+			return format === 'uu' || format === 'doublesuu' ? 0 : 32;
+		},
 		ssbxPointsHTML: function () {
 			var team = this.ssbxTeamPoints();
-			var buf = '<strong class="ssbx-points-sum">' + team.total + (team.total === 1 ? ' punto' : ' puntos') + '</strong>';
+			var max = this.ssbxMaxPoints();
+			var buf = '<strong class="ssbx-points-sum"' + (max && team.total > max ? ' style="color:#e5484d"' : '') + '>' + team.total + (max ? ' / ' + max : '') + (team.total === 1 && !max ? ' punto' : ' puntos') + '</strong>';
 			for (var i = 0; i < team.mons.length; i++) {
 				var mon = team.mons[i];
 				buf += '<span class="ssbx-points-mon" title="' + BattleLog.escapeHTML(mon.set.species + ': ' + (mon.tier ? 'tier ' + mon.tier : 'sin rankear')) + '">';

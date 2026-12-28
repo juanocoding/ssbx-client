@@ -1320,6 +1320,15 @@ process.stdout.write("Building `data/teambuilder-tables.js`... ");
 		formatSlices: {},
 		overrideTier: {},
 	};
+	// Las tiers de los torneos: las especies que no se pueden usar en cada una (por el id del formato sin "gen9").
+	{
+		const { SSBX_TIERS, bannedSets } = require('../caches/pokemon-showdown/dist/data/mods/gen9ssbx/tiers.js');
+		const ssbxDex = Dex.mod('gen9ssbx');
+		BattleTeambuilderTable['gen9ssbx'].banned = {};
+		for (const id in SSBX_TIERS) {
+			BattleTeambuilderTable['gen9ssbx'].banned[`ssbx${id}`] = bannedSets(id, ssbxDex).map(b => Dex.toID(b.set.species));
+		}
+	}
 	// SSB X: Time Machine: sets de SSB anteriores (para "Sets del rival"; las opciones de cada "/" van separadas por " / ").
 	BattleTeambuilderTable['gen9ssbx'].timeMachineSets =
 		require('../caches/pokemon-showdown/dist/data/mods/gen9ssbx/timemachine-sets.js').timeMachineSets.map(s => ({

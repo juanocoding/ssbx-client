@@ -3290,7 +3290,8 @@ export class Battle {
 			}
 			if (kwArgs.persistent) minTimeLeft += 2;
 			// SSB X: el Trick Room de Happy Day dura mientras su Pokémon siga en el campo (sin cuenta de turnos).
-			if (effect.id === 'trickroom' && toID(poke?.ability) === 'happyday') minTimeLeft = 0;
+			// Y el de Twisted Dimension, todo el combate.
+			if (effect.id === 'trickroom' && (toID(poke?.ability) === 'happyday' || 'ssbxtwisted' in kwArgs)) minTimeLeft = 0;
 			this.addPseudoWeather(effect.name, minTimeLeft, maxTimeLeft);
 
 			switch (effect.id) {
