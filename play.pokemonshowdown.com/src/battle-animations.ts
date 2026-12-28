@@ -51,6 +51,22 @@ const SSBX_ESCENAS: SSBXEscena[] = [
 ].map(id => ({ id, fondo: `/fx/ssbx/${id}.png${id === 'floretes' || id === 'n' ? '?2' : ''}` })); // (?2: fondo cambiado, para la caché)
 /** Las últimas de la lista son solo para las finales de torneo. */
 const SSBX_FINALES = 3;
+/**
+ * Cómo era la lista antes, para que las replays antiguas salgan con la escena que tuvieron. `hasta`: el primer combate (su número)
+ * que ya no la usó. Al añadir, quitar o mover una escena hay que apuntar aquí la lista que había.
+ */
+const SSBX_ANTES: { hasta: number, finales: number, ids: string[] }[] = [
+	// (antes de las escenas: los fondos y la música de Showdown)
+	{ hasta: 509, finales: 0, ids: [] },
+	{ hasta: 537, finales: 2, ids: [
+		'bn2', 'giratina', 'floretes', 'maximo', 'n', 'sinnoh', 'roza', 'gimnasio', 'mantis', 'grimm', 'hive', 'helio', 'dialga',
+		'final', 'smash',
+	] },
+	{ hasta: 650, finales: 3, ids: [
+		'bn2', 'giratina', 'floretes', 'maximo', 'n', 'sinnoh', 'roza', 'gimnasio', 'mantis', 'grimm', 'hive', 'helio', 'usum',
+		'final', 'smash', 'dialga',
+	] },
+];
 /** Colores de los tipos de La cocina del SSB (stats/stats.js) */
 const SSBX_COLOR_TIPO: { [tipo: string]: string | undefined } = {
 	Normal: '#8f98a0', Fire: '#f08030', Water: '#4a8fe0', Electric: '#e8b820', Grass: '#58ad48', Ice: '#5cc4c4',
@@ -78,13 +94,17 @@ const SSBXEscenas = new class {
 		return this.esTorneo(rated) && (rated as string).includes('(Final)');
 	}
 	/** Al azar, pero siempre la misma para el mismo combate: la ven igual los dos jugadores, el público y la replay. */
-	elegir(numericId: number, rated: string | boolean): SSBXEscena | null {
+	elegir(numericId: number, rated: string | boolean, isReplay = false): SSBXEscena | null {
 		if (!this.esTorneo(rated)) return null;
-		const normales = SSBX_ESCENAS.length - SSBX_FINALES;
+		const antes = isReplay && SSBX_ANTES.find(a => numericId < a.hasta);
+		const lista = antes ? antes.ids.map(id => SSBX_ESCENAS.find(e => e.id === id)!) : SSBX_ESCENAS;
+		if (!lista.length) return null;
+		const finales = antes ? antes.finales : SSBX_FINALES;
+		const normales = lista.length - finales;
 		let n = Math.imul(numericId ^ 0x5bd1e995, 0x9e3779b1);
 		n = Math.imul(n ^ (n >>> 15), 0x85ebca6b);
 		n = (n ^ (n >>> 13)) >>> 0;
-		return SSBX_ESCENAS[this.esFinal(rated) ? normales + n % SSBX_FINALES : n % normales];
+		return lista[this.esFinal(rated) ? normales + n % finales : n % normales];
 	}
 };
 
@@ -173,7 +193,8 @@ export class BattleScene implements BattleSceneStub {
 
 		let numericId = 0;
 		if (battle.id) {
-			numericId = parseInt(battle.id.slice(battle.id.lastIndexOf('-') + 1), 10);
+			// (los combates y las replays con contraseña acaban en "-<número>-<contraseña>pw")
+			numericId = parseInt(/-(\d+)(?:-[a-z0-9]+pw)?$/.exec(battle.id)?.[1] || '', 10);
 			if (this.battle.id.includes('digimon')) this.mod = 'digimon';
 		}
 		if (!numericId) {
@@ -643,7 +664,8 @@ export class BattleScene implements BattleSceneStub {
 
 		// SSB X: en los torneos, el fondo va con la canción (ver SSBX_ESCENAS); en los demás, los de siempre.
 		const rated = this.battle.rated;
-		this.escena = SSBXEscenas.elegir(this.numericId, rated);
+		// (battle.isReplay no sirve: Battle no guarda la opción. En directo el id es el de la sala, "battle-...")
+		this.escena = SSBXEscenas.elegir(this.numericId, rated, !this.battle.id.startsWith('battle-'));
 		if (this.escena) {
 			this.backdropImage = this.escena.fondo;
 			this.ponFondo();
