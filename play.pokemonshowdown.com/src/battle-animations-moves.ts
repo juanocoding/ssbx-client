@@ -39783,7 +39783,7 @@ export const SSBXFx = {
 		// Blood Wall: el Substitute que viene ahora es el muro.
 		if (args[0] === '-activate' && battle.ssbxKwArgs?.ssbxwall) {
 			const poke = battle.getPokemon(args[1]);
-			if (poke?.sprite) poke.sprite.ssbxWall = true;
+			if (poke?.sprite) poke.sprite.ssbxWall = poke.ssbxWall = true;
 		}
 		// Tr.iple Ejecutor: con la potencia subida, el tajo es el grande.
 		if (args[0] === '-activate' && toID(args[2]) === 'movetripleejecutor') {
@@ -39845,8 +39845,37 @@ export const SSBXFx = {
 		}
 		if ((args[0] === 'switch' || args[0] === 'drag') && toID(args[2]).startsWith('camerupt')) ssbxLoadDrive();
 		if (args[0] === '-activate' && toID(args[2]) === 'abilitytevoyarobar') state.robar = battle.getPokemon(args[1]);
+		// Blood Wall: el muro ha caído (o Flareon se ha ido).
+		if (((args[0] === '-end' && toID(args[2]) === 'substitute') || args[0] === 'switch' || args[0] === 'drag')) {
+			const poke = battle.getPokemon(args[1]);
+			if (poke) poke.ssbxWall = false;
+		}
+		// Moon On Glacial River: lo que va a perder el siguiente de ese equipo (1/3 o 2/3), para enseñarlo en el campo.
+		if (args[0] === '-activate' && battle.ssbxKwArgs?.ssbxdebt !== undefined) {
+			const poke = battle.getPokemon(args[1]);
+			if (poke) poke.side.ssbxDebt = Number(battle.ssbxKwArgs.ssbxdebt) || 0;
+			battle.scene?.updateWeather();
+		}
+		if (args[0] === '-damage' && toID(battle.ssbxKwArgs?.from) === 'ssbxglacialdebt') {
+			const poke = battle.getPokemon(args[1]);
+			if (poke?.sprite && battle.scene?.animating && battle.scene.$fx) ssbxGlacialToll(battle.scene, poke.sprite);
+		}
+		// Lavos Shell: Landorus sigue con la habilidad al transformarse. En el banquillo, el servidor dice en qué queda.
+		if (args[0] === '-activate' && toID(args[2]) === 'abilitylavosshell') {
+			const poke = battle.getPokemon(args[1]);
+			const details = battle.ssbxKwArgs?.ssbxdetails;
+			if (poke) poke.ssbxLavos = true;
+			if (poke && details) {
+				poke.speciesForme = details.split(',')[0];
+				poke.details = details;
+				poke.searchid = `${poke.ident}|${details}`;
+				poke.ability = poke.baseAbility = 'Lavos Core';
+				battle.scene?.updateSidebar(poke.side);
+			}
+		}
 		if (args[0] === 'detailschange') {
 			const poke = battle.getPokemon(args[1]);
+			if (poke?.ssbxLavos) poke.ability = poke.baseAbility = 'Lavos Core';
 			if (poke?.ssbxAstral) poke.ability = poke.baseAbility = 'Astral Conversion';
 			if (poke?.ssbxCells) {
 				poke.ability = poke.baseAbility = 'En Busca de la Perfeccion';
@@ -39880,6 +39909,7 @@ export const SSBXFx = {
 	},
 	/** Cambios de forma con animación propia: el "-activate" de antes esconde el sprite y formeReveal lo enseña. */
 	ownFormeAnim(pokemon: any, speciesid: string) {
+		if (pokemon?.ssbxLavos && speciesid === 'landorus') return true;
 		if (pokemon?.ssbxAstral && (speciesid === 'solgaleo' || speciesid === 'lunala')) return true;
 		if (pokemon?.ssbxCells && (speciesid === 'duosion' || speciesid === 'reuniclus')) return true;
 		return !!pokemon?.ssbxHellHot && (speciesid === 'moltres' || speciesid === 'moltresgalar');
@@ -39970,6 +40000,7 @@ export const SSBXFx = {
 		ssbxEnsureStyle();
 		if (speciesid === 'solgaleo' || speciesid === 'lunala') return ssbxAstralReveal(scene, poke, speciesid === 'solgaleo');
 		if (speciesid === 'duosion' || speciesid === 'reuniclus') return ssbxCellReveal(scene, poke, speciesid === 'reuniclus');
+		if (speciesid === 'landorus') return ssbxLavosReveal(scene, poke);
 		ssbxHellHotReveal(scene, poke, speciesid === 'moltres');
 	},
 	updateField(battle: any) {
@@ -40455,8 +40486,8 @@ const SSBX_ABILITY_FX: { [id: string]: SSBXAbilityFx } = {
 			}, 'linear', 'fade');
 		}
 	},
-	// Dark Surge: la oscuridad brota del suelo bajo Umbreon (sus anillos se encienden) y se traga el campo.
-	darksurge(scene, poke) {
+	// Soul Terrain (la habilidad): la oscuridad brota del suelo bajo Umbreon (sus anillos se encienden) y se traga el campo.
+	soulterrain(scene, poke) {
 		if (!scene.animating) return;
 		scene.backgroundEffect('#07010e', 1500, 0.8);
 		poke.anim({ y: poke.y + 10, time: 200 }, 'decel').anim({ y: poke.y, time: 250 }, 'accel');
@@ -45553,4 +45584,374 @@ function ssbxThrowSwords(scene: SSBXScene, poke: SSBXSprite, foe: SSBXSprite) {
 	});
 	for (let i = 0; i < 3; i++) ssbxShake(foe, i ? 0 : FLY, 5);
 	scene.wait(820);
+}
+
+// Scizor Boladao - Lavos Shell: algo enorme duerme bajo tierra. Al entrar asoman sus púas; a los 15 turnos sale del todo.
+const SSBX_LAVOS = { dark: '#2b2116', shell: '#5d4a2e', plate: '#7d6640', bone: '#e9dcae', glow: '#ff9a2e' };
+/** Una púa: sale de (x, y) hacia `ang` (radianes), con la punta clara y un lado en sombra. */
+function ssbxSpine(x: number, y: number, ang: number, len: number, w: number, bend = 0) {
+	const at = (along: number, side: number) => {
+		const px = x + Math.cos(ang) * along - Math.sin(ang) * side;
+		const py = y + Math.sin(ang) * along + Math.cos(ang) * side;
+		return `${px.toFixed(1)} ${py.toFixed(1)}`;
+	};
+	const tip = at(len, bend);
+	return `<path d="M${at(0, -w)}Q${at(len * 0.5, -w * 0.75)} ${tip}Q${at(len * 0.5, w * 0.75)} ${at(0, w)}Z" fill="${SSBX_LAVOS.shell}" stroke="${SSBX_LAVOS.dark}" stroke-width="1.6" stroke-linejoin="round"/>` +
+		`<path d="M${at(0, -w * 0.7)}Q${at(len * 0.5, -w * 0.6)} ${tip}L${at(0, 0)}Z" fill="${SSBX_LAVOS.plate}"/>` +
+		`<path d="M${at(len * 0.6, -w * 0.42)}L${tip}L${at(len * 0.6, w * 0.42)}Z" fill="${SSBX_LAVOS.bone}"/>`;
+}
+/** El caparazón entero, visto de frente y con el suelo en y = 0. */
+function ssbxLavosShell() {
+	const RX = 132;
+	const RY = 112;
+	let svg = '';
+	const row = (n: number, k: number, len: number, w: number, from: number, to: number, plus = 0) => {
+		for (let i = 0; i < n; i++) {
+			const a = Math.PI * (from + (to - from) * (i / (n - 1)));
+			const x = Math.cos(a) * RX * k;
+			const y = Math.sin(a) * RY * k;
+			svg += ssbxSpine(x, y, Math.atan2(y * 1.15 - plus, x), len * (0.88 + (i * 7 % 5) * 0.06), w, i % 2 ? 3 : -3);
+		}
+	};
+	row(15, 0.93, 62, 10, 1.01, 1.99);
+	svg += `<path d="M${-RX} 14C${-RX} ${-RY * 1.32} ${RX} ${-RY * 1.32} ${RX} 14Z" fill="url(#lavos)" stroke="${SSBX_LAVOS.dark}" stroke-width="3"/>`;
+	// Las placas del caparazón.
+	for (const k of [0.82, 0.62]) svg += `<path d="M${-RX * k} 14C${-RX * k} ${-RY * 1.3 * k} ${RX * k} ${-RY * 1.3 * k} ${RX * k} 14" fill="none" stroke="${SSBX_LAVOS.dark}" stroke-opacity=".55" stroke-width="3"/>`;
+	row(12, 0.78, 44, 9, 1.05, 1.95);
+	row(9, 0.6, 28, 8, 1.08, 1.92);
+	// La boca: un ojo de luz detrás de tres pétalos de hueso.
+	svg += `<circle cx="0" cy="-30" r="35" fill="${SSBX_LAVOS.dark}"/><circle class="core" cx="0" cy="-30" r="27" fill="url(#lavosCore)"/>` +
+		`<g class="petals">${[-90, 30, 150].map(a => `<g data-a="${a}"><path d="M-29 -17Q0 -40 29 -17L0 3Z" fill="${SSBX_LAVOS.plate}" stroke="${SSBX_LAVOS.dark}" stroke-width="2.4" stroke-linejoin="round"/>` +
+			`<path d="M-17 -19Q0 -32 17 -19L0 -5Z" fill="${SSBX_LAVOS.bone}" fill-opacity=".65"/></g>`).join('')}</g>`;
+	return svg;
+}
+const SSBX_LAVOS_DEFS = `<defs><radialGradient id="lavos" cx=".5" cy=".85" r=".85"><stop offset="0" stop-color="#8a7248"/><stop offset=".55" stop-color="${SSBX_LAVOS.shell}"/><stop offset="1" stop-color="${SSBX_LAVOS.dark}"/></radialGradient>` +
+	'<radialGradient id="lavosCore"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#ffe27a"/><stop offset="1" stop-color="#ff5a1a"/></radialGradient></defs>';
+/** Terremoto: tiembla el fondo entero durante `time`. */
+function ssbxQuake(scene: SSBXScene, at: number, time: number, amount: number) {
+	const speed = scene.acceleration || 1;
+	const $bg = (scene as any).$bg;
+	$bg?.delay((scene.timeOffset + at) / speed);
+	for (let t = 0; t < time; t += 60) $bg?.animate({ marginTop: (t / 60) % 2 ? amount : -amount }, 60 / speed);
+	$bg?.animate({ marginTop: 0 }, 60 / speed);
+}
+/** Las púas que asoman bajo los rivales al entrar (el Intimidate). */
+function ssbxLavosSpikes(scene: SSBXScene, foes: SSBXSprite[]) {
+	const LIFE = 1350;
+	const spikes: { x: number, y: number, a: number, len: number, w: number, at: number }[] = [];
+	for (const foe of foes) {
+		const b = ssbxBox(scene, foe);
+		const size = (foe as any).isFrontSprite ? 1 : 1.35;
+		for (let i = 0; i < 9; i++) {
+			const k = i / 8 * 2 - 1;
+			spikes.push({
+				x: b.x + k * 66 * size, y: b.foot - 2 + (1 - k * k) * 11 * size, a: -Math.PI / 2 + k * 0.62,
+				len: (62 - Math.abs(k) * 22 + (i % 2 ? 0 : 12)) * size, w: 9 * size, at: 260 + Math.abs(i - 4) * 45,
+			});
+		}
+	}
+	const $all = ssbxCanvas('<g class="dust"></g><g class="spikes"></g>');
+	const [dust, spines] = $all.find('g').toArray();
+	scene.backgroundEffect('linear-gradient(#1b0a06, #5a2008)', LIFE - 200, 0.6);
+	ssbxQuake(scene, 0, 540, 3);
+	ssbxPlay(scene, $all, LIFE, now => {
+		let out = '';
+		let smoke = '';
+		for (const s of spikes) {
+			const t = now - s.at;
+			const up = t < 0 ? 0 : t < 120 ? t / 120 * 1.15 : 1.15 - ssbxClamp((t - 120) / 90) * 0.15;
+			const k = up * (1 - ssbxEase(ssbxClamp((now - 980) / 260)));
+			if (k > 0.02) out += ssbxSpine(s.x, s.y, s.a, s.len * k, s.w * Math.min(1, k + 0.25));
+			const d = t / 420;
+			if (d > 0 && d < 1) smoke += `<circle cx="${s.x + Math.cos(s.a) * 34 * d}" cy="${s.y - 6 - 16 * d}" r="${5 + 11 * d}" fill="#a98a5c" opacity="${(0.6 * (1 - d)).toFixed(2)}"/>`;
+		}
+		spines.innerHTML = out;
+		dust.innerHTML = smoke;
+	});
+	for (const foe of foes) {
+		foe.delay(300).anim({ y: foe.y + 13, time: 90 }, 'decel').anim({ time: 120 }, 'accel');
+		ssbxShake(foe, 0, 6);
+	}
+	scene.wait(LIFE - 200);
+}
+const SSBX_LAVOS_BOOM = 3350;
+/** Turno 15: tiembla todo, el caparazón sale de la tierra, se abre y llueven lanzas de luz. */
+function ssbxLavosErupts(scene: SSBXScene, poke: SSBXSprite | null) {
+	const RISE = 750;
+	const OPEN = 1750;
+	const RAIN = 2050;
+	const BOOM = SSBX_LAVOS_BOOM;
+	const LIFE = BOOM + 550;
+	const GROUND = 214;
+	// (El caparazón, detrás de los Pokémon; las lanzas, delante.)
+	const $back = ssbxCanvas(`${SSBX_LAVOS_DEFS}<clipPath id="lavosGround"><rect x="0" y="0" width="640" height="${GROUND}"/></clipPath>` +
+		`<g class="cracks" fill="none" stroke-linecap="round"></g><g clip-path="url(#lavosGround)"><g class="shell">${ssbxLavosShell()}</g></g><g class="rocks"></g>`);
+	const $front = ssbxCanvas('<rect class="light" width="640" height="360" fill="#fff8d8" opacity="0"/><g class="spears" stroke-linecap="round"></g>');
+	const back = (name: string) => $back.find(name)[0];
+	const cracks = Array.from({ length: 11 }, (_, i) => {
+		const a = i / 11 * 2 * Math.PI + 0.2;
+		return ssbxZigzag(320 + Math.cos(a) * 30, GROUND + 6 + Math.sin(a) * 6, 320 + Math.cos(a) * ssbxRand(190, 300), GROUND + 34 + Math.sin(a) * 82, 7, 10);
+	});
+	const rocks = Array.from({ length: 20 }, (_, i) => ({ x: 185 + i * 14.2, dx: (i - 9.5) * ssbxRand(4, 13), h: ssbxRand(40, 135), r: ssbxRand(5, 13), at: RISE + ssbxRand(0, 650) }));
+	const spears = Array.from({ length: 30 }, (_, i) => ({ x: (i * 173 % 640), y: 165 + (i * 97 % 175), at: RAIN + i * 39, w: ssbxRand(3, 6) }));
+	const petals = $back.find('.petals g').toArray();
+	const drawBack = (now: number) => {
+		const crack = ssbxClamp((now - 80) / 700);
+		const calm = 1 - ssbxClamp((now - BOOM) / 420);
+		back('.cracks').innerHTML = cracks.map(d => `<path d="${d}" stroke="#2a0d04" stroke-width="7"/><path d="${d}" stroke="${SSBX_LAVOS.glow}" stroke-width="${2.6 + Math.sin(now / 70)}"/>`).join('');
+		back('.cracks').setAttribute('opacity', (crack * calm).toFixed(2));
+		const up = ssbxEase(ssbxClamp((now - RISE) / 900)) * (1 - ssbxEase(ssbxClamp((now - BOOM - 60) / 480)));
+		const shake = now > RISE && now < OPEN ? Math.sin(now / 17) * 3 : 0;
+		back('.shell').setAttribute('transform', `translate(${(320 + shake).toFixed(1)} ${(GROUND + 190 * (1 - up)).toFixed(1)})`);
+		const open = ssbxEase(ssbxClamp((now - OPEN) / 300));
+		for (const petal of petals) {
+			const a = Number(petal.getAttribute('data-a'));
+			petal.setAttribute('transform', `translate(0 -30) rotate(${a + 90}) translate(0 ${(-25 * open).toFixed(1)}) scale(${(1 - open * 0.28).toFixed(2)})`);
+		}
+		back('.core').setAttribute('r', (22 + open * (5 + Math.sin(now / 45) * 3)).toFixed(1));
+		let stones = '';
+		for (const r of rocks) {
+			const t = (now - r.at) / 750;
+			if (t <= 0 || t >= 1) continue;
+			const y = GROUND - r.h * 4 * t * (1 - t) + 14 * t;
+			const x = r.x + r.dx * t * 3;
+			stones += `<path d="M${x - r.r} ${y}l${r.r * 0.6} ${-r.r}l${r.r} ${r.r * 0.3}l${r.r * 0.3} ${r.r * 0.9}l${-r.r} ${r.r * 0.5}Z" fill="#6e5a3c" stroke="${SSBX_LAVOS.dark}" stroke-width="1.5"/>`;
+		}
+		// El polvo que tapa la base mientras sale.
+		if (up > 0.03) for (let i = 0; i < 13; i++) stones += `<ellipse cx="${170 + i * 25}" cy="${GROUND + 3 + (i % 3) * 3}" rx="${20 + Math.sin(now / 90 + i) * 4}" ry="${10 + (i % 2) * 4}" fill="#8f7750" opacity="${(0.92 * Math.min(1, up * 3)).toFixed(2)}"/>`;
+		back('.rocks').innerHTML = stones;
+	};
+	const drawFront = (now: number) => {
+		let rain = '';
+		for (const s of spears) {
+			const t = now - s.at;
+			if (t < 0 || t > 430) continue;
+			const fall = Math.min(1, t / 130);
+			const tip = { x: s.x + 70 * (1 - fall), y: s.y - (s.y + 60) * (1 - fall) };
+			const gone = t > 130 ? 1 - (t - 130) / 300 : 1;
+			const tail = `M${tip.x} ${tip.y}L${tip.x + 48} ${tip.y - 150}`;
+			rain += `<g opacity="${gone.toFixed(2)}"><path d="${tail}" stroke="#ffd34a" stroke-opacity=".55" stroke-width="${s.w * 3 * gone}"/><path d="${tail}" stroke="#fff" stroke-width="${s.w * gone}"/></g>`;
+			if (t > 130) {
+				const k = (t - 130) / 300;
+				rain += `<ellipse cx="${s.x}" cy="${s.y}" rx="${12 + 42 * k}" ry="${5 + 15 * k}" fill="none" stroke="#ffe27a" stroke-width="${7 * (1 - k)}" opacity="${(1 - k).toFixed(2)}"/>`;
+				for (let i = 0; i < 5; i++) rain += `<path d="M${s.x} ${s.y}L${s.x + (i - 2) * 16 * k * 1.8} ${s.y - (30 - Math.abs(i - 2) * 7) * k * 1.6}" stroke="#fff3b8" stroke-width="${4 * (1 - k)}" opacity="${(1 - k).toFixed(2)}"/>`;
+			}
+		}
+		$front.find('.spears')[0].innerHTML = rain;
+		const flash = now < BOOM ? ssbxClamp((now - BOOM + 280) / 280) : 1 - ssbxClamp((now - BOOM - 60) / 420);
+		$front.find('.light')[0].setAttribute('opacity', (flash * 0.96).toFixed(2));
+	};
+	scene.backgroundEffect('linear-gradient(#12060a, #4a1408 62%, #8a2c08)', LIFE, 0.88);
+	ssbxPlay(scene, $back, LIFE, drawBack);
+	(scene as any).$bgEffect.append($back);
+	ssbxPlay(scene, $front, LIFE, drawFront);
+	ssbxQuake(scene, 0, OPEN, 4);
+	ssbxQuake(scene, RAIN - OPEN, 1200, 3);
+	// Todos dan botes con el temblor, y Landorus desaparece en el destello.
+	for (const side of scene.battle.sides) {
+		for (const p of side.active) {
+			if (!p?.sprite || p.fainted) continue;
+			for (let i = 0; i < 9; i++) p.sprite.anim({ x: p.sprite.x + (i % 2 ? 4 : -4), y: p.sprite.y + (i % 3) * 3, time: 90 }, 'linear');
+			p.sprite.anim({ time: 90 });
+		}
+	}
+	poke?.delay(BOOM - 900 - 260).anim({ y: poke.y + 30, time: 200 }, 'decel').anim({ y: poke.y + 34, opacity: 0, time: 60 }, 'linear');
+	scene.wait(poke ? BOOM : LIFE - 120);
+}
+SSBX_ABILITY_FX['lavosshell'] = (scene, poke, foe, { args, kwArgs, pokemon }) => {
+	if (!scene.animating) return;
+	if (args[0] === '-ability') {
+		const foes = (pokemon.side?.foe?.active || []).filter((p: any) => p?.sprite && !p.fainted).map((p: any) => p.sprite);
+		if (foes.length) ssbxLavosSpikes(scene, foes);
+	} else if (toID(kwArgs.ssbxmsg) === 'lavos') {
+		ssbxLavosErupts(scene, pokemon.isActive() ? poke : null);
+	}
+};
+/** Landorus sale transformado de entre la luz, con la energía del núcleo alrededor. */
+function ssbxLavosReveal(scene: SSBXScene, poke: SSBXSprite) {
+	if (!scene.animating) return;
+	const at = { x: poke.x, y: poke.y, z: poke.behind(-5) };
+	for (let i = 0; i < 3; i++) {
+		scene.showEffect(SSBX_AURA_FIRE, { ...at, scale: 0.4, opacity: 0.9, time: 120 + i * 170 }, { ...at, scale: 2.6 + i * 0.5, opacity: 0, time: 760 + i * 170 }, 'decel');
+	}
+	scene.showEffect('shine', { ...at, scale: 0.4, opacity: 1, time: 60 }, { ...at, scale: 2.6, opacity: 0, time: 800 }, 'decel');
+	for (let i = 0; i < 12; i++) {
+		const a = i / 12 * 2 * Math.PI;
+		scene.showEffect('flareball', { ...at, scale: 0.25, opacity: 1, time: 150 + i * 12 }, { x: at.x + Math.cos(a) * 130, y: at.y + Math.sin(a) * 80, scale: 0.1, opacity: 0, time: 800 + i * 12 }, 'decel');
+	}
+	poke.$el.css('opacity', 0);
+	poke.delay(scene.timeOffset + 60).anim({ y: poke.y + 34, opacity: 1, scale: 1.12, time: 220 }, 'decel').anim({ time: 320 }, 'swing');
+	scene.wait(850);
+}
+
+// Vistar - Moon On Glacial River: luna roja sobre un río helado; Chien-Pao se envuelve en la ventisca y en la vida de su equipo, y muerde.
+/** Una mandíbula de hielo con sus colmillos-espada (la encía en y = 0; muerde hacia abajo). */
+const SSBX_ICE_JAW = (() => {
+	const tooth = (x: number, y: number, len: number, w: number) => {
+		const side = x < 0 ? 1 : -1;
+		const d = `M${x - w} ${y}C${x - w * 0.9} ${y + len * 0.5} ${x - w * 0.2 + side * w * 0.3} ${y + len * 0.8} ${x + side * w * 0.9} ${y + len}C${x + w * 0.9} ${y + len * 0.7} ${x + w * 1.1} ${y + len * 0.4} ${x + w} ${y}Z`;
+		return `<path d="${d}" fill="#f4fbff" stroke="#3a1420" stroke-width="2.4" stroke-linejoin="round"/>` +
+			`<path d="M${x + side * w * 0.15} ${y}C${x + side * w * 0.2} ${y + len * 0.4} ${x + side * w * 0.5} ${y + len * 0.75} ${x + side * w * 0.9} ${y + len}" fill="none" stroke="#8cc9e6" stroke-width="${w * 0.5}" stroke-linecap="round" stroke-opacity=".75"/>`;
+	};
+	const gum = 'M-86 16Q-58 -30 0 -32Q58 -30 86 16Q50 -6 0 -7Q-50 -6 -86 16Z';
+	return `<path d="${gum}" fill="none" stroke="#ff2036" stroke-opacity=".45" stroke-width="14" stroke-linejoin="round"/>` +
+		[[-68, 2, 24, 6], [68, 2, 24, 6], [-24, -9, 24, 7], [24, -9, 24, 7], [-6, -9, 17, 6], [8, -9, 17, 6], [-46, -6, 82, 11], [46, -6, 82, 11]].map(t => tooth(t[0], t[1], t[2], t[3])).join('') +
+		`<path d="${gum}" fill="#8d0a1e" stroke="#ff6a78" stroke-width="2.4" stroke-linejoin="round"/>`;
+})();
+const ssbxFlake = (x: number, y: number, r: number, spin: number) => {
+	let d = '';
+	for (let i = 0; i < 3; i++) {
+		const a = spin + i * Math.PI / 3;
+		d += `M${(x - Math.cos(a) * r).toFixed(1)} ${(y - Math.sin(a) * r).toFixed(1)}L${(x + Math.cos(a) * r).toFixed(1)} ${(y + Math.sin(a) * r).toFixed(1)}`;
+	}
+	return d;
+};
+/** La vida del equipo: cintas rojas que van de un punto a otro (k: 0 salen, 1 han llegado). */
+function ssbxLifeRibbons(from: { x: number, y: number }, to: { x: number, y: number }, now: number, start: number, time: number, n = 6) {
+	let svg = '';
+	for (let i = 0; i < n; i++) {
+		const k = (now - start - i * 70) / time;
+		if (k <= 0 || k >= 1.35) continue;
+		let d = '';
+		for (let j = 0; j <= 14; j++) {
+			const t = ssbxClamp(k - 0.35 + j / 14 * 0.35);
+			const wave = Math.sin(t * Math.PI * 2 + i * 1.7 + now / 260) * (34 - 4 * i) * Math.sin(t * Math.PI);
+			d += `${j ? 'L' : 'M'}${(from.x + (to.x - from.x) * t + wave * 0.5 + (i - n / 2) * 13 * (1 - t)).toFixed(1)} ${(from.y + (to.y - from.y) * t + wave).toFixed(1)}`;
+		}
+		svg += `<path d="${d}" stroke="#b30018" stroke-opacity=".6" stroke-width="${15 - i}"/><path d="${d}" stroke="#ff5a68" stroke-width="${6 - i * 0.4}"/><path d="${d}" stroke="#ffe1e4" stroke-width="1.8"/>`;
+	}
+	return svg;
+}
+BattleMoveAnims['moononglacialriver'] = {
+	anim(scene, [attacker, ...defenders]) {
+		ssbxEnsureStyle();
+		const defender = defenders[0];
+		const me = ssbxBox(scene, attacker);
+		const foes = defenders.map(d => ssbxBox(scene, d));
+		const near = !(attacker as any).isFrontSprite;
+		const size = near ? 1.25 : 1;
+		const STORM = 450;
+		const AURA = 1050;
+		const LEAP = 2150;
+		const BITE = LEAP + 260;
+		const LIFE = BITE + 900;
+		// Al fondo: la noche, la luna y el río con su reflejo.
+		const MOON = { x: 322, y: 62, r: 46 };
+		const $back = ssbxCanvas('<defs><radialGradient id="rm" cx=".4" cy=".36" r=".7"><stop offset="0" stop-color="#ff7a5c"/><stop offset=".5" stop-color="#d3172b"/><stop offset="1" stop-color="#5a0414"/></radialGradient>' +
+			'<radialGradient id="rmh"><stop offset=".3" stop-color="#ff2a3c" stop-opacity=".65"/><stop offset="1" stop-color="#ff2a3c" stop-opacity="0"/></radialGradient>' +
+			'<linearGradient id="rio" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d4567a"/><stop offset=".25" stop-color="#5b86ad"/><stop offset=".6" stop-color="#2c5a80"/><stop offset="1" stop-color="#143049"/></linearGradient>' +
+			'<linearGradient id="noche" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a0208"/><stop offset=".4" stop-color="#3c0716"/><stop offset=".45" stop-color="#0c0a14"/><stop offset="1" stop-color="#04070d"/></linearGradient>' +
+			'<radialGradient id="reflejo" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ff5a68" stop-opacity=".95"/><stop offset="1" stop-color="#ff2036" stop-opacity="0"/></radialGradient></defs>' +
+			'<rect width="640" height="360" fill="url(#noche)"/>' +
+			'<path d="M0 152L60 128L104 146L168 112L232 148L300 134L352 149L420 118L486 147L548 124L604 146L640 132V158H0Z" fill="#150610"/>' +
+			// El río helado baja dando curvas desde el horizonte.
+			'<g class="river"><path d="M318 154C356 163 392 170 372 184C344 202 236 202 214 228C186 262 330 268 344 300C352 322 300 342 262 360H566C560 330 520 296 470 276C420 256 340 250 352 230C366 210 452 200 446 178C440 162 372 158 330 154Z" fill="url(#rio)" stroke="#e8f8ff" stroke-width="3" stroke-opacity=".75" stroke-linejoin="round"/>' +
+			'<g fill="none" stroke="#fff" stroke-opacity=".42" stroke-width="1.6"><path d="M392 176L372 190L396 196"/><path d="M262 218L296 226L282 240M296 226L322 214"/><path d="M356 268L392 282L384 306L420 322M392 282L436 276"/><path d="M330 348L376 336L402 350"/><path d="M470 300L492 326L480 352M492 326L524 330"/></g><g class="glints"></g></g>' +
+			'<g class="moon"><circle r="118" fill="url(#rmh)"/><circle r="46" fill="url(#rm)"/><g fill="#7d0a1c" fill-opacity=".5"><circle cx="-14" cy="-12" r="9"/><circle cx="15" cy="8" r="12"/><circle cx="-9" cy="21" r="6"/><circle cx="19" cy="-19" r="5"/></g></g>');
+		const $front = ssbxCanvas('<g class="ribbons" fill="none" stroke-linecap="round"></g><g class="gusts" fill="none" stroke-linecap="round"></g><path class="flakes" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/><g class="bites"></g>');
+		const part = ($layer: JQuery, name: string) => $layer.find(name)[0];
+		const flakes = Array.from({ length: 58 }, () => ({ a: ssbxRand(0, 6.28), h: ssbxRand(-1, 1), r: ssbxRand(0.55, 1.35), s: ssbxRand(2.5, 6.5), v: ssbxRand(0.7, 1.3) }));
+		const shards = Array.from({ length: 18 }, (_, i) => ({ a: i / 18 * 6.28 + ssbxRand(-0.15, 0.15), r: ssbxRand(60, 140), s: ssbxRand(7, 15) }));
+		const team = near ? { x: -20, y: 400 } : { x: 660, y: 30 };
+		const ring = (a: number, r: number, y: number) => `${(me.x + Math.cos(a) * r).toFixed(1)} ${(y + Math.sin(a) * r * 0.28).toFixed(1)}`;
+		const drawBack = (now: number) => {
+			$back[0].style.opacity = (ssbxClamp(now / 400) * 0.96 * ssbxClamp((LIFE - now) / 380)).toFixed(3);
+			const rise = ssbxEase(ssbxClamp(now / 800));
+			part($back, '.moon').setAttribute('transform', `translate(${MOON.x} ${(MOON.y + 95 * (1 - rise)).toFixed(1)}) scale(${(1 + 0.02 * Math.sin(now / 200)).toFixed(3)})`);
+			// (La luna se refleja a trozos, por todo el cauce.)
+			let glints = '';
+			[[372, 168, 26], [404, 181, 34], [330, 200, 34], [268, 224, 40], [296, 246, 36], [396, 262, 44], [430, 290, 58], [424, 318, 62], [410, 346, 74]].forEach(([x, y, w], i) => {
+				glints += `<ellipse cx="${(x + Math.sin(now / 260 + i) * 3).toFixed(1)}" cy="${y}" rx="${(w * (0.8 + 0.2 * Math.sin(now / 150 + i * 1.9)) * rise).toFixed(1)}" ry="${(2.6 + w * 0.09).toFixed(1)}" fill="url(#reflejo)"/>`;
+			});
+			part($back, '.glints').innerHTML = glints;
+		};
+		const drawFront = (now: number) => {
+			// La ventisca gira alrededor de Chien-Pao y sale con él en el salto.
+			const storm = ssbxClamp((now - STORM) / 350) * (1 - ssbxClamp((now - LEAP) / 160));
+			let d = '';
+			let gusts = '';
+			if (storm > 0) {
+				for (const f of flakes) {
+					const a = f.a + now / 300 * f.v;
+					const r = 72 * f.r * size * (1.5 - 0.5 * storm);
+					d += ssbxFlake(me.x + Math.cos(a) * r, me.y + f.h * 58 * size + Math.sin(a) * r * 0.3, f.s, now / 200 + f.a);
+				}
+				for (let i = 0; i < 6; i++) {
+					const a = now / 170 + i * 1.05;
+					const r = (58 + i * 9) * size;
+					const y = me.y + (i - 2.5) * 21 * size;
+					gusts += `<path d="M${ring(a, r, y)}Q${(me.x + Math.cos(a + 0.8) * r * 1.4).toFixed(1)} ${(y + Math.sin(a + 0.8) * r * 0.4).toFixed(1)} ${ring(a + 1.6, r, y)}" stroke="${i % 2 ? '#fff' : '#a9e4ff'}" stroke-width="${9 - i * 0.7}" stroke-opacity=".62"/>`;
+				}
+			}
+			part($front, '.flakes').setAttribute('d', d);
+			part($front, '.flakes').setAttribute('opacity', String(storm));
+			part($front, '.gusts').innerHTML = gusts;
+			part($front, '.gusts').setAttribute('opacity', String(storm));
+			part($front, '.ribbons').innerHTML = ssbxLifeRibbons(team, me, now, AURA, 620);
+			// Las fauces: dos colmillos de arriba y dos de abajo que se cierran sobre el rival.
+			let bites = '';
+			const t = now - BITE;
+			if (t > -200 && t < 560) {
+				const shut = ssbxClamp((t + 200) / 200);
+				const gap = 74 * (1 - shut * shut * shut);
+				const gone = 1 - ssbxClamp((t - 260) / 260);
+				for (const foe of foes) {
+					const s = near ? 1 : 1.3;
+					bites += `<g opacity="${(gone * Math.min(1, shut * 3)).toFixed(2)}">`;
+					bites += `<g transform="translate(${foe.x} ${(foe.y - 46 * s - gap).toFixed(1)}) scale(${s})">${SSBX_ICE_JAW}</g>` +
+						`<g transform="translate(${foe.x} ${(foe.y + 48 * s + gap).toFixed(1)}) scale(${(s * 0.86).toFixed(2)} ${(-s * 0.8).toFixed(2)})">${SSBX_ICE_JAW}</g>`;
+					bites += '</g>';
+					const k = t / 480;
+					if (k > 0 && k < 1) {
+						bites += `<ellipse cx="${foe.x}" cy="${foe.y}" rx="${28 + 105 * Math.sqrt(k)}" ry="${22 + 78 * Math.sqrt(k)}" fill="none" stroke="#ff3b4e" stroke-width="${15 * (1 - k)}" opacity="${(1 - k).toFixed(2)}"/>`;
+						for (const sh of shards) {
+							const r = sh.r * (1 - Math.pow(1 - k, 2.3));
+							bites += `<path transform="translate(${(foe.x + Math.cos(sh.a) * r).toFixed(1)} ${(foe.y + Math.sin(sh.a) * r * 0.85 + 30 * k * k).toFixed(1)}) rotate(${(sh.a * 57.3 + 90).toFixed(0)})" d="M0 ${-sh.s}L${sh.s * 0.4} 0L0 ${sh.s * 0.6}L${-sh.s * 0.4} 0Z" fill="#dff7ff" stroke="#5fb4dc" stroke-width="1.2" opacity="${(1 - k).toFixed(2)}"/>`;
+						}
+					}
+				}
+			}
+			part($front, '.bites').innerHTML = bites;
+			const glow = ssbxClamp((now - AURA - 350) / 400) * (1 - ssbxClamp((now - BITE - 300) / 300));
+			attacker.$el.css('filter', glow > 0 ? `drop-shadow(0 0 ${(5 * glow).toFixed(1)}px #ff2036) drop-shadow(0 0 ${(15 * glow).toFixed(1)}px #ff2036)` : oldFilter);
+		};
+		const oldFilter = attacker.$el[0].style.filter;
+		ssbxPlay(scene, $back, LIFE, drawBack);
+		(scene as any).$bgEffect.append($back);
+		ssbxPlay(scene, $front, LIFE, drawFront, () => { attacker.$el.css('filter', oldFilter); });
+		scene.backgroundEffect('#ff2036', 160, 0.6, BITE);
+		attacker.delay(AURA + 500).anim({ y: attacker.y + 8, scale: 1.12, time: 260 }, 'decel').anim({ y: attacker.y - 4, yscale: 0.9, x: attacker.behindx(14), time: LEAP - AURA - 760 }, 'swing')
+			.anim({ x: defender.x, y: defender.y + 26, z: defender.behind(-24), scale: 1.05, time: 240 }, 'accel')
+			.anim({ x: defender.x, y: defender.y + 4, z: defender.behind(-24), opacity: 0.35, time: 60 }, 'swing').delay(330)
+			.anim({ time: 330 }, 'swing');
+		for (let i = 1; i < 4; i++) {
+			const k = i / 4;
+			scene.showEffect(attacker.sp, {
+				x: attacker.x + (defender.x - attacker.x) * k, y: attacker.y + (defender.y - attacker.y) * k + 20, z: attacker.z + (defender.z - attacker.z) * k, opacity: 0.55, time: LEAP + i * 55,
+			}, { opacity: 0, time: LEAP + i * 55 + 260 }, 'linear', undefined, { filter: 'sepia(1) saturate(9) hue-rotate(-50deg)' });
+		}
+		defenders.forEach(d => {
+			d.delay(BITE).anim({ yscale: 0.78, xscale: 1.1, time: 80 }, 'swing').anim({ time: 100 }, 'swing');
+			ssbxShake(d, 0, 12);
+		});
+		ssbxQuake(scene, BITE, 180, 5);
+		scene.wait(LIFE - 200);
+	},
+};
+/** El siguiente en entrar paga el coste: la luna roja asoma detrás y su vida se va con ella. */
+function ssbxGlacialToll(scene: SSBXScene, poke: SSBXSprite) {
+	ssbxEnsureStyle();
+	const me = ssbxBox(scene, poke);
+	const LIFE = 1050;
+	const moon = { x: me.x, y: Math.max(46, me.top - 30) };
+	const $all = ssbxCanvas('<defs><radialGradient id="toll" cx=".4" cy=".36" r=".7"><stop offset="0" stop-color="#ff7a5c"/><stop offset=".5" stop-color="#d3172b"/><stop offset="1" stop-color="#5a0414"/></radialGradient></defs><circle class="moon" fill="url(#toll)"/><g class="ribbons" fill="none" stroke-linecap="round"></g>');
+	ssbxPlay(scene, $all, LIFE, now => {
+		const k = ssbxEase(ssbxClamp(now / 250)) * ssbxClamp((LIFE - now) / 220);
+		const $moon = $all.find('.moon');
+		$moon.attr({ cx: moon.x, cy: moon.y, r: 30 * k, opacity: k });
+		$all.find('.ribbons')[0].innerHTML = ssbxLifeRibbons({ x: me.x, y: me.y + 20 }, moon, now, 80, 290, 6);
+	});
+	scene.backgroundEffect('#1a0208', LIFE, 0.6);
+	ssbxShake(poke, 120, 7);
+	scene.wait(LIFE - 250);
 }

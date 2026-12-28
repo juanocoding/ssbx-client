@@ -778,12 +778,16 @@ export class Side {
 		case 'gmaxvolcalith':
 		case 'gmaxvinelash':
 		case 'gmaxcannonade':
-			// (SSB X: con Falta Envido y Truco, G-Max Cannonade dura 7)
-			this.sideConditions[condition] = [effect.name, 1, 4, this.battle.ssbx && condition === 'gmaxcannonade' ? 7 : 0];
+			// (SSB X: G-Max Cannonade dura 5)
+			this.sideConditions[condition] = [effect.name, 1, this.battle.ssbx && condition === 'gmaxcannonade' ? 5 : 4, 0];
 			break;
 		case 'grasspledge':
 			// (SSB X: los de Doble Voto duran 5)
 			this.sideConditions[condition] = ['Swamp', 1, this.battle.ssbx ? 5 : 4, 0];
+			break;
+		case 'lavosshell':
+			// SSB X: los turnos que le quedan a Landorus para transformarse.
+			this.sideConditions[condition] = [effect.name, 1, 15, 0];
 			break;
 		case 'waterpledge':
 			this.sideConditions[condition] = ['Rainbow', 1, this.battle.ssbx ? 5 : 4, 0];

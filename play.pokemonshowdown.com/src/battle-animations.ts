@@ -1187,6 +1187,9 @@ export class BattleScene implements BattleSceneStub {
 		for (const id in side.sideConditions) {
 			buf += this.sideConditionLeft(side.sideConditions[id], side.isFar, all);
 		}
+		// SSB X: Moon On Glacial River, lo que perderá el siguiente en entrar.
+		const debt = (side as any).ssbxDebt;
+		if (debt) buf += `<br />${side.isFar && !all ? `Foe's ` : ''}Moon On Glacial River <small>(${debt > 1 ? 66 : 33}%)</small>`;
 		return buf;
 	}
 	upkeepWeather() {
@@ -2312,11 +2315,12 @@ export class PokemonSprite extends Sprite {
 		if (!this.isSubActive) return false;
 		this.isSubActive = false;
 		this.anim({ time: 300 });
+		// (SSB X: el muro de Blood Wall se queda en su sitio, entero, mientras Flareon ataca.)
 		this.$sub!.animate(this.scene.pos({
-			x: this.leftof(-50),
+			x: this.ssbxWall ? this.x : this.leftof(-50),
 			y: this.y,
 			z: this.z,
-			opacity: 0.5,
+			opacity: this.ssbxWall ? 1 : 0.5,
 		}, this.subsp!), 300);
 		for (const side of this.scene.battle.sides) {
 			for (const active of side.active) {
@@ -2364,6 +2368,8 @@ export class PokemonSprite extends Sprite {
 	}
 	reset(pokemon: Pokemon) {
 		this.clearEffects();
+		// SSB X: el muro de Blood Wall sigue siendo el muro al volver a pintarlo (saltar turno, reconectar...).
+		this.ssbxWall = !!(pokemon as any).ssbxWall && pokemon.hasVolatile('substitute' as ID);
 
 		if (pokemon.volatiles.formechange || pokemon.volatiles.dynamax || pokemon.volatiles.terastallize) {
 			if (!this.oldsp) this.oldsp = this.sp;

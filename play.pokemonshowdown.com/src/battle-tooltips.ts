@@ -1973,7 +1973,7 @@ export class BattleTooltips {
 				moveType = 'Psychic';
 			} else if (this.battle.hasPseudoWeather('Eclipse Terrain')) { // SSB X
 				moveType = 'Dark';
-			} else if (this.battle.hasPseudoWeather('Soul Terrain')) { // SSB X: Dark Surge
+			} else if (this.battle.hasPseudoWeather('Soul Terrain')) { // SSB X: el campo de la habilidad Soul Terrain
 				moveType = 'Ghost';
 			} else if (this.battle.hasPseudoWeather('Downburst Terrain')) { // SSB X: Downburst Surge
 				moveType = 'Flying';

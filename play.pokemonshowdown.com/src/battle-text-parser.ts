@@ -126,6 +126,11 @@ const SSBX_ACTIVATE_TEXT: { [id: string]: string } = {
 	colormiss: "{POKEMON}'s color didn't match its move...",
 	latido: "The drums of liberation set {POKEMON} free!",
 	razon: "{POKEMON} reviewed its side of the field and fixed the mistakes ({EFFECT})!",
+	glacial1: "{POKEMON} drew on its team's life force! The next Pok\u00E9mon to come in will lose a third of its HP!",
+	glacial2: "{POKEMON} drained its team's life force! The next Pok\u00E9mon to come in will lose two thirds of its HP!",
+	glacialguard: "{POKEMON} is protected by Magic Guard! The cost will fall on the next Pok\u00E9mon!",
+	lavos: "\"But... the future refused to change\"",
+	seismic: "{POKEMON} sensed the tremor and sent {MOVE} back!",
 	snowball: "{POKEMON} keeps growing like a snowball! All of its stats rose!",
 };
 /** SSB X: textos de habilidades custom que no son "-activate" (al entrar, al acabar). */
@@ -140,6 +145,9 @@ const SSBX_ABILITY_TEXT: { [id: string]: { [field: string]: string } } = {
 };
 /** SSB X: al empezar, en cada turno y al acabar los climas y campos custom. */
 const SSBX_FIELD_TEXT: { [id: string]: { [field: string]: string } } = {
+	ssbxglacialdebt: {
+		damage: "  {POKEMON} gave part of its life to the red moon!",
+	},
 	iceage: {
 		start: "  The battlefield froze over in an ice age!",
 		upkeep: "  The ice age keeps the battlefield frozen.",
