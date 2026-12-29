@@ -46101,3 +46101,148 @@ SSBX_ABILITY_FX['trampaonrica'] = (scene, poke, foe, { args, pokemon }) => {
 	}
 	scene.wait(LIFE - 30); // (hasta que se va: el siguiente paso borraría el humo de golpe)
 };
+
+// SoyProYeah - Wonder of U: su Future Sight es una calamidad. Un ala de avión arrancada cae del cielo encima del rival y lo aplasta.
+/** El ala vista de lado, con el motor colgando: la raíz rota a la derecha y la punta (con su aleta roja) a la izquierda. */
+const SSBX_WING = '<defs><linearGradient id="wTop" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7fafc"/><stop offset=".55" stop-color="#cfd8df"/><stop offset="1" stop-color="#9eabb6"/></linearGradient>' +
+	'<linearGradient id="wLow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7c8994"/><stop offset="1" stop-color="#46515b"/></linearGradient>' +
+	'<linearGradient id="wEng" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eef2f5"/><stop offset=".5" stop-color="#b3bfc9"/><stop offset="1" stop-color="#5d6a75"/></linearGradient>' +
+	'<linearGradient id="wFin" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff5a4d"/><stop offset="1" stop-color="#a5131c"/></linearGradient></defs>' +
+	'<g stroke="#27313a" stroke-width="2.2" stroke-linejoin="round">' +
+	// Aleta de la punta
+	'<path d="M-134 -3L-158 -45L-145 -46L-116 -7Z" fill="url(#wFin)"/>' +
+	// Hierros y cables de la raíz rota
+	'<g fill="none" stroke="#39434c" stroke-width="3" stroke-linecap="round"><path d="M112 -20L134 -27M116 -4L141 -3M114 12L133 21"/></g>' +
+	'<g fill="none" stroke-width="1.8" stroke-linecap="round"><path d="M113 -11Q132 -17 137 -9T150 -13" stroke="#e23b2e"/><path d="M114 6Q129 1 134 10T147 9" stroke="#f0b323"/></g>' +
+	// Canto (grosor) y chapa de arriba
+	'<path d="M-138 -2L26 -21L110 -34L120 30L120 40L30 27L-130 9Z" fill="url(#wLow)"/>' +
+	'<path d="M-138 -3L26 -22L110 -35L104 -24L116 -17L106 -7L120 3L108 12L119 29L30 17L-130 3Z" fill="url(#wTop)"/></g>' +
+	// Flaps, alerones, juntas y remaches
+	'<g fill="none" stroke="#6f7d88" stroke-width="1.3"><path d="M-122 -1L28 -13L104 -23M-62 -8.5L-60 -4M-10 -14.5L-7 -9.5M30 -20L32 -13M72 -26L75 -18"/><path d="M-90 5L-88 -3M-40 10.5L-37 -7M12 14.5L16 -11M62 21L66 -17"/></g>' +
+	'<path d="M-126 2.5L30 15L116 27" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="2.4"/>' +
+	'<g fill="#7a8792"><circle cx="-70" cy="3" r="1"/><circle cx="-56" cy="4" r="1"/><circle cx="-24" cy="5" r="1"/><circle cx="-8" cy="6" r="1"/><circle cx="30" cy="6" r="1"/><circle cx="44" cy="7" r="1"/><circle cx="82" cy="5" r="1"/><circle cx="94" cy="7" r="1"/></g>' +
+	'<path d="M44 -9L88 -14L91 0L47 3Z" fill="#c8262f"/><path d="M50 -5L86 -9.5M51 -1L88 -5" stroke="#fff" stroke-width="1.6"/>' +
+	// Motor
+	'<g stroke="#27313a" stroke-width="2.2" stroke-linejoin="round"><path d="M22 20L62 25L54 38L26 36Z" fill="#8593a0"/>' +
+	'<path d="M14 32Q36 24 62 31Q72 42 64 58Q38 70 14 66Z" fill="url(#wEng)"/><path d="M62 31Q80 37 86 44Q80 54 64 58Q72 44 62 31Z" fill="#59656f"/>' +
+	'<ellipse cx="14" cy="49" rx="10" ry="18" fill="#e7edf1"/><ellipse cx="13" cy="49" rx="7" ry="14" fill="#1b232a"/></g>' +
+	'<g class="fan" stroke="#8996a1" stroke-width="1.5"><path d="M13 36V62M8 40L18 58M18 40L8 58"/></g><circle cx="13" cy="49" r="3" fill="#dfe6ea"/><path d="M30 32Q36 48 30 65" fill="none" stroke="#c8262f" stroke-width="4"/>' +
+	// Abolladuras y hollín junto a la rotura
+	'<path d="M96 -28Q88 -8 98 22L119 29L108 12L120 3L106 -7L116 -17L104 -24L110 -35Z" fill="#1d1512" fill-opacity=".45"/>';
+BattleOtherAnims['ssbxcalamity'] = {
+	anim(scene, [defender]) {
+		ssbxEnsureStyle();
+		const foe = ssbxBox(scene, defender);
+		const near = !(defender as any).isFrontSprite;
+		const dir = near ? -1 : 1; // hacia dónde mira la punta
+		const size = near ? 1.2 : 0.82;
+		const FALL = 720;
+		const HIT = FALL;
+		const LIFE = 2000;
+		const GONE = LIFE - 330;
+		const floor = foe.y + Math.min(foe.h, 130) * 0.42;
+		const rest = { x: foe.x - 4 * dir, y: floor - 34 * size };
+		const $all = $('<div style="position:absolute;left:0;top:0;width:640px;height:360px;overflow:hidden"></div>');
+		const $smoke = $('<canvas width="640" height="360" style="position:absolute;left:0;top:0"></canvas>');
+		const $wing = ssbxCanvas(`<g class="wing">${SSBX_WING}</g><g class="sparks" stroke-linecap="round"></g><g class="bits"></g>`)
+			.css({ position: 'absolute', left: 0, top: 0 });
+		$all.append($smoke, $wing);
+		// (La sombra, por detrás del Pokémon.)
+		const $shade = ssbxCanvas(`<ellipse cx="${foe.x}" cy="${floor}" fill="#000"/>`);
+		(scene as any).$bgEffect.append($shade);
+		const c = ($smoke[0] as HTMLCanvasElement).getContext('2d');
+		const part = (name: string) => $wing.find(name)[0];
+		const wing = part('.wing'), shade = $shade.find('ellipse')[0], sparks = part('.sparks'), bits = part('.bits'), fan = part('.fan');
+		/** Dónde está el ala: cae girando desde fuera de la pantalla, rebota un poco y se queda encima. */
+		const at = (now: number) => {
+			const k = ssbxClamp(now / FALL);
+			const fall = Math.pow(k, 1.7);
+			const t = now - HIT;
+			const hop = t > 0 ? Math.abs(Math.sin(t / 95)) * 13 * size * Math.exp(-t / 120) : 0;
+			const rock = t > 0 ? Math.sin(t / 62) * 7 * Math.exp(-t / 190) : 0;
+			return {
+				x: rest.x + (1 - k) * 170 * dir, y: rest.y - (1 - fall) * (rest.y + 150 * size) - hop,
+				a: (1 - fall) * 68 - 5 * fall + rock,
+			};
+		};
+		const trail = [ssbxPuff('40,38,40'), ssbxPuff('86,82,84'), ssbxPuff('62,56,56')];
+		const dust = [ssbxPuff('214,200,176'), ssbxPuff('190,176,156'), ssbxPuff('236,228,212')];
+		const puffs = [
+			// El humo que deja al caer...
+			...Array.from({ length: 34 }, (_, i) => {
+				const born = i / 34 * FALL;
+				const p = at(born);
+				return { born, img: trail[i % 3], x: p.x + ssbxRand(-8, 8) + 55 * size * dir, y: p.y + ssbxRand(-10, 10), vx: ssbxRand(-14, 14), vy: -ssbxRand(18, 46), r: ssbxRand(24, 40) * size, life: ssbxRand(620, 1000), alpha: 0.95, a: ssbxRand(0, 6.28) };
+			}),
+			// ...y la polvareda del golpe, a los dos lados.
+			...Array.from({ length: 30 }, (_, i) => {
+				const side = i % 2 ? 1 : -1;
+				return { born: HIT + ssbxRand(0, 60), img: dust[i % 3], x: foe.x + side * ssbxRand(10, 80) * size, y: floor + ssbxRand(-8, 8), vx: side * ssbxRand(50, 170) * size, vy: -ssbxRand(8, 62), r: ssbxRand(20, 40) * size, life: ssbxRand(620, 1150), alpha: 0.72, a: ssbxRand(0, 6.28) };
+			}),
+			...Array.from({ length: 12 }, (_, i) => ({ born: HIT + 160 + i * 75, img: trail[i % 3], x: rest.x + 100 * size * dir, y: rest.y - 8, vx: ssbxRand(-10, 10), vy: -ssbxRand(48, 78), r: ssbxRand(10, 19) * size, life: 620, alpha: 0.5, a: ssbxRand(0, 6.28) })),
+		];
+		const flying = Array.from({ length: 13 }, (_, i) => ({ vx: ssbxRand(-250, 250) * size, vy: -ssbxRand(170, 390) * size, r: ssbxRand(3, 8) * size, spin: ssbxRand(-900, 900), color: ['#cfd8df', '#8593a0', '#c8262f', '#46515b'][i % 4] }));
+		ssbxPlay(scene, $all, LIFE, now => {
+			const p = at(now);
+			const out = ssbxClamp((LIFE - now) / (LIFE - GONE));
+			wing.setAttribute('transform', `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) scale(${(size * dir).toFixed(3)} ${size}) rotate(${p.a.toFixed(1)})`);
+			wing.setAttribute('opacity', out.toFixed(3));
+			fan.setAttribute('transform', `rotate(${(Math.min(now, HIT) * 1.3).toFixed(0)} 13 49)`);
+			// La sombra se le echa encima antes de que llegue.
+			const near1 = ssbxClamp(now / FALL);
+			shade.setAttribute('rx', (30 + 100 * near1 * near1 * size).toFixed(1));
+			shade.setAttribute('ry', (7 + 13 * near1 * near1 * size).toFixed(1));
+			shade.setAttribute('opacity', (0.5 * near1 * out).toFixed(3));
+			const t = now - HIT;
+			let s = '';
+			// Chispas de los cables mientras cae y al chocar
+			if (t < 260) {
+				const a = p.a * Math.PI / 180;
+				const root = t < 0 ? { x: p.x + Math.cos(a) * 122 * size * dir, y: p.y + Math.sin(a) * 122 * size } : { x: foe.x, y: floor - 12 };
+				const n = t < 0 ? 5 : 20;
+				const reach = t < 0 ? 22 : 40 + t * 0.55;
+				for (let i = 0; i < n; i++) {
+					const b = t < 0 ? ssbxRand(0, 6.28) : -i / (n - 1) * Math.PI;
+					const from = reach * (t < 0 ? 0.3 : 0.72);
+					s += `<path d="M${(root.x + Math.cos(b) * from * 1.5).toFixed(1)} ${(root.y + Math.sin(b) * from).toFixed(1)}L${(root.x + Math.cos(b) * reach * 1.5).toFixed(1)} ${(root.y + Math.sin(b) * reach).toFixed(1)}" stroke="${i % 3 ? '#ffd45a' : '#fff'}" stroke-width="${t < 0 ? 2 : 3.2}" stroke-opacity="${t < 0 ? 0.9 : (1 - t / 260).toFixed(2)}"/>`;
+				}
+			}
+			sparks.innerHTML = s;
+			let b = '';
+			if (t > 0 && t < 900) {
+				for (const f of flying) {
+					const x = foe.x + f.vx * t / 1000;
+					const y = Math.min(floor + 8, floor - 20 + f.vy * t / 1000 + 460 * (t / 1000) ** 2);
+					b += `<path transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(f.spin * t / 1000).toFixed(0)})" d="M${-f.r} ${(-f.r * 0.5).toFixed(1)}L${(f.r * 0.8).toFixed(1)} ${(-f.r * 0.7).toFixed(1)}L${f.r} ${(f.r * 0.6).toFixed(1)}L${(-f.r * 0.6).toFixed(1)} ${(f.r * 0.7).toFixed(1)}Z" fill="${f.color}" stroke="#27313a" stroke-width="1" opacity="${ssbxClamp((900 - t) / 250).toFixed(2)}"/>`;
+				}
+			}
+			bits.innerHTML = b;
+			if (!c) return;
+			c.clearRect(0, 0, 640, 360);
+			for (const q of puffs) {
+				const age = now - q.born;
+				if (age < 0 || age > q.life) continue;
+				const k = age / q.life;
+				const ease = 1 - (1 - k) * (1 - k);
+				const r = q.r * (0.5 + 1.1 * ease);
+				c.globalAlpha = q.alpha * ssbxClamp(age / 60) * (1 - k) * out;
+				c.translate(q.x + q.vx * ease * q.life / 1000, q.y + q.vy * ease * q.life / 1000);
+				c.rotate(q.a + k);
+				c.drawImage(q.img, -r, -r, r * 2, r * 2);
+				c.setTransform(1, 0, 0, 1, 0, 0);
+			}
+			c.globalAlpha = 1;
+		}, () => $shade.remove());
+		// Se oscurece el cielo y, al caer, todo tiembla.
+		scene.backgroundEffect('linear-gradient(#0b0d18, #33343f)', LIFE - 300, 0.55);
+		scene.backgroundEffect('#fff3d6', 110, 0.85, HIT);
+		ssbxQuake(scene, HIT, 300, 9);
+		const down = defender.y - foe.h * 0.22;
+		defender.delay(HIT)
+			.anim({ y: down, xscale: 1.3, yscale: 0.32, time: 55 }, 'linear')
+			.delay(GONE - HIT - 55)
+			.anim({ y: defender.y + 7, xscale: 0.93, yscale: 1.1, time: 170 }, 'swing')
+			.anim({ time: 130 }, 'swing');
+		scene.wait(LIFE - 20);
+	},
+};

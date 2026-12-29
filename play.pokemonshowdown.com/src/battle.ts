@@ -2883,6 +2883,8 @@ export class Battle {
 				break;
 			case 'futuresight':
 				poke.side.addSideCondition(effect, false);
+				// SSB X: el de Wonder of U se llama Calamity (Future Sight).
+				poke.side.sideConditions['futuresight'][0] = kwArgs.ssbxcalamity ? 'Calamity (Future Sight)' : 'Future Sight';
 				this.scene.updateWeather();
 				break;
 			case 'doomdesire':
@@ -2994,7 +2996,7 @@ export class Battle {
 							this.scene.updateWeather();
 						}
 						if (effect.name === 'Future Sight') {
-							this.scene.runOtherAnim('futuresighthit' as ID, [poke]);
+							this.scene.runOtherAnim((kwArgs.ssbxcalamity ? 'ssbxcalamity' : 'futuresighthit') as ID, [poke]);
 							poke.side.foe.removeSideCondition('Future Sight');
 							this.scene.updateWeather();
 						}

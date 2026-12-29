@@ -1164,6 +1164,8 @@ export class BattleTextParser {
 			let id = BattleTextParser.effectId(effect);
 			// SSB X: Soul Drain es un Leech Seed con fantasmas.
 			if (kwArgs.ssbxsouls) return line1 + this.render('{POKEMON} is haunted by little ghosts!', { POKEMON: this.pokemon(pokemon) }) + '\n';
+			// SSB X: el Future Sight de Wonder of U.
+			if (kwArgs.ssbxcalamity) return line1 + this.render('  {POKEMON} foresaw a Calamity (Future Sight)!', { POKEMON: this.pokemon(pokemon) }) + '\n';
 			if (id === 'typechange') {
 				const template = this.template('typeChange', kwArgs.from);
 				return line1 + this.render(template, {
@@ -1215,6 +1217,7 @@ export class BattleTextParser {
 			let [, pokemon, effect] = args;
 			const line1 = this.maybeAbility(effect, pokemon) || this.maybeAbility(kwArgs.from, kwArgs.of || pokemon);
 			let id = BattleTextParser.effectId(effect);
+			if (kwArgs.ssbxcalamity) return line1 + this.render('  {TARGET} took the Calamity (Future Sight)!', { TARGET: this.pokemon(pokemon) }) + '\n';
 			if (id === 'doomdesire' || id === 'futuresight') {
 				const template = this.template('activate', effect);
 				return line1 + this.render(template, { TARGET: this.pokemon(pokemon) });
