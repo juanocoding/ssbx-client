@@ -45959,3 +45959,145 @@ function ssbxGlacialToll(scene: SSBXScene, poke: SSBXSprite) {
 	ssbxShake(poke, 120, 7);
 	scene.wait(LIFE - 250);
 }
+
+// Kiss - Trampa Onírica: al entrar, la voluta rosa de Musharna suelta la niebla de los sueños, que cruza el campo y envuelve a los rivales.
+/** Una bocanada de humo: muchas manchas difusas juntas, con huecos, para que no parezca un círculo. */
+function ssbxPuff(color: string) {
+	const puff = document.createElement('canvas');
+	puff.width = puff.height = 128;
+	const c = puff.getContext('2d');
+	if (!c) return puff;
+	const blob = (x: number, y: number, r: number, rgb: string, alpha: number) => {
+		const g = c.createRadialGradient(x, y, 0, x, y, r);
+		g.addColorStop(0, `rgba(${rgb},${alpha})`);
+		g.addColorStop(0.5, `rgba(${rgb},${alpha * 0.45})`);
+		g.addColorStop(1, `rgba(${rgb},0)`);
+		c.fillStyle = g;
+		c.fillRect(x - r, y - r, r * 2, r * 2);
+	};
+	for (let i = 0; i < 15; i++) {
+		const a = ssbxRand(0, 6.28);
+		const d = ssbxRand(0, 30);
+		blob(64 + Math.cos(a) * d, 64 + Math.sin(a) * d, ssbxRand(18, 33), color, 0.3);
+	}
+	// Luz por arriba y huecos por dentro
+	blob(56, 42, 24, '255,255,255', 0.22);
+	c.globalCompositeOperation = 'destination-out';
+	for (let i = 0; i < 6; i++) {
+		const a = ssbxRand(0, 6.28);
+		const d = ssbxRand(18, 44);
+		blob(64 + Math.cos(a) * d, 64 + Math.sin(a) * d, ssbxRand(8, 17), '0,0,0', 0.5);
+	}
+	return puff;
+}
+SSBX_ABILITY_FX['trampaonrica'] = (scene, poke, foe, { args, pokemon }) => {
+	if (args[0] !== '-activate' || !scene.animating) return;
+	// Los mismos rivales a los que les entra el sueño (en dobles, los dos).
+	const foes = (pokemon.side?.foe?.active || []).filter((p: any) => p?.sprite && !p.fainted && !p.status).map((p: any) => p.sprite as SSBXSprite);
+	if (!foes.length && foe) foes.push(foe);
+	if (!foes.length) return;
+	const near = !(poke as any).isFrontSprite;
+	const me = ssbxBox(scene, poke);
+	const from = { x: me.x + me.w * (near ? 0.36 : -0.3), y: me.top + me.h * 0.05 }; // la punta de la voluta
+	const PUFF = 560; // lo que tarda en salir todo el humo
+	const CROSS = 620;
+	const LIFE = 2100;
+	const layer = () => $('<canvas width="640" height="360" style="position:absolute;left:0;top:0;width:640px;height:360px"></canvas>');
+	const $back = layer();
+	const $front = layer();
+	const back = ($back[0] as HTMLCanvasElement).getContext('2d');
+	const front = ($front[0] as HTMLCanvasElement).getContext('2d');
+	if (!back || !front) return;
+	const images = ['255,150,214', '255,186,228', '196,150,255', '150,170,255', '122,74,196'].flatMap(color => [ssbxPuff(color), ssbxPuff(color)]);
+	const each = foes.length > 1 ? 44 : 66;
+	const smoke = foes.flatMap((sprite: SSBXSprite) => {
+		const to = ssbxBox(scene, sprite);
+		const size = near ? 1 : 1.4; // el rival de cerca se ve más grande
+		return Array.from({ length: each }, (_, i) => ({
+			to, size, img: images[Math.floor(Math.random() * images.length)],
+			at: i / each * PUFF + ssbxRand(-20, 20), cross: CROSS * ssbxRand(0.85, 1.2),
+			wave: ssbxRand(-1, 1), a: ssbxRand(0, 6.28), rx: ssbxRand(18, 62) * size, y: ssbxRand(-0.5, 0.42) * to.h,
+			turn: ssbxRand(1.5, 2.5), spin: ssbxRand(-1, 1), r: ssbxRand(26, 46) * size, alpha: ssbxRand(0.42, 0.72),
+			end: LIFE - ssbxRand(0, 420),
+		}));
+	});
+	const stars = foes.flatMap((sprite: SSBXSprite) => {
+		const to = ssbxBox(scene, sprite);
+		return Array.from({ length: 9 }, (_, i) => ({
+			to, at: 240 + i * 75, cross: CROSS, wave: ssbxRand(-1.3, 1.3), a: i / 9 * 6.28, rx: ssbxRand(42, 74) * (near ? 1 : 1.3),
+			y: ssbxRand(-0.55, 0.3) * to.h, turn: 1.9, r: ssbxRand(4, 8) * (near ? 1 : 1.3), moon: i % 4 === 1, end: LIFE - 120,
+		}));
+	});
+	/** El recorrido: sale en curva hacia el rival, ondeando, y acaba dando vueltas a su alrededor. */
+	const where = (p: { to: any, at: number, cross: number, wave: number, a: number, rx: number, y: number, turn: number }, now: number) => {
+		const age = now - p.at;
+		const k = ssbxClamp(age / p.cross);
+		const q = k * k * (2 - k);
+		const mid = { x: (from.x + p.to.x) / 2, y: Math.min(from.y, p.to.y) - 34 };
+		const wave = Math.sin(k * 5.5 + now / 260) * 13 * k + p.wave * 26 * k;
+		const x = (1 - q) * (1 - q) * from.x + 2 * q * (1 - q) * mid.x + q * q * p.to.x;
+		const y = (1 - q) * (1 - q) * from.y + 2 * q * (1 - q) * mid.y + q * q * p.to.y + wave;
+		const a = p.a + age / 1000 * p.turn * (near ? 1 : -1);
+		const wrap = ssbxEase(ssbxClamp((age - p.cross * 0.6) / (p.cross * 0.7)));
+		return {
+			x: x + (p.to.x + Math.cos(a) * p.rx - x) * wrap,
+			y: y + (p.to.y + p.y + Math.sin(a) * p.rx * 0.26 - age / 150 - y) * wrap,
+			k, wrap, behind: wrap > 0.4 && Math.sin(a) < 0,
+		};
+	};
+	scene.backgroundEffect('linear-gradient(#2a1250, #6b3a86 60%, #3a1c58)', LIFE - 250, 0.5);
+	(scene as any).$bgEffect.append($back);
+	ssbxPlay(scene, $front, LIFE, now => {
+		back.clearRect(0, 0, 640, 360);
+		front.clearRect(0, 0, 640, 360);
+		for (const p of smoke) {
+			if (now < p.at || now > p.end) continue;
+			const { x, y, k, wrap, behind } = where(p, now);
+			const age = now - p.at;
+			const c = behind ? back : front;
+			const r = p.r * (0.34 + 0.72 * Math.sqrt(k) + 0.2 * wrap) * (1 + age / 6000);
+			// (Por delante del rival, más fino: se le tiene que ver.)
+			c.globalAlpha = p.alpha * ssbxClamp(age / 130) * ssbxClamp((p.end - now) / 480) * (wrap && !behind ? 1 - 0.38 * wrap : 1);
+			c.translate(x, y);
+			c.rotate(p.a + p.spin * age / 900);
+			c.drawImage(p.img, -r, -r * 0.86, r * 2, r * 1.72);
+			c.setTransform(1, 0, 0, 1, 0, 0);
+		}
+		for (const s of stars) {
+			if (now < s.at || now > s.end) continue;
+			const { x, y, behind } = where(s, now);
+			const c = behind ? back : front;
+			const r = s.r * (0.75 + 0.35 * Math.sin(now / 110 + s.a * 3));
+			c.globalAlpha = ssbxClamp((now - s.at) / 200) * ssbxClamp((s.end - now) / 350);
+			c.fillStyle = '#fff3c4';
+			c.shadowColor = '#ffb3ee';
+			c.shadowBlur = 9;
+			c.translate(x, y);
+			c.beginPath();
+			if (s.moon) {
+				c.rotate(-0.5);
+				c.arc(0, 0, s.r * 1.25, 0.6, 5.68);
+				c.quadraticCurveTo(-s.r * 0.75, 0, s.r * 1.25 * Math.cos(0.6), s.r * 1.25 * Math.sin(0.6));
+			} else {
+				for (let i = 0; i < 4; i++) {
+					const a = i * Math.PI / 2;
+					if (!i) c.moveTo(r * 1.5, 0);
+					c.quadraticCurveTo(0, 0, Math.cos(a + Math.PI / 2) * r * 1.5, Math.sin(a + Math.PI / 2) * r * 1.5);
+				}
+			}
+			c.fill();
+			c.setTransform(1, 0, 0, 1, 0, 0);
+			c.shadowBlur = 0;
+		}
+		back.globalAlpha = front.globalAlpha = 1;
+	}, () => $back.remove());
+	// Musharna se hincha un poco al soltarlo y el rival se tambalea, medio dormido.
+	poke.anim({ yscale: 1.06, xscale: 1.05, time: 220 }, 'swing').anim({ time: 380 }, 'swing');
+	for (const sprite of foes as SSBXSprite[]) {
+		sprite.delay(CROSS + 250);
+		sprite.anim({ x: sprite.x - 7, y: sprite.y - 4, time: 320 }, 'swing');
+		sprite.anim({ x: sprite.x + 7, y: sprite.y - 5, time: 420 }, 'swing');
+		sprite.anim({ time: 320 }, 'swing');
+	}
+	scene.wait(LIFE - 30); // (hasta que se va: el siguiente paso borraría el humo de golpe)
+};
