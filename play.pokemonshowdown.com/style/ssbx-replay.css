@@ -1,0 +1,349 @@
+/*
+ * SSB X: página de replays (/replay/<id>) con la estética de La cocina del SSB. La carga replay-embed.js después del resto.
+ * El reproductor de Showdown lo coloca todo en posiciones fijas; aquí va en una rejilla: combate, registro, botones y opciones.
+ */
+html:has(> .ssbx-replay) {
+	color-scheme: dark; /* barras de desplazamiento oscuras */
+}
+body.ssbx-replay {
+	--sx-bg: #0a0a0b;
+	--sx-panel: #141416;
+	--sx-panel-2: #1b1b1e;
+	--sx-border: #2a2a2f;
+	--sx-text: #e8e8ea;
+	--sx-muted: #9a9aa3;
+	--sx-accent: #e5484d;
+	--sx-accent-hover: #f2555a;
+	--sx-chip: #232328;
+	--sx-font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+	min-height: 100vh;
+	margin: 0;
+	padding: 0 0 48px;
+	box-sizing: border-box;
+	background:
+		radial-gradient(900px 600px at 0% 0%, rgba(229, 72, 77, .13), transparent 60%) fixed,
+		radial-gradient(800px 600px at 100% 100%, rgba(110, 139, 255, .10), transparent 60%) fixed,
+		radial-gradient(rgba(255, 255, 255, .045) 1px, transparent 1.5px) 0 0 / 22px 22px fixed,
+		var(--sx-bg);
+	color: var(--sx-text);
+	font: 15px/1.5 var(--sx-font);
+	overflow-x: hidden;
+}
+.ssbx-replay :focus-visible {
+	outline: 2px solid var(--sx-accent);
+	outline-offset: 2px;
+}
+
+/* ---------- Cabecera ---------- */
+.ssbx-top {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	max-width: 1180px;
+	margin: 0 auto;
+	padding: 14px 16px 0;
+}
+.ssbx-top a {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	color: var(--sx-text);
+	font-size: 19px;
+	font-weight: 700;
+	letter-spacing: -0.01em;
+	text-decoration: none;
+}
+.ssbx-top a b {
+	color: var(--sx-accent);
+}
+.ssbx-replay .ssbx-copy,
+.ssbx-replay .replay-controls button,
+.ssbx-replay .playbutton button {
+	border: 1px solid var(--sx-border);
+	border-radius: 10px;
+	background: var(--sx-panel-2);
+	box-shadow: none;
+	color: var(--sx-text);
+	font: 600 14px/1.2 var(--sx-font);
+	text-shadow: none;
+	cursor: pointer;
+	transition: background .15s, border-color .15s;
+}
+.ssbx-replay .ssbx-copy {
+	padding: 9px 14px;
+}
+.ssbx-replay .ssbx-copy:hover,
+.ssbx-replay .replay-controls button:hover:enabled {
+	border-color: var(--sx-accent);
+	background: var(--sx-chip);
+}
+
+/* ---------- Rejilla ---------- */
+.ssbx-replay .replay-wrapper {
+	position: static;
+	display: grid;
+	grid-template-columns: 642px minmax(0, 1fr);
+	grid-template-rows: auto auto auto auto 1fr;
+	column-gap: 16px;
+	box-sizing: border-box;
+	max-width: 1180px !important;
+	padding: 6px 16px 0 !important;
+	font-family: var(--sx-font);
+}
+.ssbx-replay .ssbx-title {
+	grid-area: 1 / 1 / auto / -1;
+	justify-self: center;
+	max-width: 100%;
+	margin: 0;
+	padding: 0 .12em;
+	background: linear-gradient(90deg, #fff 0%, #ffd3d4 55%, var(--sx-accent) 100%);
+	-webkit-background-clip: text;
+	background-clip: text;
+	color: transparent;
+	font-size: clamp(1.6rem, 5vw, 2.4rem);
+	font-weight: 900;
+	font-style: italic;
+	line-height: 1.2;
+	letter-spacing: -0.02em;
+	text-align: center;
+	overflow-wrap: anywhere;
+}
+.ssbx-replay .ssbx-title i {
+	font-size: .65em;
+	font-weight: 700;
+}
+.ssbx-chips {
+	grid-area: 2 / 1 / auto / -1;
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 8px;
+	margin: 8px 0 18px;
+}
+.ssbx-chips span {
+	padding: 3px 12px;
+	border: 1px solid var(--sx-border);
+	border-radius: 99px;
+	background: var(--sx-chip);
+	color: var(--sx-muted);
+	font-size: 13px;
+}
+.ssbx-chips span:first-child {
+	border-color: rgba(229, 72, 77, .45);
+	color: var(--sx-text);
+	font-weight: 600;
+}
+.ssbx-replay .battle {
+	grid-area: 3 / 1;
+	position: relative;
+	top: auto;
+	left: auto;
+	border-color: var(--sx-border);
+	border-radius: 14px;
+	box-shadow: 0 18px 50px rgba(0, 0, 0, .45);
+}
+.ssbx-replay .battle-log {
+	/* Tan alto como el combate y sus botones: lo que no cabe se desplaza dentro. */
+	grid-area: 3 / 2 / 6 / 3;
+	position: relative;
+	top: auto;
+	left: auto;
+	right: auto;
+	box-sizing: border-box;
+	height: 0;
+	min-height: 100%;
+	border: 1px solid var(--sx-border);
+	border-radius: 14px;
+	background: var(--sx-panel);
+	color: var(--sx-text);
+	font: 14px/1.45 var(--sx-font);
+	scrollbar-color: #3a3a42 transparent;
+	scrollbar-width: thin;
+}
+.ssbx-replay .battle-log .inner {
+	padding: 10px 14px 0;
+}
+.ssbx-replay .battle-log .inner-preempt {
+	padding: 0 14px 10px;
+}
+.ssbx-replay .battle-log h2 {
+	margin: 14px -14px 8px;
+	padding: 6px 14px;
+	border-color: var(--sx-border);
+	border-width: 1px 0;
+	background: var(--sx-panel-2);
+	color: var(--sx-text);
+	font: 700 14px/1.3 var(--sx-font);
+}
+.ssbx-replay .battle-log .spacer {
+	border-color: var(--sx-border);
+}
+.ssbx-replay .battle-log em[style] {
+	color: var(--sx-muted) !important; /* los equipos salen en un azul que sobre negro no se lee */
+}
+
+/* ---------- Botones ---------- */
+.ssbx-replay .replay-controls {
+	grid-area: 4 / 1;
+	position: static;
+	display: grid;
+	grid-template-columns: repeat(6, 1fr);
+	gap: 8px;
+	margin-top: 14px;
+	text-align: center;
+}
+.ssbx-replay .replay-controls button {
+	min-height: 58px;
+	padding: 9px 4px;
+	font-size: 13px;
+}
+.ssbx-replay .replay-controls button i {
+	display: block;
+	margin-bottom: 5px;
+	font-size: 16px;
+	color: var(--sx-accent-hover);
+}
+.ssbx-replay .replay-controls button:disabled {
+	opacity: .45;
+}
+.ssbx-replay .replay-controls .ssbx-play,
+.ssbx-replay .replay-controls .ssbx-pause,
+.ssbx-replay .playbutton button[name=play] {
+	border-color: var(--sx-accent);
+	background: #c9353b;
+	color: #fff;
+}
+.ssbx-replay .replay-controls .ssbx-play:hover:enabled,
+.ssbx-replay .replay-controls .ssbx-pause:hover:enabled,
+.ssbx-replay .playbutton button[name=play]:hover {
+	background: #b72d33;
+}
+.ssbx-replay .replay-controls .ssbx-play i,
+.ssbx-replay .replay-controls .ssbx-pause i {
+	color: #fff;
+}
+.ssbx-replay .playbutton {
+	top: 132px;
+}
+.ssbx-replay .playbutton br {
+	display: none;
+}
+.ssbx-replay .playbutton button {
+	display: block;
+	margin: 0 auto 10px;
+	padding: 9px 16px;
+	background: rgba(20, 20, 22, .92);
+}
+.ssbx-replay .playbutton button[name=play] {
+	padding: 13px 26px;
+	border-radius: 12px;
+	font-size: 20px;
+	box-shadow: 0 8px 26px rgba(0, 0, 0, .4);
+}
+
+/* ---------- Velocidad y música ---------- */
+.ssbx-replay .replay-controls-2 {
+	grid-area: 5 / 1;
+	position: static;
+	display: flex;
+	flex-wrap: wrap;
+	align-content: flex-start;
+	justify-content: space-between;
+	gap: 10px 18px;
+	margin-top: 14px;
+}
+.ssbx-replay .chooser {
+	float: none;
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	height: auto;
+	margin: 0;
+	border: 0;
+	background: none;
+	font-size: 13px;
+}
+.ssbx-replay .chooser em {
+	float: none;
+	height: auto;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--sx-muted);
+	font-style: normal;
+}
+.ssbx-replay .chooser div {
+	float: none;
+	display: flex;
+	padding: 3px;
+	border: 1px solid var(--sx-border);
+	border-radius: 10px;
+	background: var(--sx-panel);
+}
+.ssbx-replay .chooser button,
+.ssbx-replay .chooser button:hover,
+.ssbx-replay .chooser button.sel,
+.ssbx-replay .chooser button.sel:hover {
+	padding: 6px 10px;
+	border: 0;
+	border-radius: 7px;
+	background: none;
+	color: var(--sx-muted);
+	font: 600 13px/1.2 var(--sx-font);
+}
+.ssbx-replay .chooser button:hover {
+	color: var(--sx-text);
+}
+.ssbx-replay .chooser button.sel,
+.ssbx-replay .chooser button.sel:hover {
+	background: #c9353b;
+	color: #fff;
+}
+
+/* ---------- Pantallas estrechas: el registro, debajo ---------- */
+@media (max-width: 979px) {
+	.ssbx-replay .replay-wrapper {
+		grid-template-columns: minmax(0, 642px);
+		grid-template-rows: none;
+		justify-content: center;
+	}
+	.ssbx-replay .battle-log {
+		grid-area: 6 / 1;
+		height: 420px;
+		min-height: 0;
+		margin-top: 18px;
+	}
+}
+@media (max-width: 673px) {
+	/* El reproductor encoge el combate al ancho de la ventana: va de lado a lado. */
+	.ssbx-replay .replay-wrapper {
+		padding: 6px 0 0 !important;
+	}
+	.ssbx-replay .battle {
+		border-radius: 0;
+	}
+	.ssbx-replay .replay-controls,
+	.ssbx-replay .replay-controls-2,
+	.ssbx-replay .battle-log {
+		margin-left: 12px;
+		margin-right: 12px;
+	}
+	.ssbx-replay .replay-controls {
+		grid-template-columns: repeat(3, 1fr);
+	}
+	.ssbx-replay .chooser {
+		flex-wrap: wrap;
+		gap: 4px 10px;
+	}
+	.ssbx-replay .chooser button,
+	.ssbx-replay .chooser button:hover,
+	.ssbx-replay .chooser button.sel,
+	.ssbx-replay .chooser button.sel:hover {
+		padding: 9px 8px;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.ssbx-replay button {
+		transition: none !important;
+	}
+}

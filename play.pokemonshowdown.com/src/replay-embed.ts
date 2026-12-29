@@ -43,6 +43,12 @@ linkStyle(PS_ROOT + 'style/font-awesome.css?');
 linkStyle(PS_ROOT + 'style/battle.css?a7');
 linkStyle(PS_ROOT + 'style/replay.css?a7');
 linkStyle(PS_ROOT + 'style/utilichart.css?a7');
+if (SSBX_ROOT) {
+	// La estética de La cocina del SSB. Aquí y no en la plantilla (tools/ssbx-replays.js) para que baste con recargar.
+	linkStyle(PS_ROOT + 'style/ssbx-replay.css');
+	document.documentElement.lang = 'es';
+	document.body.className = 'dark ssbx-replay';
+}
 
 requireScript(PS_ROOT + 'js/lib/ps-polyfill.js');
 requireScript(SSBX_ROOT ? PS_ROOT + 'ssbx-config.js' : PS_ROOT + 'config/config.js?a7');
@@ -62,6 +68,14 @@ if (SSBX_ROOT) requireScript(PS_ROOT + 'data/text/en.js');
 if (SSBX_ROOT) requireScript(PS_ROOT + 'data/typechart.js');
 requireScript(PS_ROOT + 'js/battle-tooltips.js?a7');
 requireScript(PS_ROOT + 'js/battle.js?a7');
+
+/** SSB X: los botones, en español. `[acción, icono, texto]` */
+const SSBX_BUTTONS = [
+	['reset', 'undo', 'Reiniciar'], ['rewind', 'step-backward', 'Anterior'], ['ff', 'step-forward', 'Siguiente'],
+	['ffto', 'fast-forward', 'Ir al turno…'], ['switchViewpoint', 'random', 'Cambiar lado'],
+];
+const SSBX_OPTIONS = '<div class="chooser speedchooser"><em>Velocidad</em><div><button value="reallyslow">Muy lenta</button><button value="slow">Lenta</button><button value="normal" class="sel">Normal</button><button value="fast">Rápida</button><button value="hyperfast">Muy rápida</button></div></div>' +
+	'<div class="chooser soundchooser" style="display:none"><em>Música</em><div><button class="sel" value="on">Sí</button><button value="off">No</button></div></div>';
 
 const Replays = {
 	$el: null! as JQuery,
@@ -95,7 +109,8 @@ const Replays = {
 			autoresize: true,
 		});
 
-		this.$('.replay-controls-2').html('<div class="chooser leftchooser speedchooser"> <em>Speed:</em> <div><button value="hyperfast">Hyperfast</button><button value="fast">Fast</button><button value="normal" class="sel">Normal</button><button value="slow">Slow</button><button value="reallyslow">Really Slow</button></div> </div> <div class="chooser colorchooser"> <em>Color&nbsp;scheme:</em> <div><button class="sel" value="light">Light</button><button value="dark">Dark</button></div> </div> <div class="chooser soundchooser" style="display:none"> <em>Music:</em> <div><button class="sel" value="on">On</button><button value="off">Off</button></div> </div>');
+		if (SSBX_ROOT) this.ssbxHeader(log);
+		this.$('.replay-controls-2').html(SSBX_ROOT ? SSBX_OPTIONS : '<div class="chooser leftchooser speedchooser"> <em>Speed:</em> <div><button value="hyperfast">Hyperfast</button><button value="fast">Fast</button><button value="normal" class="sel">Normal</button><button value="slow">Slow</button><button value="reallyslow">Really Slow</button></div> </div> <div class="chooser colorchooser"> <em>Color&nbsp;scheme:</em> <div><button class="sel" value="light">Light</button><button value="dark">Dark</button></div> </div> <div class="chooser soundchooser" style="display:none"> <em>Music:</em> <div><button class="sel" value="on">On</button><button value="off">Off</button></div> </div>');
 
 		// this works around a WebKit/Blink bug relating to float layout
 		const rc2 = this.$('.replay-controls-2')[0];
@@ -105,6 +120,33 @@ const Replays = {
 		if (window.HTMLAudioElement) $('.soundchooser, .startsoundchooser').show();
 		this.update();
 		this.battle.subscribe(state => this.update(state));
+	},
+	/** SSB X: la cabecera con el logo y el botón de copiar, y el título con el formato y el día. */
+	ssbxHeader(log: string) {
+		const $h1 = this.$('h1');
+		const format = $h1.find('strong').text().replace(/^\[Gen 9\] /, '');
+		// (Sin [...matchAll()] ni [...new Set()]: al compilarse para navegadores viejos no se recorren.)
+		const players = (log.match(/^\|player\|p\d\|[^|\n]+/gm) || []).map(line => line.split('|')[3]);
+		const names = players.filter((name, i) => players.indexOf(name) === i).map(name => `<span>${BattleLog.escapeHTML(name)}</span>`).join(' <i>vs</i> ');
+		const time = Number(/^\|t:\|(\d+)/m.exec(log)?.[1]);
+		const day = time ? new Date(time * 1000).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+		$h1.addClass('ssbx-title').html(names || BattleLog.escapeHTML(document.title));
+		$('<p class="ssbx-chips"></p>').append([format, day].filter(Boolean).map(text => $('<span></span>').text(text))).insertAfter($h1);
+		this.$el.before('<header class="ssbx-top"><a href="/"><img src="/fx/ssbx-mark.png" alt="" width="44" height="44" /><span>SSB <b>X</b></span></a>' +
+			'<button type="button" class="ssbx-copy"><i class="fa fa-link" aria-hidden="true"></i> <span>Copiar enlace</span></button></header>');
+		$('.ssbx-copy').on('click', e => {
+			const $text = $(e.currentTarget).find('span');
+			const say = (text: string) => {
+				$text.text(text);
+				setTimeout(() => $text.text('Copiar enlace'), 2000);
+			};
+			const url = location.origin + location.pathname;
+			if (!navigator.clipboard) {
+				prompt('Copia el enlace:', url);
+				return;
+			}
+			navigator.clipboard.writeText(url).then(() => say('¡Copiado!'), () => say('No se ha podido'));
+		});
 	},
 	$(sel: string): JQuery {
 		return this.$el.find(sel);
@@ -183,6 +225,19 @@ const Replays = {
 
 		if (BattleSound.muted && !this.muted) this.changeSetting('sound', 'off');
 
+		if (SSBX_ROOT) {
+			const main = this.battle.paused ? ['play', 'play', 'Reproducir'] : ['pause', 'pause', 'Pausa'];
+			const buttons = [main, ...SSBX_BUTTONS].map(([action, icon, label]) => `<button data-action="${action}" class="ssbx-${action}"` +
+				`${action === 'reset' && !this.battle.started ? ' disabled' : ''}><i class="fa fa-${icon}" aria-hidden="true"></i> ${label}</button>`);
+			// (Al repintarlos no se pierde el foco del teclado.)
+			const focused = $(document.activeElement!).closest('.replay-controls button').attr('data-action');
+			this.$('.replay-controls').html(buttons.join(''));
+			if (focused) this.$(`.ssbx-${focused === 'play' || focused === 'pause' ? main[0] : focused}`).trigger('focus');
+			this.$('.playbutton button[name=play]').html('<i class="fa fa-play" aria-hidden="true"></i> Reproducir');
+			this.$('.playbutton button[name=play-muted]').text('Reproducir sin sonido');
+			return;
+		}
+
 		if (this.battle.paused) {
 			const resetDisabled = !this.battle.started ? ' disabled' : '';
 			this.$('.replay-controls').html('<button data-action="play"><i class="fa fa-play"></i> Play</button><button data-action="reset"' + resetDisabled + '><i class="fa fa-undo"></i> Reset</button> <button data-action="rewind"><i class="fa fa-step-backward"></i> Last turn</button><button data-action="ff"><i class="fa fa-step-forward"></i> Next turn</button> <button data-action="ffto"><i class="fa fa-fast-forward"></i> Go to turn...</button> <button data-action="switchViewpoint"><i class="fa fa-random"></i> Switch sides</button>');
@@ -206,11 +261,11 @@ const Replays = {
 		this.battle.seekBy(-1);
 	},
 	ffto() {
-		let turn: string | number | null = prompt('Turn?');
+		let turn: string | number | null = prompt(SSBX_ROOT ? '¿A qué turno? ("fin" para ir al final)' : 'Turn?');
 		if (!turn?.trim()) return;
-		if (turn === 'e' || turn === 'end' || turn === 'f' || turn === 'finish') turn = Infinity;
+		if (turn === 'e' || turn === 'end' || turn === 'f' || turn === 'finish' || turn === 'fin') turn = Infinity;
 		turn = Number(turn);
-		if (isNaN(turn) || turn < 0) alert("Invalid turn");
+		if (isNaN(turn) || turn < 0) alert(SSBX_ROOT ? "Ese turno no vale." : "Invalid turn");
 		this.battle.seekTurn(turn);
 	},
 	switchViewpoint() {
@@ -222,7 +277,7 @@ window.onload = function () {
 	Replays.init();
 };
 
-if (window.matchMedia) {
+if (window.matchMedia && !SSBX_ROOT) {
 	if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
 		document.body.className = 'dark';
 	}

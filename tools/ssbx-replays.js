@@ -54,11 +54,11 @@ function page(r) {
 	const title = `${r.format} replay: ${r.players.join(' vs. ')}`;
 	// La replay va en un <script type="text/plain">; con "/" escapado no puede cerrarse antes de tiempo.
 	const log = r.log.replace(/\//g, '\\/');
-	return '<!DOCTYPE html>\n<html><head><meta charset="utf-8" />' +
+	return '<!DOCTYPE html>\n<html lang="es"><head><meta charset="utf-8" />' +
 		'<meta name="viewport" content="width=device-width" />' +
 		`<title>${escapeHTML(title)} - SSB X</title>` +
-		'<style>html,body{font-family:Verdana,sans-serif;font-size:10pt;margin:0;padding:0}body{padding:12px 0}' +
-		'h1{font-weight:normal;text-align:center}</style></head><body>\n' +
+		'<link rel="icon" href="/favicon.ico?ssbx" /><link rel="stylesheet" href="/style/ssbx-replay.css" />' +
+		'<style>html{background:#0a0a0b;color:#e8e8ea}</style></head><body class="dark ssbx-replay">\n' +
 		'<div class="wrapper replay-wrapper" style="max-width:1180px;margin:0 auto">\n' +
 		`<input type="hidden" name="replayid" value="${escapeHTML(r.id)}" />\n` +
 		'<div class="battle"></div><div class="battle-log"></div><div class="replay-controls"></div>' +
