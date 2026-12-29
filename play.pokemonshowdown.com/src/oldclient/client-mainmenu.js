@@ -50,7 +50,7 @@
 				buf += 'Partner:<br />';
 				var settings = Storage.prefs('serversettings') || {};
 				buf += '<input class="partnerselect" /><button name="partnersubmit">Invite</button></label></p>';
-				buf += '<p><label class="checkbox"><input type="checkbox" name="private" ' + (Storage.prefs('disallowspectators') ? 'checked' : '') + ' /> <abbr title="You can still invite spectators by giving them the URL or using the /invite command">Don\'t allow spectators</abbr></label></p>';
+				// (SSB X: no "Don't allow spectators" here, ladder battles are always public. Challenges have it.)
 				buf += '<p><label class="checkbox"><input type="checkbox" name="allowbots" ' + (settings.allowLadderBots ? 'checked' : '') + ' /> <abbr>Allow matching into bots on the ladder</abbr></label></p>';
 				buf += '<p><button class="button mainmenu1 big" name="search"><strong>Battle!</strong><br /><small>Find a random opponent</small></button></p></form></div>';
 			}
@@ -1138,7 +1138,6 @@
 
 			var $formatButton = $searchForm.find('button[name=format]');
 			var $teamButton = $searchForm.find('button[name=team]');
-			var $privacyCheckbox = $searchForm.find('input[name=private]');
 
 			var format = $formatButton.val();
 			var teamIndex = $teamButton.val();
@@ -1161,7 +1160,7 @@
 			var self = this;
 			app.sendTeam(team, function () {
 				self.searchDelay = setTimeout(function () {
-					app.send(self.adjustPrivacy($privacyCheckbox.is(':checked')) + '/search ' + format);
+					app.send('/search ' + format);
 				}, 3000);
 			});
 		},
