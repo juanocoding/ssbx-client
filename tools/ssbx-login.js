@@ -7,7 +7,8 @@
  * - /ssbx-login/action.php -> lo que pide el cliente de Showdown (upkeep, getassertion, logout, getteams).
  *
  * Cada nombre de Showdown queda ligado PARA SIEMPRE a la cuenta de Discord que lo elige (máx. MAX_NAMES por cuenta),
- * así nadie puede hacerse pasar por otro y los rangos de staff (config/usergroups.csv) van con la persona.
+ * así nadie puede hacerse pasar por otro y los rangos de staff (config/usergroups.csv) van con la persona. Solo un ~ puede
+ * soltarlo (/desvincular en el chat): el nombre queda bloqueado para todos y su dueño puede elegir otro.
  * Las "assertions" se firman con una clave propia; el servidor de combates solo acepta esa clave
  * (deploy/config.js lee config/ssbx-login-public.pem).
  *
@@ -220,21 +221,54 @@ function nameError(name, userid) {
 	return '';
 }
 
+/** Suelta un nombre (o todos los de esa cuenta) y lo deja bloqueado. `antes` = de quién era, por si hay que devolverlo. */
+function desvincular({ nombre, todos }) {
+	const { accounts } = load();
+	const userid = toID(nombre);
+	const entry = Object.hasOwn(accounts.names, userid) ? accounts.names[userid] : null;
+	if (!entry) return { error: 'Ese nombre no es de ninguna cuenta.' };
+	if (entry.bloqueado) return { error: 'Ese nombre ya está desvinculado y bloqueado.' };
+	const account = accounts.users[entry.discordId];
+	const ids = todos ? account.names.slice() : [userid];
+	for (const id of ids) {
+		accounts.names[id] = { ...accounts.names[id], discordId: '', bloqueado: Date.now(), antes: entry.discordId };
+	}
+	account.names = account.names.filter(id => !ids.includes(id));
+	if (ids.includes(account.last)) account.last = account.names[0] || '';
+	writeJSON('accounts.json', accounts);
+	return { nombres: ids.map(id => accounts.names[id].name), quedan: account.names.map(id => accounts.names[id].name) };
+}
+/** Deshace desvincular: el nombre vuelve a la cuenta que lo tenía. */
+function vincular({ nombre }) {
+	const { accounts } = load();
+	const userid = toID(nombre);
+	const entry = Object.hasOwn(accounts.names, userid) ? accounts.names[userid] : null;
+	if (!entry?.bloqueado) return { error: 'Ese nombre no está desvinculado.' };
+	const account = accounts.users[entry.antes];
+	if (account.names.length >= MAX_NAMES) return { error: `Su dueño ya tiene ${MAX_NAMES} nombres. Desvincula antes otro.` };
+	const { bloqueado, antes, ...rest } = entry;
+	accounts.names[userid] = { ...rest, discordId: antes };
+	account.names.push(userid);
+	if (!account.last) account.last = userid;
+	writeJSON('accounts.json', accounts);
+	return { nombres: [entry.name], quedan: account.names.map(id => accounts.names[id].name) };
+}
+
 async function action(req, res, cfg, origin) {
 	let params;
+	const remote = (req.socket.remoteAddress || '').replace(/^::ffff:/, '');
+	const fromLocalServer = req.method === 'POST' && (remote === '127.0.0.1' || remote === '::1') &&
+		!req.headers['x-forwarded-for'] && !req.headers.origin;
 	if (req.method === 'POST') {
 		let body;
 		// Las replays que manda el servidor de combates pueden ser grandes; del navegador solo cosas pequeñas.
-		const remote = (req.socket.remoteAddress || '').replace(/^::ffff:/, '');
-		const fromLocalServer = (remote === '127.0.0.1' || remote === '::1') && !req.headers['x-forwarded-for'] &&
-			!req.headers.origin;
 		try { body = await readBody(req, fromLocalServer ? 16 * 1024 * 1024 : 8192); } catch { send(res, 413, ''); return; }
 		params = new URLSearchParams(body);
 	} else {
 		params = new URL(req.url, 'http://x').searchParams;
 	}
 	// Peticiones del propio servidor de combates. Con su token (Config.servertoken) se guardan las replays
-	// ("addreplay"); lo demás (estadísticas...) se ignora.
+	// ("addreplay") y se sueltan nombres (/desvincular); lo demás (estadísticas...) se ignora.
 	if (params.has('serverid') && params.has('json')) {
 		let list = [];
 		try { list = JSON.parse(params.get('json')); } catch {}
@@ -243,7 +277,10 @@ async function action(req, res, cfg, origin) {
 		try { token = fs.readFileSync(file('server-token.txt'), 'utf8').trim(); } catch {}
 		const trusted = !!token && safeEqual(params.get('servertoken') || '', token);
 		const out = list.map(r => {
-			if (!trusted || !r || r.act !== 'addreplay') return null;
+			if (!trusted || !r) return null;
+			if (fromLocalServer && r.act === 'ssbxdesvincular') return desvincular(r);
+			if (fromLocalServer && r.act === 'ssbxvincular') return vincular(r);
+			if (r.act !== 'addreplay') return null;
 			const replayid = replays.save(r);
 			return replayid ? { replayid } : null;
 		});
@@ -294,7 +331,7 @@ async function action(req, res, cfg, origin) {
 		if (toID(name) !== userid) name = userid;
 		const owner = st.accounts.names[userid];
 		if (owner && owner.discordId !== session.discordId) {
-			send(res, 200, ';;Ese nombre ya es de otra persona. Elige otro.');
+			send(res, 200, owner.bloqueado ? ';;Ese nombre está bloqueado. Elige otro.' : ';;Ese nombre ya es de otra persona. Elige otro.');
 			return;
 		}
 		const account = st.accounts.users[session.discordId] || { names: [], last: '' };
@@ -340,7 +377,9 @@ async function botLogin(req, res) {
 	try { token = fs.readFileSync(file('bot-token.txt'), 'utf8').trim(); } catch {}
 	if (token.length < 32 || !safeEqual(params.get('token') || '', token)) { send(res, 403, ''); return; }
 	const accounts = {};
-	for (const [id, n] of Object.entries(st.accounts.names)) accounts[id] = { name: n.name, discordId: n.discordId };
+	for (const [id, n] of Object.entries(st.accounts.names)) {
+		accounts[id] = { name: n.name, discordId: n.discordId || n.antes, bloqueado: !!n.bloqueado };
+	}
 	const signed = params.get('challstr') ? assertion(params.get('challstr'), toID(BOT_NAME)) : null;
 	send(res, 200, JSON.stringify({ name: BOT_NAME, assertion: signed, accounts }), { 'Content-Type': 'application/json' });
 }
