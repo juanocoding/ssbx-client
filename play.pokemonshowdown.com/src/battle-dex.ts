@@ -482,19 +482,6 @@ const SSBX_NO_BW: { [id: string]: string[] } = {
 	sceptilemega: ['front', 'back'],
 	banettemega: ['back'],
 };
-/** Showdown subió su animación 3D sin la shiny (25-12-2026): de shiny se usa la animación 2D y, si no hay, la normal. */
-const SSBX_NO_3D_SHINY = (
-	'pikachuoriginal,pikachuhoenn,pikachusinnoh,pikachuunova,pikachukalos,pikachualola,pikachustarter,' +
-	'raichumegax,raichumegay,eeveestarter,chimechomega,absolmegaz,staraptormega,garchompmegaz,lucariomegaz,' +
-	'dialgaorigin,palkiaorigin,heatranmega,darkraimega,excadrillmega,scolipedemega,scraftymega,eelektrossmega,' +
-	'chandeluremega,golurkmega,chesnaughtmega,delphoxmega,greninjamega,pyroarmega,floettemega,meowsticmmega,' +
-	'meowsticfmega,malamarmega,barbaraclemega,dragalgemega,hawluchamega,zygardemega,crabominablemega,' +
-	'golisopodmega,drampamega,magearnamega,magearnaoriginalmega,zeraoramega,falinksmega,scovillainmega,' +
-	'glimmoramega,tatsugiricurlymega,tatsugiridroopymega,tatsugiristretchymega,irontreads,ironbundle,ironhands,' +
-	'ironjugulis,ironmoth,ironthorns,baxcaliburmega,ironvaliant,miraidon,ironleaves,ogerpon,ogerponwellspring,' +
-	'ogerponhearthflame,ogerponcornerstone,ogerpontealtera,ogerponwellspringtera,ogerponhearthflametera,' +
-	'ogerponcornerstonetera,ironboulder,ironcrown,pecharunt'
-).split(',');
 /** Panchitada Histórica: Wormadam-Sandy fusionada con las otras dos, desde que su familia entra en ella (pokemon.ssbxFused). */
 const SSBX_FUSED = 'wormadamsandy';
 /** Color Match: tipos de los ataques de Dragapult, que tienen su sprite con el cuerpo de ese color (pokemon.ssbxTint). */
@@ -1125,10 +1112,6 @@ export const Dex = new class implements ModdedDex {
 			for (const [animationData, animDir] of animationArray) {
 				if (!animationData) continue;
 				if (ssbx && animDir && SSBX_NO_BW[species.id]?.includes(facing)) continue;
-				if (options.shiny && !animDir && SSBX_NO_3D_SHINY.includes(speciesid)) {
-					if (window.BattlePokemonSpritesBW?.[speciesid]) continue;
-					dir = dir.replace('-shiny', '');
-				}
 				if (animationData[facing + 'f'] && options.gender === 'F') facing += 'f';
 				if (!animationData[facing]) continue;
 				if (facing.endsWith('f')) name += '-f';

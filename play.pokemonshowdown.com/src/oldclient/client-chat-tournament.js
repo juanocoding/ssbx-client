@@ -883,7 +883,47 @@
 				});
 
 				return $table;
+			} else if (data.type === 'swiss') {
+				return this.generateSwiss(data);
 			}
+		};
+		// SSB X: el suizo, como una clasificación con lo que ha hecho cada uno en cada ronda.
+		TournamentBox.prototype.generateSwiss = function (data) {
+			var $table = $('<table class="tournament-bracket-table tournament-bracket-swiss"></table>');
+			var $head = $('<tr><th>#</th><th class="tournament-swiss-name">Jugador</th><th>V-D</th></tr>');
+			for (var r = 1; r <= data.round; r++) $head.append($('<th></th>').text('Ronda ' + r));
+			$table.append($head);
+			data.standings.forEach(function (player, i) {
+				var $row = $('<tr></tr>').toggleClass('tournament-swiss-out', !!player.out);
+				if (data.ended && !i) $row.addClass('tournament-swiss-winner');
+				$row.append($('<td></td>').text(data.ended && !i ? '\uD83C\uDFC6' : i + 1));
+				$row.append($('<th class="tournament-swiss-name"></th>').text(player.name + (player.out ? ' (fuera)' : '')));
+				$row.append($('<td></td>').append($('<strong></strong>').text(player.wins + '-' + player.losses)));
+				player.rounds.forEach(function (round) {
+					var $cell = $('<td></td>');
+					$row.append($cell);
+					if (!round) {
+						$cell.text('\u2014');
+					} else if (round.state === 'rest') {
+						$cell.addClass('tournament-swiss-rest').text('Pasa libre');
+					} else if (round.state === 'win' || round.state === 'loss') {
+						$cell.addClass('tournament-bracket-table-cell-result-' + round.state).text((round.state === 'win' ? '\u2713 ' : '\u2717 ') + round.vs);
+					} else if (round.state === 'inprogress') {
+						var $link = $('<a class="ilink"></a>').attr('href', app.root + toRoomid(round.room).toLowerCase()).text('vs. ' + round.vs);
+						$link.on('click', function (e) {
+							if (e.cmdKey || e.metaKey || e.ctrlKey) return;
+							e.preventDefault();
+							e.stopPropagation();
+							app.tryJoinRoom($(e.currentTarget).attr('href').substr(app.root.length));
+						});
+						$cell.append($link);
+					} else {
+						$cell.addClass('tournament-swiss-waiting').text('vs. ' + round.vs);
+					}
+				});
+				$table.append($row);
+			});
+			return $table;
 		};
 		TournamentBox.prototype.showBracketPopup = function (data, isStandalone) {
 			if (isStandalone)

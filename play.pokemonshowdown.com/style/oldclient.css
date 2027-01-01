@@ -1275,6 +1275,28 @@ p.or:after {
 	color: black;
 }
 
+/* SSB X: suizo */
+.tournament-bracket-swiss td, .tournament-bracket-swiss th {
+	padding: 3px 7px;
+	text-align: center;
+}
+.tournament-bracket-swiss .tournament-swiss-name {
+	text-align: left;
+	white-space: nowrap;
+}
+.tournament-swiss-rest {
+	background-color: rgba(110, 139, 255, 0.35);
+}
+.tournament-swiss-waiting {
+	opacity: 0.7;
+}
+.tournament-swiss-out {
+	opacity: 0.55;
+}
+.tournament-swiss-winner > td:nth-child(-n+3), .tournament-swiss-winner > th {
+	background-color: rgba(246, 201, 90, 0.45);
+}
+
 .tournament-bracket-tree {
 	text-align: center;
 }

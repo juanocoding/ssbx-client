@@ -45279,7 +45279,7 @@ BattleMoveAnims['bugtaser'] = {
 	},
 };
 
-// #TheJesucristoOsAm - Liberation Beat: el corazón de Infernape suena como los tambores de la liberación y suelta un pulso de hada.
+// #JesucristoOsAma - Liberation Beat: el corazón de Infernape suena como los tambores de la liberación y suelta un pulso de hada.
 const ssbxHeart = (x: number, y: number, r: number) => (
 	`M${x} ${y + r * 0.95}C${x - r * 1.7} ${y - r * 0.1} ${x - r * 0.95} ${y - r * 1.25} ${x} ${y - r * 0.45}C${x + r * 0.95} ${y - r * 1.25} ${x + r * 1.7} ${y - r * 0.1} ${x} ${y + r * 0.95}Z`
 );
