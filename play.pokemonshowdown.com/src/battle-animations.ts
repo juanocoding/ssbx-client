@@ -91,7 +91,7 @@ const SSBXEscenas = new class {
 		return typeof rated === 'string' && rated.startsWith('Tournament battle');
 	}
 	esFinal(rated: string | boolean) {
-		return this.esTorneo(rated) && (rated as string).includes('(Final)');
+		return this.esTorneo(rated) && (rated as string).includes('(Final'); // ("(Final?)": puede serlo, según lo que pase en otro combate)
 	}
 	/** Al azar, pero siempre la misma para el mismo combate (o mejor de 3 o de 5, que va con el número de la serie): la ven igual los dos jugadores, el público y la replay. */
 	elegir(numericId: number, rated: string | boolean, isReplay = false): SSBXEscena | null {
@@ -1085,7 +1085,7 @@ export class BattleScene implements BattleSceneStub {
 			`<div class="ssbx-vs-fondo" style="background-image:url(${this.backdropImage})"></div>` +
 			lado(farSide, 'lejos') + lado(nearSide, 'cerca') +
 			`<div class="ssbx-vs-centro"><i></i><b>VS</b></div>` +
-			`<div class="ssbx-vs-titulo"><img src="/fx/ssbx-mark.png" alt="" />${final ? '¡Final del torneo!' : 'Combate de torneo'}</div><div class="ssbx-vs-flash"></div></div>`
+			`<div class="ssbx-vs-titulo"><img src="/fx/ssbx-mark.png" alt="" />${!final ? 'Combate de torneo' : `${rated as string}`.includes('(Final?)') ? '¡Puede ser la final!' : '¡Final del torneo!'}</div><div class="ssbx-vs-flash"></div></div>`
 		);
 		$vs.find('img').on('error', e => {
 			const img = e.currentTarget;
