@@ -1181,6 +1181,8 @@ export class Battle {
 	gameType: 'singles' | 'doubles' | 'triples' | 'multi' | 'freeforall' | 'rotation' = 'singles';
 	compatMode = true;
 	rated: string | boolean = false;
+	/** SSB X: en un mejor de 3 o de 5 de torneo, el número de la serie (0: no lo es). */
+	ssbxSerie = 0;
 	rules: { [ruleName: string]: 1 | undefined } = {};
 	isBlitz = false;
 	reportExactHP = false;
@@ -3700,6 +3702,7 @@ export class Battle {
 		}
 		case 'rated': {
 			this.rated = args[1] || true;
+			this.ssbxSerie = Number(args[2]) || 0;
 			this.scene.updateGen();
 			this.log(args);
 			break;

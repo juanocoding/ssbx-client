@@ -93,7 +93,7 @@ const SSBXEscenas = new class {
 	esFinal(rated: string | boolean) {
 		return this.esTorneo(rated) && (rated as string).includes('(Final)');
 	}
-	/** Al azar, pero siempre la misma para el mismo combate: la ven igual los dos jugadores, el público y la replay. */
+	/** Al azar, pero siempre la misma para el mismo combate (o mejor de 3 o de 5, que va con el número de la serie): la ven igual los dos jugadores, el público y la replay. */
 	elegir(numericId: number, rated: string | boolean, isReplay = false): SSBXEscena | null {
 		if (!this.esTorneo(rated)) return null;
 		const antes = isReplay && SSBX_ANTES.find(a => numericId < a.hasta);
@@ -665,7 +665,7 @@ export class BattleScene implements BattleSceneStub {
 		// SSB X: en los torneos, el fondo va con la canción (ver SSBX_ESCENAS); en los demás, los de siempre.
 		const rated = this.battle.rated;
 		// (battle.isReplay no sirve: Battle no guarda la opción. En directo el id es el de la sala, "battle-...")
-		this.escena = SSBXEscenas.elegir(this.numericId, rated, !this.battle.id.startsWith('battle-'));
+		this.escena = SSBXEscenas.elegir(this.battle.ssbxSerie || this.numericId, rated, !this.battle.id.startsWith('battle-'));
 		if (this.escena) {
 			this.backdropImage = this.escena.fondo;
 			this.ponFondo();
