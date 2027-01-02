@@ -137,7 +137,6 @@ const SSBX_ACTIVATE_TEXT: { [id: string]: string } = {
 const SSBX_ABILITY_TEXT: { [id: string]: { [field: string]: string } } = {
 	chiquitapia: {
 		start: "  The corruption of the Chiqui Tapia filled the area!",
-		end: "  The corruption of the Chiqui Tapia wore off!",
 	},
 	soullinker: {
 		start: "  {POKEMON}'s soul was chained to {SOURCE}! They will share the damage they deal to each other!",

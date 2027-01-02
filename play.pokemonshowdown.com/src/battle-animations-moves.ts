@@ -42347,7 +42347,7 @@ SSBX_MOVE_FX['papacaliente'] = (scene, poke, foe, { args, kwArgs, battle }) => {
 // Dids - Dids Party (antes Diddy Party): la misma animación.
 BattleMoveAnims['didsparty'] = BattleMoveAnims['diddyparty'];
 
-// #faku - Chiqui Tapia (habilidad: Neutralizing Gas + Mountaineer): al entrar aparece la cara del Chiqui Tapia, que
+// #faku - Chiqui Tapia (habilidad: al entrar baja 1 el Ataque Especial del rival): al entrar aparece la cara del Chiqui Tapia, que
 // empieza a girar haciéndose cada vez más grande hasta desaparecer, entre el gas.
 SSBX_ABILITY_FX['chiquitapia'] = (scene, poke, foe, { args }) => {
 	if (!scene.animating || args[0] !== '-ability') return;
